@@ -1,21 +1,21 @@
 import { TOTAL, FLOWER_TYPES, FLOWER_SPACING, PATCH_RADIUS } from '../config';
 import { rng } from '../rng';
 import type { Flower } from '../state/game';
-import { CART_SOLID, DECAY_SPOTS, NO_PLANT, START, WALK_BOUNDS } from './meadow';
-import { blocked } from './movement';
+import { CART_SOLID, DECAY_SPOTS, NO_PLANT, PLANT_BOUNDS, START } from './meadow';
+import { blocked, FEET_HALF_WIDTH, FEET_DEPTH } from './movement';
 
 const NO_PLANT_PAD = 28, START_CLEARANCE = 70;
 const CART_PAD_SIDES = 40, CART_PAD_TOP = 90;
 const ANCHOR_SEARCH = 180, ANCHOR_TRIES = 200, FILL_TRIES = 20000;
 
-/** Places exactly TOTAL flowers, the same for the same seed; first near every decay spot's anchor, then anywhere. */
+/** Places exactly TOTAL flowers inside PLANT_BOUNDS, the same for the same seed; first near every decay spot's anchor, then anywhere. */
 export function placeFlowers(seed: number): Flower[] {
   const random = rng(seed);
   const points: { x: number; y: number }[] = [];
-  const [bx0, by0, bx1, by1] = WALK_BOUNDS;
+  const [bx0, by0, bx1, by1] = PLANT_BOUNDS;
 
   const valid = (x: number, y: number) =>
-    x > bx0 && x < bx1 && y > by0 && y < by1 &&
+    x - FEET_HALF_WIDTH >= bx0 && x + FEET_HALF_WIDTH <= bx1 && y - FEET_DEPTH >= by0 && y <= by1 &&
     !blocked(x, y) &&
     !NO_PLANT.some(r => x > r[0] - NO_PLANT_PAD && x < r[2] + NO_PLANT_PAD && y > r[1] - NO_PLANT_PAD && y < r[3] + NO_PLANT_PAD) &&
     Math.hypot(x - START.x, y - START.y) >= START_CLEARANCE &&

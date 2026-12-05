@@ -1,7 +1,8 @@
 import { PLAYER_SPEED } from '../config';
 import { SOLIDS, WALK_BOUNDS } from './meadow';
 
-const FEET_HALF_WIDTH = 16, FEET_DEPTH = 12, MAX_SUBSTEP = 8;
+export const FEET_HALF_WIDTH = 16, FEET_DEPTH = 12;
+const MAX_SUBSTEP = 8;
 
 /** True when her feet box (32 wide, 12 deep, bottom centre at x, y) leaves WALK_BOUNDS or touches a solid. */
 export function blocked(x: number, y: number): boolean {

@@ -1,0 +1,447 @@
+/**
+ * The morning: she walks the meadow and picks flowers. The ground greys around
+ * every pick; spots near flowers picked on earlier days show their disrepair.
+ * Also the arrival (the cart rolling in) and the held last morning.
+ */
+import { W, H, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED } from '../config';
+import { pick, type GameState, type Flower } from '../state/game';
+import { colourLevel, isRunDown } from '../state/rules';
+import { ARRIVAL_PATH, CART_SPOT, DECAY_SPOTS, NO_PLANT, OCCLUDERS, PLANT_BOUNDS, SOLIDS, START, WALK_BOUNDS, type Rect } from '../world/meadow';
+import { blocked, step, FEET_HALF_WIDTH, FEET_DEPTH } from '../world/movement';
+import type { Art } from '../art/loader';
+import { drawFaded, drawSpriteFaded, type Patch } from '../render/fade';
+import { toGame, type Scene } from '../render/loop';
+
+export interface Game { state: GameState; set(next: GameState): void; art: Art; held(): { dx: number; dy: number }; time(): number; }
+
+type Dir = 'front' | 'back' | 'left' | 'right';
+type Point = { x: number; y: number };
+/** Where she is walking: the waypoints left, and how long she has made almost no headway. */
+type Route = { path: Point[]; stuck: number };
+type Mode =
+  | { kind: 'free' }
+  | { kind: 'returning'; wait: number; route: Route; clock: number }
+  | { kind: 'returned' }
+  | { kind: 'arrival'; t: number; done: () => void }
+  | { kind: 'hold'; t: number; done: () => void };
+
+const SELLER_H = 108, FLOWER_H = 56, CART_W = 150, CART_H = 135;
+const WALK_FPS = 7, BOB = 5;
+const SWAY_RADIANS = 3 * Math.PI / 180;
+const HIT_HALF_WIDTH = 30, HIT_ABOVE = 62, HIT_BELOW = 12;   // a flower's clickable box around its base
+const BESIDE_FLOWER = { dx: 26, dy: 8 };
+const STUCK_SECONDS = 0.4, STUCK_SHARE = 0.3;
+const RETURN_PAUSE = 0.5, RETURN_GIVE_UP = 20;
+const ARRIVAL_TRAVEL = 10, ARRIVAL_PARKED = 10.6, ARRIVAL_TOTAL = 12;
+const BESIDE_CART = { dx: START.x - CART_SPOT.x, dy: START.y - CART_SPOT.y };   // where she walks; she ends on START
+const HOLD_SECONDS = 6;
+const BASKET_HEAD_H = 72, BASKET_HEAD_CUT = 0.52;
+const BASKET_SLOTS: Point[] = [
+  { x: 1274, y: 754 }, { x: 1310, y: 757 }, { x: 1346, y: 754 },   // the corner, clear of the nearest meadow flower
+  { x: 1292, y: 728 }, { x: 1328, y: 728 }, { x: 1310, y: 702 },
+];
+const PATH_CELL = 12;
+
+const DEBUG = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
+
+const size = (img: CanvasImageSource): { w: number; h: number } => {
+  if (img instanceof HTMLImageElement) return { w: img.naturalWidth, h: img.naturalHeight };
+  const c = img as HTMLCanvasElement;
+  return { w: c.width, h: c.height };
+};
+const scaledTo = (img: CanvasImageSource, h: number) => { const s = size(img); return { w: s.w * h / s.h, h }; };
+
+function facing(dx: number, dy: number, was: Dir): Dir {
+  if (!dx && !dy) return was;
+  return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'back' : 'front');
+}
+
+/** How grey the ground is at (x, y): the same sum the fade mask makes. */
+function groundFadeAt(x: number, y: number, amount: number, patches: Patch[]): number {
+  let clear = 1 - Math.min(1, Math.max(0, amount));
+  for (const p of patches) {
+    const d = Math.hypot(p.x - x, p.y - y), inner = PATCH_RADIUS * 0.55;
+    const falloff = d <= inner ? 1 : d >= PATCH_RADIUS ? 0 : (PATCH_RADIUS - d) / (PATCH_RADIUS - inner);
+    clear *= 1 - Math.min(1, Math.max(0, p.strength)) * falloff;
+  }
+  return 1 - clear;
+}
+
+const segmentClear = (a: Point, b: Point) => {
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4));
+  for (let i = 1; i <= n; i++) if (blocked(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false;
+  return true;
+};
+
+const cols = Math.ceil(W / PATH_CELL), rows = Math.ceil(H / PATH_CELL);
+const centre = (i: number): Point => ({ x: (i % cols) * PATH_CELL + PATH_CELL / 2, y: Math.floor(i / cols) * PATH_CELL + PATH_CELL / 2 });
+let openCells: Uint8Array | null = null;   // which grid cells she can stand in; the map never changes
+
+/**
+ * A walkable route from `from` towards `to` around everything solid (grid search, then
+ * straightened). When `to` is blocked (a click on the pond), it ends at the nearest open ground.
+ */
+function findPath(from: Point, to: Point): Point[] {
+  if (!blocked(to.x, to.y) && segmentClear(from, to)) return [to];
+  if (!openCells) {
+    openCells = new Uint8Array(cols * rows);
+    for (let i = 0; i < openCells.length; i++) { const c = centre(i); openCells[i] = blocked(c.x, c.y) ? 0 : 1; }
+  }
+  const open = openCells;
+  const nearestOpen = (p: Point) => {
+    let best = -1, bestD = Infinity;
+    for (let i = 0; i < open.length; i++) if (open[i]) { const c = centre(i), d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bestD) { bestD = d; best = i; } }
+    return best;
+  };
+  const start = nearestOpen(from), goal = nearestOpen(to);
+  if (start < 0 || goal < 0) return [to];
+  const end = blocked(to.x, to.y) ? centre(goal) : to;
+  const prev = new Int32Array(open.length).fill(-1);
+  prev[start] = start;
+  const queue = [start];
+  for (let q = 0; q < queue.length && prev[goal] < 0; q++) {
+    const i = queue[q], c = i % cols, r = Math.floor(i / cols);
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      if (!dr && !dc) continue;
+      const nc = c + dc, nr = r + dr;
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+      const j = nr * cols + nc;
+      if (!open[j] || prev[j] >= 0) continue;
+      if (dr && dc && (!open[r * cols + nc] || !open[nr * cols + c])) continue;   // no cutting corners
+      prev[j] = i;
+      queue.push(j);
+    }
+  }
+  if (prev[goal] < 0) return [end];
+  const cells: Point[] = [];
+  for (let i = goal; i !== start; i = prev[i]) cells.unshift(centre(i));
+  if (end !== cells[cells.length - 1]) cells.push(end);
+  const route: Point[] = [];
+  let at = from;
+  for (let i = 0; i < cells.length;) {
+    let j = cells.length - 1;
+    while (j > i && !segmentClear(at, cells[j])) j--;
+    route.push(cells[j]);
+    at = cells[j];
+    i = j + 1;
+  }
+  return route;
+}
+
+/** Point `distance` along a polyline. */
+function along(points: Point[], distance: number): { at: Point; dx: number; dy: number } {
+  let left = distance;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (left <= len || i === points.length - 1) {
+      const u = len ? Math.min(1, left / len) : 1;
+      return { at: { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }, dx: b.x - a.x, dy: b.y - a.y };
+    }
+    left -= len;
+  }
+  return { at: points[0], dx: 0, dy: 0 };
+}
+
+const ARRIVAL_POINTS: Point[] = (() => {
+  const pts = ARRIVAL_PATH.map(([x, y]) => ({ x, y }));
+  return [{ x: pts[0].x, y: H + CART_H + 20 }, ...pts];   // a lead-in so the cart starts wholly below the edge
+})();
+const ARRIVAL_LENGTH = ARRIVAL_POINTS.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - ARRIVAL_POINTS[i].x, p.y - ARRIVAL_POINTS[i].y), 0);
+
+export function createMeadow(game: Game, events: { onReturned(): void }): Scene & {
+  playArrival(done: () => void): void;
+  holdLastMorning(done: () => void): void;
+} {
+  const pos: Point = { x: START.x, y: START.y };
+  let dir: Dir = 'front', walking = 0, moving = false;
+  let target: (Route & { flower: number | null }) | null = null;
+  let mode: Mode = { kind: 'free' };
+  let cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-closed' };
+  const pickedAt = new Map<number, number>();
+
+  const ground = document.createElement('canvas');
+  ground.width = W; ground.height = H;
+  const gctx = ground.getContext('2d')!;
+  let groundKey = '';
+
+  let boundCanvas: HTMLCanvasElement | null = null, hover: Point | null = null, cursor = '';
+
+  const interactive = () => mode.kind === 'free' && game.state.phase === 'morning';
+
+  const flowerAt = (x: number, y: number): Flower | null => {
+    let best: Flower | null = null, bestD = Infinity;
+    for (const f of game.state.flowers) {
+      if (f.pickedDay !== null || Math.abs(f.x - x) >= HIT_HALF_WIDTH || y <= f.y - HIT_ABOVE || y >= f.y + HIT_BELOW) continue;
+      const d = Math.hypot(f.x - x, f.y - HIT_ABOVE / 2 - y);
+      if (d < bestD) { bestD = d; best = f; }
+    }
+    return best;
+  };
+
+  const pickFlower = (id: number) => {
+    const before = game.state, next = pick(before, id);
+    if (next === before) return;
+    pickedAt.set(id, game.time());
+    game.set(next);
+  };
+
+  /** Walks along (dx, dy) for dt; returns how far she actually went. */
+  const walk = (dx: number, dy: number, dt: number): number => {
+    const next = step(pos, dx, dy, dt), moved = Math.hypot(next.x - pos.x, next.y - pos.y);
+    pos.x = next.x; pos.y = next.y;
+    dir = facing(dx, dy, dir);
+    if (dt > 0) moving = true;
+    return moved;
+  };
+
+  /**
+   * Walks her along a route for dt. A waypoint she cannot make headway towards
+   * for a moment is given up. Returns true once no waypoints are left.
+   */
+  const follow = (route: Route, dt: number): boolean => {
+    const next = route.path[0];
+    if (!next) return true;
+    const dx = next.x - pos.x, dy = next.y - pos.y, d = Math.hypot(dx, dy);
+    if (d < 1) { route.path.shift(); return route.path.length === 0; }
+    const t = Math.min(dt, d / PLAYER_SPEED), moved = walk(dx, dy, t);
+    route.stuck = moved < PLAYER_SPEED * t * STUCK_SHARE ? route.stuck + dt : 0;
+    if (route.stuck > STUCK_SECONDS) { route.path.shift(); route.stuck = 0; }
+    return route.path.length === 0;
+  };
+
+  const reachTarget = () => {
+    const t = target!;
+    target = null;
+    if (t.flower === null) return;
+    const f = game.state.flowers.find(x => x.id === t.flower);
+    if (f && f.pickedDay === null && Math.hypot(f.x - pos.x, f.y - pos.y) <= PICK_RADIUS) pickFlower(f.id);
+  };
+
+  const patches = (s: GameState): Patch[] => {
+    const now = game.time();
+    return s.flowers.filter(f => f.pickedDay !== null).map(f => {
+      const at = f.pickedDay === s.day ? pickedAt.get(f.id) : undefined;
+      return { x: f.x, y: f.y, strength: at === undefined ? 1 : Math.min(1, Math.max(0, (now - at) / PATCH_FADE_SECONDS)) };
+    });
+  };
+
+  /** The background plus every visible decay overlay, recomposed only when something changed. */
+  const composeGround = () => {
+    const s = game.state, amount = 1 - colourLevel(s), ps = patches(s);
+    const key = `${s.day}|${amount}|${ps.map(p => `${p.x},${p.y},${p.strength.toFixed(3)}`).join(';')}`;
+    if (key === groundKey) return;
+    groundKey = key;
+    drawFaded(gctx, game.art.get('meadow'), game.art.faded('meadow'), amount, ps);
+    for (const spot of DECAY_SPOTS) {
+      if (!isRunDown({ x: spot.ax, y: spot.ay }, s)) continue;
+      const id = `decay-${spot.kind}`;
+      drawSpriteFaded(gctx, game.art.get(id), game.art.faded(id), groundFadeAt(spot.x, spot.y, amount, ps), spot.x - spot.w / 2, spot.y - spot.h / 2, spot.w, spot.h);
+    }
+  };
+
+  const bindPointer = (canvas: HTMLCanvasElement) => {
+    boundCanvas = canvas;
+    canvas.addEventListener('pointermove', e => { hover = toGame(canvas, e.clientX, e.clientY); });
+    canvas.addEventListener('pointerleave', () => { hover = null; });
+  };
+
+  const setCursor = (canvas: HTMLCanvasElement) => {
+    const want = interactive() && hover && flowerAt(hover.x, hover.y) ? 'pointer' : 'default';
+    if (want !== cursor) { cursor = want; canvas.style.cursor = want; }
+  };
+
+  const drawFlower = (ctx: CanvasRenderingContext2D, f: Flower, t: number) => {
+    const img = game.art.get(`flower-${f.type}`), { w, h } = scaledTo(img, FLOWER_H);
+    const rhythm = 1.3 + ((f.id * 0.618) % 1) * 0.9, phase = f.id * 2.399;
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(Math.sin(t * rhythm + phase) * SWAY_RADIANS);
+    ctx.drawImage(img, -w / 2, -h, w, h);
+    ctx.restore();
+  };
+
+  const sellerRect = () => {
+    const id = moving ? `seller-walk-${dir}-${Math.floor(walking * WALK_FPS) % 2}` : `seller-empty-${dir}`;
+    const img = game.art.get(id), { w, h } = scaledTo(img, SELLER_H);
+    const bob = moving ? (Math.floor(walking * WALK_FPS) % 2) * BOB : 0;
+    return { img, x: Math.round(pos.x - w / 2), y: Math.round(pos.y - h + 4 - bob), w: Math.round(w), h };
+  };
+
+  /** Her, then whatever she is behind redrawn over her from the ground canvas. */
+  const drawSeller = (ctx: CanvasRenderingContext2D) => {
+    const r = sellerRect();
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath(); ctx.ellipse(pos.x, pos.y, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(r.img, r.x, r.y, r.w, r.h);
+    for (const o of OCCLUDERS) {
+      if (o.baseY <= pos.y) continue;
+      const xs = o.poly.map(p => p[0]), ys = o.poly.map(p => p[1]);
+      if (Math.max(...xs) < r.x || Math.min(...xs) > r.x + r.w || Math.max(...ys) < r.y || Math.min(...ys) > r.y + r.h) continue;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h + 4); ctx.clip();
+      ctx.beginPath(); o.poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
+      ctx.drawImage(ground, 0, 0);
+      ctx.restore();
+    }
+  };
+
+  const drawCart = (ctx: CanvasRenderingContext2D) => {
+    ctx.drawImage(game.art.get(cart.id), cart.x - CART_W / 2, cart.y - CART_H, CART_W, CART_H);
+  };
+
+  const drawBasket = (ctx: CanvasRenderingContext2D) => {
+    game.state.basket.slice(0, BASKET_SLOTS.length).forEach((type, i) => {
+      const img = game.art.get(`flower-${type}`), s = size(img), { w, h } = scaledTo(img, BASKET_HEAD_H);
+      const cut = h * BASKET_HEAD_CUT, slot = BASKET_SLOTS[i];
+      ctx.drawImage(img, 0, 0, s.w, s.h * BASKET_HEAD_CUT, slot.x - w / 2, slot.y - cut, w, cut);
+    });
+  };
+
+  const drawDebug = (ctx: CanvasRenderingContext2D) => {
+    const rect = (r: Rect, colour: string, dash: number[] = []) => {
+      ctx.setLineDash(dash); ctx.strokeStyle = colour; ctx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+    };
+    ctx.save();
+    ctx.lineWidth = 1.5;
+    ctx.font = '11px system-ui, sans-serif';
+    rect(WALK_BOUNDS, '#fff', [2, 4]);
+    rect(PLANT_BOUNDS, '#9f9', [2, 4]);
+    for (const r of NO_PLANT) rect(r, 'rgba(255,220,0,0.7)', [6, 4]);
+    for (const r of SOLIDS) rect(r, '#f22');
+    ctx.setLineDash([]);
+    for (const o of OCCLUDERS) {
+      ctx.strokeStyle = '#0ff';
+      ctx.beginPath(); o.poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();
+      const xs = o.poly.map(p => p[0]);
+      ctx.strokeStyle = '#08f';
+      ctx.beginPath(); ctx.moveTo(Math.min(...xs), o.baseY); ctx.lineTo(Math.max(...xs), o.baseY); ctx.stroke();
+    }
+    for (const s of DECAY_SPOTS) {
+      const down = isRunDown({ x: s.ax, y: s.ay }, game.state);
+      ctx.strokeStyle = '#f0f';
+      if (down) { ctx.fillStyle = 'rgba(255,0,255,0.25)'; ctx.fillRect(s.x - s.w / 2, s.y - s.h / 2, s.w, s.h); }
+      ctx.strokeRect(s.x - s.w / 2, s.y - s.h / 2, s.w, s.h);
+      if (s.ax !== s.x || s.ay !== s.y) { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.ax, s.ay); ctx.stroke(); }
+      ctx.fillStyle = '#f0f'; ctx.fillRect(s.ax - 2, s.ay - 2, 4, 4);
+      ctx.fillStyle = '#fff'; ctx.fillText(s.kind, s.x - s.w / 2 + 2, s.y - s.h / 2 + 11);
+    }
+    for (const f of game.state.flowers) {
+      ctx.strokeStyle = f.pickedDay === null ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.6)';
+      ctx.beginPath(); ctx.arc(f.x, f.y, PATCH_RADIUS, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = f.pickedDay === null ? '#fff' : '#000';
+      ctx.fillRect(f.x - 2, f.y - 2, 4, 4);
+      ctx.fillText(f.pickedDay === null ? `${f.id}` : `${f.id} d${f.pickedDay}`, f.x + 4, f.y + 12);
+    }
+    rect([pos.x - FEET_HALF_WIDTH, pos.y - FEET_DEPTH, pos.x + FEET_HALF_WIDTH, pos.y], '#ff0');
+    ctx.fillStyle = '#fff';
+    ctx.fillText(`${Math.round(pos.x)}, ${Math.round(pos.y)}  day ${game.state.day} ${game.state.phase}${hover ? `  pointer ${Math.round(hover.x)}, ${Math.round(hover.y)}` : ''}`, 8, H - 8);
+    ctx.restore();
+  };
+
+  const updateFree = (dt: number) => {
+    const held = game.held();
+    if (held.dx || held.dy) { target = null; walk(held.dx, held.dy, dt); return; }
+    if (target && follow(target, dt)) reachTarget();
+  };
+
+  const updateReturning = (m: Extract<Mode, { kind: 'returning' }>, dt: number) => {
+    m.clock += dt;
+    if (m.wait > 0) { m.wait -= dt; return; }
+    if (m.clock > RETURN_GIVE_UP) { pos.x = START.x; pos.y = START.y; m.route.path = []; }   // never leave the day hanging
+    if (!follow(m.route, dt)) return;
+    pos.x = START.x; pos.y = START.y;
+    dir = 'front';
+    mode = { kind: 'returned' };
+    events.onReturned();
+  };
+
+  const updateArrival = (m: Extract<Mode, { kind: 'arrival' }>, dt: number) => {
+    m.t += dt;
+    const u = Math.min(1, m.t / ARRIVAL_TRAVEL), eased = 1 - Math.pow(1 - u, 1.8);
+    const { at } = along(ARRIVAL_POINTS, eased * ARRIVAL_LENGTH);
+    const was = { ...pos };
+    cart = { x: at.x, y: at.y, id: m.t < ARRIVAL_PARKED ? 'cart-travel' : 'cart-closed' };
+    pos.x = at.x + BESIDE_CART.dx; pos.y = at.y + BESIDE_CART.dy;
+    const dx = pos.x - was.x, dy = pos.y - was.y;
+    if (u < 1 && dt > 0 && Math.hypot(dx, dy) > 0.01) { dir = facing(dx, dy, dir); moving = true; } else if (u >= 1) dir = 'front';
+    if (m.t >= ARRIVAL_TOTAL) {
+      cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-closed' };
+      pos.x = START.x; pos.y = START.y;
+      mode = { kind: 'free' };
+      m.done();
+    }
+  };
+
+  return {
+    enter() {
+      if (mode.kind === 'arrival' || mode.kind === 'hold') return;   // a scripted sequence already set her up
+      pos.x = START.x; pos.y = START.y;
+      dir = 'front'; walking = 0; moving = false; target = null;
+      cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-closed' };
+      mode = { kind: 'free' };
+      pickedAt.clear();
+      groundKey = '';
+    },
+
+    update(dt) {
+      moving = false;
+      if (game.state.phase === 'return' && mode.kind === 'free') {
+        target = null;
+        mode = { kind: 'returning', wait: RETURN_PAUSE, route: { path: findPath(pos, START), stuck: 0 }, clock: 0 };
+      }
+      if (mode.kind === 'free' && game.state.phase === 'morning') updateFree(dt);
+      else if (mode.kind === 'returning') updateReturning(mode, dt);
+      else if (mode.kind === 'arrival') updateArrival(mode, dt);
+      else if (mode.kind === 'hold') {
+        mode.t += dt;
+        if (mode.t >= HOLD_SECONDS) { const done = mode.done; mode = { kind: 'free' }; done(); }
+      }
+      walking = moving ? walking + dt : 0;
+    },
+
+    draw(ctx) {
+      if (boundCanvas !== ctx.canvas) bindPointer(ctx.canvas);
+      composeGround();
+      ctx.drawImage(ground, 0, 0);
+      const t = game.time();
+      const items: { y: number; draw: () => void }[] = [];
+      for (const f of game.state.flowers) if (f.pickedDay === null) items.push({ y: f.y, draw: () => drawFlower(ctx, f, t) });
+      items.push({ y: cart.y, draw: () => drawCart(ctx) });
+      items.push({ y: pos.y, draw: () => drawSeller(ctx) });
+      items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
+      drawBasket(ctx);
+      if (DEBUG) drawDebug(ctx);
+      setCursor(ctx.canvas);
+    },
+
+    act() {
+      if (!interactive()) return;
+      let best: Flower | null = null, bestD = PICK_RADIUS;
+      for (const f of game.state.flowers) {
+        if (f.pickedDay !== null) continue;
+        const d = Math.hypot(f.x - pos.x, f.y - pos.y);
+        if (d <= bestD) { bestD = d; best = f; }
+      }
+      if (best) pickFlower(best.id);
+    },
+
+    walkTo(x, y) {
+      if (!interactive()) return;
+      const f = flowerAt(x, y);
+      const goal = f ? { x: f.x + BESIDE_FLOWER.dx, y: f.y + BESIDE_FLOWER.dy } : { x, y };
+      target = { path: findPath(pos, goal), stuck: 0, flower: f ? f.id : null };
+    },
+
+    playArrival(done) {
+      target = null;
+      mode = { kind: 'arrival', t: 0, done };
+      updateArrival(mode, 0);
+    },
+
+    holdLastMorning(done) {
+      target = null;
+      pos.x = START.x; pos.y = START.y; dir = 'front';
+      mode = { kind: 'hold', t: 0, done };
+    },
+  };
+}

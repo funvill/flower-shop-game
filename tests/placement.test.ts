@@ -1,5 +1,5 @@
 import { placeFlowers } from '../src/world/placement';
-import { NO_PLANT, DECAY_SPOTS, CART_SOLID } from '../src/world/meadow';
+import { NO_PLANT, DECAY_SPOTS, CART_SOLID, PLANT_BOUNDS } from '../src/world/meadow';
 import { blocked } from '../src/world/movement';
 const f = placeFlowers(5);
 test('thirty flowers, five of each type', () => { expect(f).toHaveLength(30); for (let t = 0; t < 6; t++) expect(f.filter(x => x.type === t)).toHaveLength(5); });
@@ -8,3 +8,7 @@ test('none on the path, in water or on blocked ground', () => { for (const x of 
 test('none crowd each other', () => { for (const a of f) for (const b of f) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(78); });
 test('none under the cart', () => { for (const x of f) expect(x.x > CART_SOLID[0] - 40 && x.x < CART_SOLID[2] + 40 && x.y > CART_SOLID[1] - 90 && x.y < CART_SOLID[3] + 40).toBe(false); });
 test('every decay spot is within reach of a flower', () => { for (const s of DECAY_SPOTS) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= 200)).toBe(true); });
+test('all inside the planting area, below the cottages', () => {
+  const [x0, y0, x1, y1] = PLANT_BOUNDS;
+  for (const x of f) { expect(x.x).toBeGreaterThan(x0); expect(x.x).toBeLessThan(x1); expect(x.y).toBeGreaterThan(y0); expect(x.y).toBeLessThanOrEqual(y1); }
+});

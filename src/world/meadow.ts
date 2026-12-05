@@ -13,10 +13,13 @@ export type DecayKind = 'window' | 'door' | 'roof' | 'fence' | 'pond' | 'path' |
  */
 export interface DecaySpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; ax: number; ay: number; }
 
-/** Drawn over her when her feet are above `baseY`. */
+/** Drawn over her when her feet are above `baseY` (a tree's trunk base, a cottage's wall base). */
 export interface Occluder { poly: [number, number][]; baseY: number; }
 
-export const WALK_BOUNDS: Rect = [30, 232, 1346, 756];
+/** Where her feet box may be. The top is open up to the cottage walls and the tree trunks. */
+export const WALK_BOUNDS: Rect = [30, 160, 1346, 756];
+/** Where flowers may grow (their feet box, as for hers): the open meadow below the cottages. */
+export const PLANT_BOUNDS: Rect = [30, 232, 1346, 756];
 
 export const CART_SPOT = { x: 830, y: 440 };
 export const CART_SOLID: Rect = [765, 410, 895, 446];
@@ -32,9 +35,9 @@ export const SOLIDS: Rect[] = [
   [1240, 152, 1286, 190], // rock beside the yellow cottage
   [183, 690, 229, 728],   // rock, bottom left
   [230, 733, 268, 762],   // rock, bottom left
-  [160, 140, 418, 224],   // red cottage front
-  [598, 140, 836, 222],   // blue cottage front
-  [1008, 145, 1226, 222], // yellow cottage front
+  [160, 140, 418, 224],   // red cottage footprint, wing and main house, down to the wall base
+  [598, 140, 836, 222],   // blue cottage footprint
+  [1008, 145, 1226, 222], // yellow cottage footprint
   [10, 210, 60, 252],     // trunk, tree far left
   [490, 112, 545, 155],   // trunk, tree between red and blue
   [898, 112, 952, 158],   // trunk, tree between blue and yellow
@@ -44,13 +47,14 @@ export const SOLIDS: Rect[] = [
 ];
 
 export const OCCLUDERS: Occluder[] = [
-  // trees: crown and trunk
-  { poly: [[0, 0], [145, 0], [145, 105], [105, 120], [105, 215], [62, 255], [8, 255], [0, 240]], baseY: 250 },
-  { poly: [[445, 0], [585, 0], [585, 100], [550, 125], [545, 155], [490, 155], [485, 125], [445, 100]], baseY: 152 },
+  // trees: crown and trunk; baseY is the trunk base
+  { poly: [[0, 0], [145, 0], [145, 105], [105, 120], [105, 200], [92, 214], [62, 216], [60, 255], [8, 255], [0, 240]], baseY: 252 },
+  { poly: [[445, 0], [585, 0], [585, 100], [550, 125], [545, 155], [490, 155], [485, 125], [445, 100]], baseY: 155 },
   { poly: [[852, 0], [995, 0], [995, 100], [955, 125], [952, 158], [898, 158], [893, 125], [852, 100]], baseY: 155 },
-  { poly: [[1218, 0], [1376, 0], [1376, 185], [1328, 185], [1300, 140], [1285, 95], [1218, 40]], baseY: 182 },
-  // cottages: roof and front wall
-  { poly: [[150, 20], [240, 20], [262, 0], [430, 0], [430, 148], [418, 150], [418, 224], [160, 224], [160, 137], [150, 137]], baseY: 224 },
+  { poly: [[1218, 0], [1376, 0], [1376, 185], [1330, 185], [1330, 166], [1300, 162], [1290, 100], [1218, 40]], baseY: 182 },
+  // cottages: roof and front wall; baseY is the wall base. The red cottage's side wing is set back.
+  { poly: [[150, 20], [262, 20], [232, 140], [242, 145], [242, 207], [160, 207], [160, 137], [150, 137]], baseY: 207 },
+  { poly: [[262, 0], [430, 0], [430, 148], [418, 150], [418, 224], [242, 224], [242, 145], [232, 140]], baseY: 224 },
   { poly: [[585, 0], [848, 0], [848, 145], [836, 148], [836, 222], [598, 222], [598, 145], [585, 140]], baseY: 222 },
   { poly: [[998, 0], [1238, 0], [1238, 150], [1226, 150], [1226, 222], [1008, 222], [1008, 150], [998, 148]], baseY: 222 },
 ];
