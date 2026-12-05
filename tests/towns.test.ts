@@ -8,10 +8,24 @@ for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   test('thirty flowers, none blocked, none on no-plant ground', () => { expect(f).toHaveLength(30); for (const x of f) { expect(blocked(x.x, x.y, m)).toBe(false); expect(m.noPlant.some(r => x.x > r[0] && x.x < r[2] && x.y > r[1] && x.y < r[3])).toBe(false); } });
   test('every decay spot anchor is within reach of a flower', () => { for (const s of m.decaySpots) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= 200)).toBe(true); });
   test('she starts where she can stand, and the arrival ends at the cart', () => { expect(blocked(m.start.x, m.start.y, m)).toBe(false); expect(m.arrivalPath[m.arrivalPath.length - 1]).toEqual([m.cartSpot.x, m.cartSpot.y]); });
-  test('a huge frame cannot carry her through the pond', () => { const p = m.solids[0]; const y = (p[1] + p[3]) / 2; expect(step({ x: p[2] + 60, y }, -1, 0, 5, m).x).toBeGreaterThan(p[2]); });
+  test('a huge frame cannot carry her through the pond', () => {
+    // Approach from the pond's open side: from the right heading left if she can stand there, else from the left heading right.
+    const p = m.solids[0], y = (p[1] + p[3]) / 2, fromRight = !blocked(p[2] + 60, y, m);
+    const start = { x: fromRight ? p[2] + 60 : p[0] - 60, y };
+    expect(blocked(start.x, start.y, m)).toBe(false);
+    const end = step(start, fromRight ? -1 : 1, 0, 5, m);   // five seconds in one frame, towards the pond
+    expect(end.x).not.toBe(start.x);                          // she really walked
+    if (fromRight) expect(end.x).toBeGreaterThan(p[2]); else expect(end.x).toBeLessThan(p[0]);
+  });
 });
 test('mirroring twice gives the original back', () => { const a = townMap(0); expect(mirrorMap(mirrorMap(a, 'x'), a.background)).toEqual(a); });
 test('the mirrored town really is mirrored', () => { expect(townMap(1).cartSpot.x).toBe(W - townMap(0).cartSpot.x); expect(townMap(1).solids.every(r => r[0] < r[2])).toBe(true); });
+test('each field is reflected', () => {
+  const a = townMap(0), b = townMap(1), [x0, y0, x1, y1] = a.solids[0];
+  expect(b.solids[0]).toEqual([W - x1, y0, W - x0, y1]);
+  const i = a.decaySpots.findIndex(s => s.kind === 'window' && s.ax !== s.x);
+  expect([b.decaySpots[i].x, b.decaySpots[i].ax, b.decaySpots[i].ay]).toEqual([W - a.decaySpots[i].x, W - a.decaySpots[i].ax, a.decaySpots[i].ay]);
+});
 const fl = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null }));
 test('next town only after the ending, and it wraps', () => {
   const s = newGame(fl()); expect(nextTown(s, fl())).toBe(s);

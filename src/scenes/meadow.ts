@@ -260,7 +260,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   /** The background plus every visible decay overlay, recomposed only when something changed. */
   const composeGround = () => {
     const s = game.state, m = map(), amount = 1 - colourLevel(s), ps = patches(s);
-    const key = `${m.background}|${s.day}|${amount}|${ps.map(p => `${p.x},${p.y},${p.strength.toFixed(3)}`).join(';')}`;
+    const key = `${s.town}|${m.background}|${s.day}|${amount}|${ps.map(p => `${p.x},${p.y},${p.strength.toFixed(3)}`).join(';')}`;
     if (key === groundKey) return;
     groundKey = key;
     drawFaded(gctx, game.art.get(m.background), game.art.faded(m.background), amount, ps);
