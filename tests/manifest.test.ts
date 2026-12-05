@@ -1,6 +1,10 @@
 import { ASSETS, resolve } from '../src/art/manifest';
+import { townMap } from '../src/world/towns';
+import { TOWNS } from '../src/config';
 test('ids are unique', () => { expect(new Set(ASSETS.map(a => a.id)).size).toBe(ASSETS.length); });
 test('every interim points at a real asset', () => { const ids = new Set(ASSETS.map(a => a.id)); for (const a of ASSETS) if (a.interim) expect(ids.has(a.interim)).toBe(true); });
+test('every mirror image is of a real asset', () => { const ids = new Set(ASSETS.map(a => a.id)); for (const a of ASSETS) if (a.mirrorOf) expect(ids.has(a.mirrorOf)).toBe(true); });
+test('every town background is an asset', () => { const ids = new Set(ASSETS.map(a => a.id)); for (let t = 0; t < TOWNS; t++) expect(ids.has(townMap(t).background)).toBe(true); });
 test('existing art is used as is', () => { expect(resolve('meadow', new Set(['meadow']))).toEqual({ use: 'meadow', placeholder: false }); });
 test('missing art falls back to its interim', () => { expect(resolve('street', new Set(['stall']))).toEqual({ use: 'stall', placeholder: false }); });
 test('missing art with no interim becomes a placeholder', () => { expect(resolve('cart-open', new Set(['meadow']))).toEqual({ use: 'cart-open', placeholder: true }); });

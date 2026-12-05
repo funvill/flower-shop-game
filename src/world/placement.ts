@@ -1,28 +1,29 @@
 import { TOTAL, FLOWER_TYPES, FLOWER_SPACING, PATCH_RADIUS } from '../config';
 import { rng } from '../rng';
 import type { Flower } from '../state/game';
-import { CART_SOLID, DECAY_SPOTS, NO_PLANT, PLANT_BOUNDS, START } from './meadow';
+import type { TownMap } from './towns';
 import { blocked, FEET_HALF_WIDTH, FEET_DEPTH } from './movement';
 
 const NO_PLANT_PAD = 28, START_CLEARANCE = 70;
 const CART_PAD_SIDES = 40, CART_PAD_TOP = 90;
 const ANCHOR_SEARCH = 180, ANCHOR_TRIES = 200, FILL_TRIES = 20000;
 
-/** Places exactly TOTAL flowers inside PLANT_BOUNDS, the same for the same seed; first near every decay spot's anchor, then anywhere. */
-export function placeFlowers(seed: number): Flower[] {
+/** Places exactly TOTAL flowers inside the town's planting bounds, the same for the same seed and map; first near every decay spot's anchor, then anywhere. */
+export function placeFlowers(seed: number, map: TownMap): Flower[] {
   const random = rng(seed);
   const points: { x: number; y: number }[] = [];
-  const [bx0, by0, bx1, by1] = PLANT_BOUNDS;
+  const [bx0, by0, bx1, by1] = map.plantBounds;
+  const { cartSolid, start } = map;
 
   const valid = (x: number, y: number) =>
     x - FEET_HALF_WIDTH >= bx0 && x + FEET_HALF_WIDTH <= bx1 && y - FEET_DEPTH >= by0 && y <= by1 &&
-    !blocked(x, y) &&
-    !NO_PLANT.some(r => x > r[0] - NO_PLANT_PAD && x < r[2] + NO_PLANT_PAD && y > r[1] - NO_PLANT_PAD && y < r[3] + NO_PLANT_PAD) &&
-    Math.hypot(x - START.x, y - START.y) >= START_CLEARANCE &&
-    !(x > CART_SOLID[0] - CART_PAD_SIDES && x < CART_SOLID[2] + CART_PAD_SIDES && y > CART_SOLID[1] - CART_PAD_TOP && y < CART_SOLID[3] + CART_PAD_SIDES) &&
+    !blocked(x, y, map) &&
+    !map.noPlant.some(r => x > r[0] - NO_PLANT_PAD && x < r[2] + NO_PLANT_PAD && y > r[1] - NO_PLANT_PAD && y < r[3] + NO_PLANT_PAD) &&
+    Math.hypot(x - start.x, y - start.y) >= START_CLEARANCE &&
+    !(x > cartSolid[0] - CART_PAD_SIDES && x < cartSolid[2] + CART_PAD_SIDES && y > cartSolid[1] - CART_PAD_TOP && y < cartSolid[3] + CART_PAD_SIDES) &&
     points.every(p => Math.hypot(p.x - x, p.y - y) >= FLOWER_SPACING);
 
-  for (const s of DECAY_SPOTS) {
+  for (const s of map.decaySpots) {
     if (points.length >= TOTAL) break;
     if (points.some(p => Math.hypot(p.x - s.ax, p.y - s.ay) <= PATCH_RADIUS - 20)) continue;
     for (let i = 0; i < ANCHOR_TRIES; i++) {

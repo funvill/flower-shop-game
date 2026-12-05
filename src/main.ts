@@ -2,7 +2,7 @@
  * The whole game: five days of mornings in the meadow and afternoons on the
  * street, saved on every change, from the arrival to the book at the end.
  */
-import { PER_DAY, QUEUE } from './config';
+import { PER_DAY, QUEUE, TOWNS } from './config';
 import { loadArt } from './art/loader';
 import { startLoop, type Scene } from './render/loop';
 import { bindInput } from './input';
@@ -10,6 +10,7 @@ import { rng, shuffle } from './rng';
 import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, type GameState } from './state/game';
 import { save, restore, reset, safeLocalStorage } from './state/save';
 import { placeFlowers } from './world/placement';
+import { townMap } from './world/towns';
 import { createMeadow, type Game } from './scenes/meadow';
 import { createStreet } from './scenes/street';
 import { createDark, playEnding } from './scenes/ending';
@@ -18,13 +19,16 @@ import { VILLAGERS } from './content/names';
 import { ambientVolume } from './state/rules';
 import { unlock, setAmbient } from './audio/sound';
 
-const FLOWER_SEED = 5, DEV_DAY_SEED = 11;
+const FLOWER_SEED = 5, DEV_DAY_SEED = 11;   // a town's flowers use FLOWER_SEED + town
 const TITLE = 'The Flower Shop', TITLE_SECONDS = 5;
 const DARK_PAUSE_MS = 1200;                  // between days, in the dark (from the spike's evening())
-const DEV_PARAMS = ['reset', 'day', 'phase', 'served'];
+const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served'];
 
 const cv = document.querySelector<HTMLCanvasElement>('#cv');
 if (cv) void start(cv);
+
+/** The thirty flowers of a town, the same every time. */
+const flowersFor = (town: number) => placeFlowers(FLOWER_SEED + town, townMap(town));
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
@@ -36,13 +40,13 @@ function startsGame(e: KeyboardEvent | PointerEvent): boolean {
 }
 
 /**
- * DEVELOPMENT ONLY (`?day=N`, 1 to 6): a game whose earlier days are already
- * played, a seeded choice of six flowers picked on each, built with the real
- * day functions.
+ * DEVELOPMENT ONLY (`?day=N`, 1 to 6): a game in `town` whose earlier days
+ * are already played, a seeded choice of six flowers picked on each, built
+ * with the real day functions.
  */
-function playedUntil(day: number): GameState {
+function playedUntil(day: number, town: number): GameState {
   const random = rng(DEV_DAY_SEED);
-  let s = arrive(newGame(placeFlowers(FLOWER_SEED)));
+  let s = arrive(newGame(flowersFor(town), town));
   while (s.day < day && s.phase === 'morning') {
     const unpicked = s.flowers.filter(f => f.pickedDay === null).map(f => f.id);
     for (const id of shuffle(unpicked, random).slice(0, PER_DAY)) s = pick(s, id);
@@ -68,11 +72,17 @@ function afternoonOf(morning: GameState, served: number): GameState {
   return s;
 }
 
-/** DEVELOPMENT ONLY: the game `?day=N` (with `&phase=afternoon`, `&served=N`) asks for, or null. */
+/** DEVELOPMENT ONLY (`?town=N`, 0 to TOWNS - 1): the town asked for, or null. */
+function devTown(params: URLSearchParams): number | null {
+  if (!params.has('town')) return null;
+  return Math.min(TOWNS - 1, Math.max(0, Math.round(Number(params.get('town')) || 0)));
+}
+
+/** DEVELOPMENT ONLY: the game `?day=N` (with `&phase=afternoon`, `&served=N`, `&town=N`) asks for, or null. */
 function devGame(params: URLSearchParams): GameState | null {
   if (!params.has('day')) return null;
   const day = Math.min(6, Math.max(1, Math.round(Number(params.get('day')) || 1)));
-  const s = playedUntil(day);
+  const s = playedUntil(day, devTown(params) ?? 0);
   if (params.get('phase') !== 'afternoon' || s.phase !== 'morning') return s;
   const served = Math.min(QUEUE, Math.max(0, Math.round(Number(params.get('served')) || 0)));
   return afternoonOf(s, served);
@@ -82,11 +92,13 @@ async function start(canvas: HTMLCanvasElement) {
   const art = await loadArt();
   const store = safeLocalStorage();
 
-  let restored = restore(store);
+  let restored = restore(store), freshTown = 0;
   if (import.meta.env.DEV) {
     // One-shot: applied, then taken out of the address so a reload resumes the save.
     const params = new URLSearchParams(location.search);
-    if (params.has('reset')) { reset(store); restored = null; }
+    const town = devTown(params);
+    if (params.has('reset') || town !== null) { reset(store); restored = null; }   // `?town=N` alone: a fresh game there
+    freshTown = town ?? 0;
     const dev = devGame(params);
     if (dev) { save(dev, store); restored = dev; }
     if (DEV_PARAMS.some(p => params.has(p))) {
@@ -96,7 +108,7 @@ async function start(canvas: HTMLCanvasElement) {
     }
   }
   const fresh = restored === null;
-  let state: GameState = restored ?? newGame(placeFlowers(FLOWER_SEED));
+  let state: GameState = restored ?? newGame(flowersFor(freshTown), freshTown);
 
   let scene: Scene;
   let locked = false, busy = false;

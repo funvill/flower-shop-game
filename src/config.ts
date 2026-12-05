@@ -13,4 +13,5 @@ export const BUTTERFLIES = [6, 4, 2, 0, 0];
 export const CAT_LAST_DAY = 3;
 export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
 export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
-export const SAVE_KEY = 'flower-shop-save-v1';
+export const TOWNS = 3;
+export const SAVE_KEY = 'flower-shop-save-v2';

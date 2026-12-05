@@ -1,13 +1,18 @@
 /**
  * Loads the art named in `available.json` (written by `npm run cut`) and gives
  * every manifest id an image: its own file, else its interim, else a labelled
- * placeholder built here. Each image also gets a faded (grey) copy.
+ * placeholder built here. Each image also gets a faded (grey) copy. An asset
+ * marked `mirrorOf` is that asset flipped left to right, its faded copy too.
  * Browser only; the choice of image is `resolve` in manifest.ts.
  */
 import { ASSETS, assetDef, resolve, type AssetDef } from './manifest';
 import { fadedPixel } from '../render/fade';
 
-export interface Art { get(id: string): CanvasImageSource; faded(id: string): CanvasImageSource; isPlaceholder(id: string): boolean; }
+export interface Art {
+  get(id: string): CanvasImageSource; faded(id: string): CanvasImageSource; isPlaceholder(id: string): boolean;
+  /** `get(id)` flipped left to right, made once. */
+  mirrored(id: string): CanvasImageSource;
+}
 
 type Img = HTMLImageElement | HTMLCanvasElement;
 
@@ -97,6 +102,15 @@ function fadedCopy(src: Img): HTMLCanvasElement {
   return c;
 }
 
+/** `src` flipped left to right. */
+function flipped(src: Img): HTMLCanvasElement {
+  const [c, g] = canvas(src.width, src.height);
+  g.translate(c.width, 0);
+  g.scale(-1, 1);
+  g.drawImage(src, 0, 0);
+  return c;
+}
+
 /** `src` drawn `amount` of the way towards its faded copy. */
 function towardsFaded(src: Img, faded: HTMLCanvasElement, amount: number): HTMLCanvasElement {
   const [c, g] = canvas(src.width, src.height);
@@ -122,12 +136,26 @@ export async function loadArt(): Promise<Art> {
     return f;
   };
 
+  const flipOf = new Map<Img, HTMLCanvasElement>();
+  const flip = (img: Img) => {
+    let f = flipOf.get(img);
+    if (!f) { f = flipped(img); flipOf.set(img, f); }
+    return f;
+  };
+
   const images = new Map<string, { img: Img; faded: HTMLCanvasElement; placeholder: boolean }>();
+  const mirrors: AssetDef[] = [];
   for (const def of ASSETS) {
+    if (def.mirrorOf && !loaded.has(def.id)) { mirrors.push(def); continue; }   // made below, once its source exists
     const { use, placeholder: isPh } = resolve(def.id, loaded);
     let img: Img = isPh ? placeholder(def) : files.get(use)!;
     if (!isPh && use !== def.id && def.id.startsWith('villager-worn-')) img = towardsFaded(img, fade(img), WORN_INTERIM_FADE);
     images.set(def.id, { img, faded: fade(img), placeholder: isPh });
+  }
+  for (const def of mirrors) {
+    const src = images.get(def.mirrorOf!)!;
+    if (src.placeholder) { const img = placeholder(def); images.set(def.id, { img, faded: fade(img), placeholder: true }); }   // no backwards label
+    else images.set(def.id, { img: flip(src.img), faded: flip(src.faded), placeholder: false });
   }
 
   const entry = (id: string) => { assetDef(id); return images.get(id)!; };   // throws on an unknown id
@@ -135,5 +163,6 @@ export async function loadArt(): Promise<Art> {
     get: id => entry(id).img,
     faded: id => entry(id).faded,
     isPlaceholder: id => entry(id).placeholder,
+    mirrored: id => flip(entry(id).img),
   };
 }

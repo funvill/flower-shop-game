@@ -1,5 +1,5 @@
 import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catPresent, liveliness, ambientVolume } from '../src/state/rules';
-const state = (day: number, pickedDays: (number | null)[]) => ({ version: 1 as const, day, phase: 'morning' as const, basket: [], queue: [], served: 0,
+const state = (day: number, pickedDays: (number | null)[]) => ({ version: 2 as const, town: 0, day, phase: 'morning' as const, basket: [], queue: [], served: 0,
   flowers: Array.from({ length: 30 }, (_, i) => ({ id: i, x: i * 40, y: 400, type: 0, pickedDay: pickedDays[i] ?? null })) });
 test('full colour on day 1, even after picking', () => { expect(colourLevel(state(1, [1, 1, 1]))).toBe(1); });
 test('front-loaded fade', () => { expect(colourLevel(state(2, Array(6).fill(1)))).toBeCloseTo(1 - Math.pow(0.2, 0.7), 5); });

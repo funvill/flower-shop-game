@@ -1,5 +1,6 @@
-// Hand-authored map data for assets/generated/meadow.jpg (1376x768), in picture pixels.
+// Hand-authored map data for assets/generated/meadow.jpg (1376x768), in picture pixels: the first town.
 import { W, H } from '../config';
+import type { TownMap } from './towns';
 
 export type Rect = [x0: number, y0: number, x1: number, y1: number];
 export type DecayKind = 'window' | 'door' | 'roof' | 'fence' | 'pond' | 'path' | 'grass';
@@ -9,7 +10,7 @@ export type DecayKind = 'window' | 'door' | 'roof' | 'fence' | 'pond' | 'path' |
  * `x, y` (centre), `w`, `h` cover the feature itself in the picture: that is where it is drawn.
  * `ax, ay` is the point on the ground whose flowers the spot follows. For cottage features
  * (window, door, roof) it is the foot of that cottage's front wall below the feature; for every
- * other kind it equals `x, y`. Later tasks call `isRunDown({ x: s.ax, y: s.ay }, state)`.
+ * other kind it equals `x, y`. The meadow calls `isRunDown({ x: s.ax, y: s.ay }, state)`.
  */
 export interface DecaySpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; ax: number; ay: number; }
 
@@ -17,15 +18,15 @@ export interface DecaySpot { id: number; kind: DecayKind; x: number; y: number; 
 export interface Occluder { poly: [number, number][]; baseY: number; }
 
 /** Where her feet box may be. The top is open up to the cottage walls and the tree trunks. */
-export const WALK_BOUNDS: Rect = [30, 160, 1346, 756];
+const WALK_BOUNDS: Rect = [30, 160, 1346, 756];
 /** Where flowers may grow (their feet box, as for hers): the open meadow below the cottages. */
-export const PLANT_BOUNDS: Rect = [30, 232, 1346, 756];
+const PLANT_BOUNDS: Rect = [30, 232, 1346, 756];
 
-export const CART_SPOT = { x: 830, y: 440 };
-export const CART_SOLID: Rect = [765, 410, 895, 446];
-export const START = { x: 940, y: 446 };
+const CART_SPOT = { x: 830, y: 440 };
+const CART_SOLID: Rect = [765, 410, 895, 446];
+const START = { x: 940, y: 446 };
 
-export const SOLIDS: Rect[] = [
+const SOLIDS: Rect[] = [
   [95, 395, 328, 548],    // pond (must stay first)
   [410, 375, 578, 422],   // fence
   [45, 420, 90, 458],     // stones left of the pond
@@ -46,7 +47,7 @@ export const SOLIDS: Rect[] = [
   CART_SOLID,             // the parked cart (must stay last)
 ];
 
-export const OCCLUDERS: Occluder[] = [
+const OCCLUDERS: Occluder[] = [
   // trees: crown and trunk; baseY is the trunk base
   // far left: the rear (upper) tree, then the front (lower) tree, whose crown overlaps it
   { poly: [[0, 0], [145, 0], [145, 105], [105, 120], [0, 120]], baseY: 125 },
@@ -77,7 +78,7 @@ const bbox = (poly: [number, number][]): Rect => {
 };
 
 /** Where flowers never grow: the path, everything solid, and under every tree crown and roof. */
-export const NO_PLANT: Rect[] = [...PATH, ...SOLIDS, ...OCCLUDERS.map(o => bbox(o.poly))];
+const NO_PLANT: Rect[] = [...PATH, ...SOLIDS, ...OCCLUDERS.map(o => bbox(o.poly))];
 
 type Spec = [kind: DecayKind, x: number, y: number, w: number, h: number, ax?: number, ay?: number];
 const SPECS: Spec[] = [
@@ -129,9 +130,18 @@ const SPECS: Spec[] = [
   ['grass', 1010, 740, 70, 50],
 ];
 
-export const DECAY_SPOTS: DecaySpot[] = SPECS.map(([kind, x, y, w, h, ax = x, ay = y], id) => ({ id, kind, x, y, w, h, ax, ay }));
+const DECAY_SPOTS: DecaySpot[] = SPECS.map(([kind, x, y, w, h, ax = x, ay = y], id) => ({ id, kind, x, y, w, h, ax, ay }));
 
 /** From off the bottom edge, up the path, then right onto the grass to the cart. */
-export const ARRIVAL_PATH: [number, number][] = [
+const ARRIVAL_PATH: [number, number][] = [
   [490, 800], [492, 620], [505, 560], [560, 515], [650, 485], [700, 440], [CART_SPOT.x, CART_SPOT.y],
 ];
+
+/** The first town, as painted. */
+export const TOWN_A: TownMap = {
+  background: 'meadow',
+  walkBounds: WALK_BOUNDS, plantBounds: PLANT_BOUNDS, solids: SOLIDS, noPlant: NO_PLANT,
+  decaySpots: DECAY_SPOTS, occluders: OCCLUDERS,
+  cartSpot: CART_SPOT, cartSolid: CART_SOLID, start: START,
+  arrivalPath: ARRIVAL_PATH,
+};

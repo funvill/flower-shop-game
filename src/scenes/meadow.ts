@@ -1,12 +1,14 @@
 /**
  * The morning: she walks the meadow and picks flowers. The ground greys around
  * every pick; spots near flowers picked on earlier days show their disrepair.
- * Also the arrival (the cart rolling in) and the held last morning.
+ * Also the arrival (the cart rolling in) and the held last morning. Everything
+ * about the ground comes from the current town's map.
  */
 import { W, H, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED } from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
 import { butterflyCount, colourLevel, isRunDown } from '../state/rules';
-import { ARRIVAL_PATH, CART_SPOT, DECAY_SPOTS, NO_PLANT, OCCLUDERS, PLANT_BOUNDS, SOLIDS, START, WALK_BOUNDS, type Rect } from '../world/meadow';
+import type { Rect } from '../world/meadow';
+import { townMap, type TownMap } from '../world/towns';
 import { blocked, step, FEET_HALF_WIDTH, FEET_DEPTH } from '../world/movement';
 import type { Art } from '../art/loader';
 import { drawFaded, drawSpriteFaded, type Patch } from '../render/fade';
@@ -40,7 +42,8 @@ const BESIDE_FLOWER = { dx: 26, dy: 8 };
 const STUCK_SECONDS = 0.4, STUCK_SHARE = 0.3;
 const RETURN_PAUSE = 0.5, RETURN_GIVE_UP = 20;
 const ARRIVAL_TRAVEL = 10, ARRIVAL_PARKED = 10.6, ARRIVAL_UNFOLD = 11.3, ARRIVAL_TOTAL = 12.3;   // parked, awning unfolded, she steps away
-const BESIDE_CART = { dx: START.x - CART_SPOT.x, dy: START.y - CART_SPOT.y };   // where she walks; she ends on START
+/** Where she walks beside the cart during the arrival; she ends on the town's start. */
+const besideCart = (m: TownMap) => ({ dx: m.start.x - m.cartSpot.x, dy: m.start.y - m.cartSpot.y });
 const HOLD_SECONDS = 6;
 const BASKET_HEAD_H = 72, BASKET_HEAD_CUT = 0.52;
 const BASKET_SLOTS: Point[] = [
@@ -76,27 +79,28 @@ function groundFadeAt(x: number, y: number, amount: number, patches: Patch[]): n
   return 1 - clear;
 }
 
-const segmentClear = (a: Point, b: Point) => {
+const segmentClear = (a: Point, b: Point, m: TownMap) => {
   const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4));
-  for (let i = 1; i <= n; i++) if (blocked(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false;
+  for (let i = 1; i <= n; i++) if (blocked(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, m)) return false;
   return true;
 };
 
 const cols = Math.ceil(W / PATH_CELL), rows = Math.ceil(H / PATH_CELL);
 const centre = (i: number): Point => ({ x: (i % cols) * PATH_CELL + PATH_CELL / 2, y: Math.floor(i / cols) * PATH_CELL + PATH_CELL / 2 });
-let openCells: Uint8Array | null = null;   // which grid cells she can stand in; the map never changes
+const openCellsOf = new Map<TownMap, Uint8Array>();   // per town: which grid cells she can stand in; a map never changes
 
 /**
  * A walkable route from `from` towards `to` around everything solid (grid search, then
  * straightened). When `to` is blocked (a click on the pond), it ends at the nearest open ground.
  */
-function findPath(from: Point, to: Point): Point[] {
-  if (!blocked(to.x, to.y) && segmentClear(from, to)) return [to];
-  if (!openCells) {
-    openCells = new Uint8Array(cols * rows);
-    for (let i = 0; i < openCells.length; i++) { const c = centre(i); openCells[i] = blocked(c.x, c.y) ? 0 : 1; }
+function findPath(from: Point, to: Point, m: TownMap): Point[] {
+  if (!blocked(to.x, to.y, m) && segmentClear(from, to, m)) return [to];
+  let open = openCellsOf.get(m);
+  if (!open) {
+    open = new Uint8Array(cols * rows);
+    for (let i = 0; i < open.length; i++) { const c = centre(i); open[i] = blocked(c.x, c.y, m) ? 0 : 1; }
+    openCellsOf.set(m, open);
   }
-  const open = openCells;
   const nearestOpen = (p: Point) => {
     let best = -1, bestD = Infinity;
     for (let i = 0; i < open.length; i++) if (open[i]) { const c = centre(i), d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bestD) { bestD = d; best = i; } }
@@ -104,7 +108,7 @@ function findPath(from: Point, to: Point): Point[] {
   };
   const start = nearestOpen(from), goal = nearestOpen(to);
   if (start < 0 || goal < 0) return [to];
-  const end = blocked(to.x, to.y) ? centre(goal) : to;
+  const end = blocked(to.x, to.y, m) ? centre(goal) : to;
   const prev = new Int32Array(open.length).fill(-1);
   prev[start] = start;
   const queue = [start];
@@ -129,7 +133,7 @@ function findPath(from: Point, to: Point): Point[] {
   let at = from;
   for (let i = 0; i < cells.length;) {
     let j = cells.length - 1;
-    while (j > i && !segmentClear(at, cells[j])) j--;
+    while (j > i && !segmentClear(at, cells[j], m)) j--;
     route.push(cells[j]);
     at = cells[j];
     i = j + 1;
@@ -151,21 +155,29 @@ function along(points: Point[], distance: number): { at: Point; dx: number; dy: 
   return { at: points[0], dx: 0, dy: 0 };
 }
 
-const ARRIVAL_POINTS: Point[] = (() => {
-  const pts = ARRIVAL_PATH.map(([x, y]) => ({ x, y }));
-  return [{ x: pts[0].x, y: H + CART_H + 20 }, ...pts];   // a lead-in so the cart starts wholly below the edge
-})();
-const ARRIVAL_LENGTH = ARRIVAL_POINTS.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - ARRIVAL_POINTS[i].x, p.y - ARRIVAL_POINTS[i].y), 0);
+const arrivalOf = new Map<TownMap, { points: Point[]; length: number }>();
+/** The cart's road in for a town, with a lead-in so the cart starts wholly below the edge. */
+function arrivalRoute(m: TownMap): { points: Point[]; length: number } {
+  let route = arrivalOf.get(m);
+  if (!route) {
+    const pts = m.arrivalPath.map(([x, y]) => ({ x, y }));
+    const points = [{ x: pts[0].x, y: H + CART_H + 20 }, ...pts];
+    route = { points, length: points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.y - points[i].y), 0) };
+    arrivalOf.set(m, route);
+  }
+  return route;
+}
 
 export function createMeadow(game: Game, events: { onReturned(): void }): Scene & {
   playArrival(done: () => void): void;
   holdLastMorning(done: () => void): void;
 } {
-  const pos: Point = { x: START.x, y: START.y };
+  const map = () => townMap(game.state.town);
+  const pos: Point = { x: map().start.x, y: map().start.y };
   let dir: Dir = 'front', walking = 0, moving = false;
   let target: (Route & { flower: number | null }) | null = null;
   let mode: Mode = { kind: 'free' };
-  let cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-open' };   // parked in the meadow, awning up, every morning
+  let cart = { x: map().cartSpot.x, y: map().cartSpot.y, id: 'cart-open' };   // parked in the meadow, awning up, every morning
   const pickedAt = new Map<number, number>();
 
   const ground = document.createElement('canvas');
@@ -207,7 +219,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   /** Walks along (dx, dy) for dt; returns how far she actually went. */
   const walk = (dx: number, dy: number, dt: number): number => {
-    const next = step(pos, dx, dy, dt), moved = Math.hypot(next.x - pos.x, next.y - pos.y);
+    const next = step(pos, dx, dy, dt, map()), moved = Math.hypot(next.x - pos.x, next.y - pos.y);
     pos.x = next.x; pos.y = next.y;
     dir = facing(dx, dy, dir);
     if (dt > 0) moving = true;
@@ -247,12 +259,12 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   /** The background plus every visible decay overlay, recomposed only when something changed. */
   const composeGround = () => {
-    const s = game.state, amount = 1 - colourLevel(s), ps = patches(s);
-    const key = `${s.day}|${amount}|${ps.map(p => `${p.x},${p.y},${p.strength.toFixed(3)}`).join(';')}`;
+    const s = game.state, m = map(), amount = 1 - colourLevel(s), ps = patches(s);
+    const key = `${m.background}|${s.day}|${amount}|${ps.map(p => `${p.x},${p.y},${p.strength.toFixed(3)}`).join(';')}`;
     if (key === groundKey) return;
     groundKey = key;
-    drawFaded(gctx, game.art.get('meadow'), game.art.faded('meadow'), amount, ps);
-    for (const spot of DECAY_SPOTS) {
+    drawFaded(gctx, game.art.get(m.background), game.art.faded(m.background), amount, ps);
+    for (const spot of m.decaySpots) {
       if (!isRunDown({ x: spot.ax, y: spot.ay }, s)) continue;
       const id = `decay-${spot.kind}`;
       drawSpriteFaded(gctx, game.art.get(id), game.art.faded(id), groundFadeAt(spot.x, spot.y, amount, ps), spot.x - spot.w / 2, spot.y - spot.h / 2, spot.w, spot.h);
@@ -293,7 +305,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     ctx.fillStyle = 'rgba(0,0,0,0.2)';
     ctx.beginPath(); ctx.ellipse(pos.x, pos.y, SHADOW_RX, SHADOW_RY, 0, 0, Math.PI * 2); ctx.fill();
     ctx.drawImage(r.img, r.x, r.y, r.w, r.h);
-    for (const o of OCCLUDERS) {
+    for (const o of map().occluders) {
       if (o.baseY <= pos.y) continue;
       const xs = o.poly.map(p => p[0]), ys = o.poly.map(p => p[1]);
       if (Math.max(...xs) < r.x || Math.min(...xs) > r.x + r.w || Math.max(...ys) < r.y || Math.min(...ys) > r.y + r.h) continue;
@@ -321,22 +333,23 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     const rect = (r: Rect, colour: string, dash: number[] = []) => {
       ctx.setLineDash(dash); ctx.strokeStyle = colour; ctx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
     };
+    const m = map();
     ctx.save();
     ctx.lineWidth = 1.5;
     ctx.font = '11px system-ui, sans-serif';
-    rect(WALK_BOUNDS, '#fff', [2, 4]);
-    rect(PLANT_BOUNDS, '#9f9', [2, 4]);
-    for (const r of NO_PLANT) rect(r, 'rgba(255,220,0,0.7)', [6, 4]);
-    for (const r of SOLIDS) rect(r, '#f22');
+    rect(m.walkBounds, '#fff', [2, 4]);
+    rect(m.plantBounds, '#9f9', [2, 4]);
+    for (const r of m.noPlant) rect(r, 'rgba(255,220,0,0.7)', [6, 4]);
+    for (const r of m.solids) rect(r, '#f22');
     ctx.setLineDash([]);
-    for (const o of OCCLUDERS) {
+    for (const o of m.occluders) {
       ctx.strokeStyle = '#0ff';
       ctx.beginPath(); o.poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();
       const xs = o.poly.map(p => p[0]);
       ctx.strokeStyle = '#08f';
       ctx.beginPath(); ctx.moveTo(Math.min(...xs), o.baseY); ctx.lineTo(Math.max(...xs), o.baseY); ctx.stroke();
     }
-    for (const s of DECAY_SPOTS) {
+    for (const s of m.decaySpots) {
       const down = isRunDown({ x: s.ax, y: s.ay }, game.state);
       ctx.strokeStyle = '#f0f';
       if (down) { ctx.fillStyle = 'rgba(255,0,255,0.25)'; ctx.fillRect(s.x - s.w / 2, s.y - s.h / 2, s.w, s.h); }
@@ -354,7 +367,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     }
     rect([pos.x - FEET_HALF_WIDTH, pos.y - FEET_DEPTH, pos.x + FEET_HALF_WIDTH, pos.y], '#ff0');
     ctx.fillStyle = '#fff';
-    ctx.fillText(`${Math.round(pos.x)}, ${Math.round(pos.y)}  day ${game.state.day} ${game.state.phase}${hover ? `  pointer ${Math.round(hover.x)}, ${Math.round(hover.y)}` : ''}`, 8, H - 8);
+    ctx.fillText(`${Math.round(pos.x)}, ${Math.round(pos.y)}  town ${game.state.town}  day ${game.state.day} ${game.state.phase}${hover ? `  pointer ${Math.round(hover.x)}, ${Math.round(hover.y)}` : ''}`, 8, H - 8);
     ctx.restore();
   };
 
@@ -367,9 +380,10 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   const updateReturning = (m: Extract<Mode, { kind: 'returning' }>, dt: number) => {
     m.clock += dt;
     if (m.wait > 0) { m.wait -= dt; return; }
-    if (m.clock > RETURN_GIVE_UP) { pos.x = START.x; pos.y = START.y; m.route.path = []; }   // never leave the day hanging
+    const { start } = map();
+    if (m.clock > RETURN_GIVE_UP) { pos.x = start.x; pos.y = start.y; m.route.path = []; }   // never leave the day hanging
     if (!follow(m.route, dt)) return;
-    pos.x = START.x; pos.y = START.y;
+    pos.x = start.x; pos.y = start.y;
     dir = 'front';
     mode = { kind: 'returned' };
     events.onReturned();
@@ -377,16 +391,17 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   const updateArrival = (m: Extract<Mode, { kind: 'arrival' }>, dt: number) => {
     m.t += dt;
+    const town = map(), route = arrivalRoute(town), beside = besideCart(town);
     const u = Math.min(1, m.t / ARRIVAL_TRAVEL), eased = 1 - Math.pow(1 - u, 1.8);
-    const { at } = along(ARRIVAL_POINTS, eased * ARRIVAL_LENGTH);
+    const { at } = along(route.points, eased * route.length);
     const was = { ...pos };
     cart = { x: at.x, y: at.y, id: m.t < ARRIVAL_PARKED ? 'cart-travel' : m.t < ARRIVAL_UNFOLD ? 'cart-closed' : 'cart-open' };
-    pos.x = at.x + BESIDE_CART.dx; pos.y = at.y + BESIDE_CART.dy;
+    pos.x = at.x + beside.dx; pos.y = at.y + beside.dy;
     const dx = pos.x - was.x, dy = pos.y - was.y;
     if (u < 1 && dt > 0 && Math.hypot(dx, dy) > 0.01) { dir = facing(dx, dy, dir); moving = true; } else if (u >= 1) dir = 'front';
     if (m.t >= ARRIVAL_TOTAL) {
-      cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-open' };
-      pos.x = START.x; pos.y = START.y;
+      cart = { x: town.cartSpot.x, y: town.cartSpot.y, id: 'cart-open' };
+      pos.x = town.start.x; pos.y = town.start.y;
       mode = { kind: 'free' };
       m.done();
     }
@@ -397,9 +412,10 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       cursor = '';                                                     // another scene may have set it since
       wildlifeForToday();
       if (mode.kind === 'arrival' || mode.kind === 'hold') return;   // a scripted sequence already set her up
-      pos.x = START.x; pos.y = START.y;
+      const m = map();
+      pos.x = m.start.x; pos.y = m.start.y;
       dir = 'front'; walking = 0; moving = false; target = null;
-      cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-open' };
+      cart = { x: m.cartSpot.x, y: m.cartSpot.y, id: 'cart-open' };
       mode = { kind: 'free' };
       pickedAt.clear();
       groundKey = '';
@@ -410,7 +426,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       butterflies.update(dt);
       if (game.state.phase === 'return' && mode.kind === 'free') {
         target = null;
-        mode = { kind: 'returning', wait: RETURN_PAUSE, route: { path: findPath(pos, START), stuck: 0 }, clock: 0 };
+        mode = { kind: 'returning', wait: RETURN_PAUSE, route: { path: findPath(pos, map().start, map()), stuck: 0 }, clock: 0 };
       }
       if (mode.kind === 'free' && game.state.phase === 'morning') updateFree(dt);
       else if (mode.kind === 'returning') updateReturning(mode, dt);
@@ -453,7 +469,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       if (!interactive()) return;
       const f = flowerAt(x, y);
       const goal = f ? { x: f.x + BESIDE_FLOWER.dx, y: f.y + BESIDE_FLOWER.dy } : { x, y };
-      target = { path: findPath(pos, goal), stuck: 0, flower: f ? f.id : null };
+      target = { path: findPath(pos, goal, map()), stuck: 0, flower: f ? f.id : null };
     },
 
     playArrival(done) {
@@ -464,7 +480,8 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
     holdLastMorning(done) {
       target = null;
-      pos.x = START.x; pos.y = START.y; dir = 'front';
+      const { start } = map();
+      pos.x = start.x; pos.y = start.y; dir = 'front';
       mode = { kind: 'hold', t: 0, done };
     },
   };

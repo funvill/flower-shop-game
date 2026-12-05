@@ -1,4 +1,4 @@
-import { SAVE_KEY, TOTAL } from '../config';
+import { SAVE_KEY, TOTAL, TOWNS } from '../config';
 import type { GameState, Phase } from './game';
 
 export interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void; }
@@ -10,7 +10,8 @@ const isNum = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(
 function isUsable(v: unknown): v is GameState {
   if (typeof v !== 'object' || v === null) return false;
   const s = v as Record<string, unknown>;
-  if (s.version !== 1) return false;
+  if (s.version !== 2) return false;
+  if (!Number.isInteger(s.town) || (s.town as number) < 0 || (s.town as number) >= TOWNS) return false;
   if (typeof s.phase !== 'string' || !PHASES.includes(s.phase)) return false;
   if (!Number.isInteger(s.day) || (s.day as number) < 1 || (s.day as number) > 6) return false;
   if (!isNum(s.served)) return false;

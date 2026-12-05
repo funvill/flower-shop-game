@@ -12,7 +12,17 @@ test('round trip mid-queue keeps who is still waiting', () => {
 });
 test('nothing saved gives null', () => { expect(restore(mem())).toBeNull(); });
 test('corrupt or foreign data gives null', () => {
-  for (const bad of ['{', '[]', '{"version":2}', '{"version":1,"day":1,"phase":"morning","flowers":[]}', 'null']) { const st = mem(); st.m.set('flower-shop-save-v1', bad); expect(restore(st)).toBeNull(); }
+  for (const bad of ['{', '[]', '{"version":2}', '{"version":2,"town":0,"day":1,"phase":"morning","flowers":[]}', 'null']) { const st = mem(); st.m.set('flower-shop-save-v2', bad); expect(restore(st)).toBeNull(); }
+});
+test('a version-1 save gives null', () => {
+  const st = mem(); const old = { ...arrive(newGame(flowers())), version: 1 }; delete (old as { town?: number }).town;
+  st.m.set('flower-shop-save-v2', JSON.stringify(old)); expect(restore(st)).toBeNull();
+});
+test('a save in a town that does not exist gives null', () => {
+  const st = mem(); st.m.set('flower-shop-save-v2', JSON.stringify({ ...arrive(newGame(flowers())), town: 7 })); expect(restore(st)).toBeNull();
+});
+test('a town-1 mid-morning state round-trips', () => {
+  const st = mem(); let s = arrive(newGame(flowers(), 1)); s = pick(s, 2); save(s, st); expect(restore(st)).toEqual(s); expect(restore(st)!.town).toBe(1);
 });
 test('no storage at all is survivable', () => { expect(() => save(arrive(newGame(flowers())), null)).not.toThrow(); expect(restore(null)).toBeNull(); });
 test('a store that throws is survivable', () => {

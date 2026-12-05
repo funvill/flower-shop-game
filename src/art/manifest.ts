@@ -9,6 +9,7 @@ export interface AssetDef {
   w: number; h: number;  // size it is drawn at, in game pixels
   label: string;         // short words shown on a placeholder
   interim?: string;      // id of an existing asset to show until this one exists
+  mirrorOf?: string;     // id of an asset this one is the left-right mirror image of, made at load (no file)
 }
 
 const bg = (id: string, label: string, interim?: string): AssetDef => ({ id, kind: 'background', w: 1376, h: 768, label, interim });
@@ -52,6 +53,10 @@ export const ASSETS: AssetDef[] = [
   sprite('cat-sit', 90, 70, 'cat sit'),
   ...DIRS.map(d => sprite(`seller-empty-${d}`, SELLER_W[d], 250, `seller empty ${d}`, `seller-${d}`)),
   ...DIRS.flatMap(d => [0, 1].map(f => sprite(`seller-walk-${d}-${f}`, SELLER_W[d], 250, `seller walk ${d} ${f}`, `seller-${d}`))),
+
+  // The other towns' meadows: the second is the first mirrored; the third waits for its own picture.
+  { ...bg('meadow-b', 'meadow mirrored'), mirrorOf: 'meadow' },
+  bg('meadow-c', 'third meadow', 'meadow'),
 ];
 
 const BY_ID = new Map(ASSETS.map(a => [a.id, a]));
