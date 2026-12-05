@@ -3,6 +3,7 @@
  * then waits for the player. A press while it is typing only finishes the
  * typing; a press once the whole line has been up for a moment moves on.
  */
+import { mumble } from '../audio/sound';
 
 const TYPE_MS = 30;           // per character, as in the spike
 const MIN_READ_MS = 350;      // the whole line stays up at least this long (the box fades in over 0.4 s)
@@ -35,20 +36,12 @@ export function say(text: string, pitch: number): Promise<void> {
       l.shown++;
       if (b) b.textContent = text.slice(0, l.shown);
       const ch = text[l.shown - 1];
-      if ((l.shown - 1) % 3 === 0 && ch !== ' ') mumble(pitch);
+      if ((l.shown - 1) % 3 === 0 && ch !== ' ') mumble(pitch);   // a blip every third letter
       if (l.shown >= text.length) showAll(l);
       else l.timer = window.setTimeout(type, TYPE_MS);
     };
     type();
   });
-}
-
-/**
- * SOUND CALL SITE: the villager's mumble, one blip every third letter at about
- * `pitch` Hz. The sound task fills this in; there is no audio yet.
- */
-function mumble(pitch: number): void {
-  void pitch;
 }
 
 /** The player pressed: finish the typing, or move past the line. True if a line was waiting. */

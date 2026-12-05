@@ -15,6 +15,8 @@ import { createStreet } from './scenes/street';
 import { createDark, playEnding } from './scenes/ending';
 import { dusk, showTitle } from './ui/overlays';
 import { VILLAGERS } from './content/names';
+import { ambientVolume } from './state/rules';
+import { unlock, setAmbient } from './audio/sound';
 
 const FLOWER_SEED = 5, DEV_DAY_SEED = 11;
 const TITLE = 'The Flower Shop', TITLE_SECONDS = 5;
@@ -25,13 +27,6 @@ const cv = document.querySelector<HTMLCanvasElement>('#cv');
 if (cv) void start(cv);
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-
-/**
- * SOUND CALL SITE: the first key or pointer press of the visit, which browsers
- * require before audio may play. The sound task fills this in; there is no
- * audio yet.
- */
-function unlockSound(): void {}
 
 /** A press that may start the game: not a browser shortcut (Ctrl+R, F5) or a lone modifier. */
 function startsGame(e: KeyboardEvent | PointerEvent): boolean {
@@ -145,6 +140,7 @@ async function start(canvas: HTMLCanvasElement) {
     if (state.phase !== 'evening') return;
     await dusk(true);
     game.set(nextMorning(state));
+    setAmbient(ambientVolume(game.state.day));
     scene = meadow;
     await sleep(DARK_PAUSE_MS);
     await dusk(false);
@@ -175,7 +171,7 @@ async function start(canvas: HTMLCanvasElement) {
     if (!startsGame(e)) return;
     removeEventListener('keydown', firstPress);
     removeEventListener('pointerdown', firstPress);
-    unlockSound();
+    unlock();                                // browsers allow sound only after a press
     if (awaitingArrival) { awaitingArrival = false; void arrival(); }
   };
   addEventListener('keydown', firstPress);
@@ -184,6 +180,7 @@ async function start(canvas: HTMLCanvasElement) {
   if (state.phase === 'evening') game.set(nextMorning(state));       // closed, then the page was left
   if (state.phase === 'arrival' && !fresh) game.set(arrive(state));   // the arrival was already under way
 
+  setAmbient(ambientVolume(state.day));       // heard once a press unlocks sound
   switch (state.phase) {
     case 'arrival':
       // Nothing moves until the first press: the meadow as the arrival begins, drawn and not updated.

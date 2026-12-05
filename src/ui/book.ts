@@ -6,6 +6,7 @@
 import type { Art } from '../art/loader';
 import { FLOWER_NAMES } from '../content/names';
 import { rng } from '../rng';
+import { pageTurn } from '../audio/sound';
 
 const PER_PAGE = 6, PER_SPREAD = 2 * PER_PAGE;
 const LOOK_SEED = 21;                       // the same fading, blur and tilt every time
@@ -13,12 +14,6 @@ const FIRST_SPREAD_MS = 7500, FLIP_MS = 2300, READ_MS = 6000, LAST_READ_MS = 450
 const FLIP = 'transform 2.2s ease-in-out';
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-
-/**
- * SOUND CALL SITE: a page turning, once per flip. The sound task fills this
- * in; there is no audio yet.
- */
-function pageTurn(): void {}
 
 /** A URL the page can show for an art image: its file, or the placeholder canvas drawn out. */
 function srcOf(img: CanvasImageSource): string {

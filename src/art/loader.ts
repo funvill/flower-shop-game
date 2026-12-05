@@ -22,15 +22,33 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
   return [c, c.getContext('2d', { willReadFrequently: true })!];
 }
 
+type Available = { art: string[]; audio: string[] };
+let available: Promise<Available> | null = null;
+
+const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : []);
+
+/** `available.json`, fetched once and shared by the art and the sound. */
+function availableList(): Promise<Available> {
+  available ??= (async () => {
+    try {
+      const res = await fetch('available.json', { cache: 'no-cache' });
+      if (!res.ok) return { art: [], audio: [] };
+      const list = (await res.json()) as { art?: unknown; audio?: unknown };
+      return { art: strings(list.art), audio: strings(list.audio) };
+    } catch {
+      return { art: [], audio: [] };
+    }
+  })();
+  return available;
+}
+
 async function availableIds(): Promise<Set<string>> {
-  try {
-    const res = await fetch('available.json', { cache: 'no-cache' });
-    if (!res.ok) return new Set();
-    const list = (await res.json()) as { art?: unknown };
-    return new Set(Array.isArray(list.art) ? list.art.filter((x): x is string => typeof x === 'string') : []);
-  } catch {
-    return new Set();
-  }
+  return new Set((await availableList()).art);
+}
+
+/** The audio files listed in `available.json` (file names in `public/audio/`). */
+export async function availableAudio(): Promise<string[]> {
+  return (await availableList()).audio;
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {

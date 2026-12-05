@@ -1,13 +1,15 @@
 /**
  * Keyboard and pointer input. Arrows and WASD are a held direction; Space,
  * Enter and E act; a press on the canvas (mouse, pen or touch, through
- * pointer events only, so one tap is one walk) walks there.
+ * pointer events only, so one tap is one walk) walks there. M mutes.
  */
 import { toGame, type Scene } from './render/loop';
+import { toggleMute } from './audio/sound';
 
 const LEFT = ['arrowleft', 'a'], RIGHT = ['arrowright', 'd'], UP = ['arrowup', 'w'], DOWN = ['arrowdown', 's'];
 const MOVE = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN]);
 const ACT = new Set([' ', 'enter', 'e']);
+const MUTE = 'm';
 
 export function bindInput(canvas: HTMLCanvasElement, current: () => Scene): { held(): { dx: number; dy: number } } {
   const keys = new Set<string>();
@@ -19,7 +21,7 @@ export function bindInput(canvas: HTMLCanvasElement, current: () => Scene): { he
     if (e.repeat) return;
     if (ACT.has(k)) current().act();
     else if (MOVE.has(k)) keys.add(k);
-    // 'm' toggles mute: wired in Task 11.
+    else if (k === MUTE) toggleMute();                       // works even while the player is locked out
   });
   addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); });
   addEventListener('blur', () => keys.clear());               // a key released elsewhere must not stick

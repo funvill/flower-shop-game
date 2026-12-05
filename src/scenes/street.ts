@@ -7,7 +7,7 @@
  */
 import { W, H, PER_DAY, PEOPLE_FADE, VILLAGER_SPEED } from '../config';
 import { openShop, serveNext, closeShop } from '../state/game';
-import { colourLevel, isWorn, liveliness, streetStage } from '../state/rules';
+import { butterflyCount, catPresent, colourLevel, isWorn, liveliness, streetStage } from '../state/rules';
 import { rng, shuffle } from '../rng';
 import { VILLAGERS } from '../content/names';
 import { LINES, NONE_LEFT, stageFor } from '../content/lines';
@@ -17,6 +17,8 @@ import { drawFaded, drawSpriteFaded } from '../render/fade';
 import type { Scene } from '../render/loop';
 import { say, advance } from '../ui/dialogue';
 import type { Game } from './meadow';
+import { createButterflies, createCat, type Wildlife } from '../life/wildlife';
+import { chime } from '../audio/sound';
 
 const CART_W = 420, CART_H = 380, SELLER_H = 250, FLOWER_H = 130;
 const SHELF_Y = CART.y - 150, SHELF_STEP = 50;              // the unsold flowers' feet on the counter,
@@ -32,17 +34,21 @@ const HOP_HAPPY = 26, WALK_FPS = 7, WALK_BOB = 6;
 const HELD_DX = 5, HELD_ABOVE_FEET = 20;                     // the flower in hand: its stem's centre from the sprite's left edge
 
 // Idle life at full liveliness.
-const BREATH = 0.015, SHIFT_PX = 3, QUIET = 0.3;             // at liveliness QUIET or less, only breathing
+const BREATH = 0.025, SHIFT_PX = 5, QUIET = 0.3;             // at liveliness QUIET or less, only breathing
 const BREATH_PERIOD = [2.4, 3.3, 2.7, 3.6, 2.55, 3.15, 2.85, 3.45];   // seconds, one per villager, all different
 const SHIFT_PERIOD = [5.0, 6.2, 4.6, 6.8, 5.5, 4.9, 6.5, 5.8];
-const HOP_MIN = 4, HOP_MAX = 9, HOP_PX = 9, HOP_SECONDS = 0.36, TOE_PX = 3.5, TOE_SECONDS = 0.5;
+// Fidgets, one every HOP_MIN to HOP_MAX seconds: a hop, a toe bounce, or a lean (the head tipped aside).
+const HOP_MIN = 3, HOP_MAX = 6, HOP_PX = 12, HOP_SECONDS = 0.4, TOE_PX = 5, TOE_SECONDS = 0.5, LEAN_PX = 3, LEAN_SECONDS = 1.4;
 const CHILD = 0, CHILD_RATE = 2;
+const BUTTERFLY_SEED = 501;                                  // plus the day
+const BUTTERFLY_AREA = { x0: 40, y0: 170, x1: W - 40, y1: 540 };   // over the road, below the dialogue box
 
 const HEART_ROWS = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'], HEART_CELL = 8, HEART_COLOUR = '#f0607a';
 
 const DEBUG = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
 
-type Fidget = { kind: 'hop' | 'toe'; t: number };
+type Fidget = { kind: 'hop' | 'toe' | 'lean'; t: number; side: 1 | -1 };
+const FIDGET_SECONDS = { hop: HOP_SECONDS, toe: TOE_SECONDS, lean: LEAN_SECONDS };
 interface Person {
   v: number; x: number; y: number; tx: number; ty: number;
   walking: boolean; walkT: number; leaving: boolean; alpha: number;
@@ -58,17 +64,12 @@ function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   HEART_ROWS.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'x') ctx.fillRect(x + c * HEART_CELL, y + r * HEART_CELL, HEART_CELL, HEART_CELL); }));
 }
 
-/**
- * SOUND CALL SITE: the sale chime, when the flower reaches the villager's
- * hand. The sound task fills this in; there is no audio yet.
- */
-function saleChime(): void {}
-
 export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   let people: Person[] = [];
   let leavingFlowers: { type: number; place: number; alpha: number }[] = [];
   let waiters: { ready: () => boolean; resolve: () => void }[] = [];
   let clock = 0, run = 0, closed = false, cursorSet = false;
+  let wildDay = 0, butterflies: Wildlife = createButterflies(0, 0), cat: Wildlife = createCat(false);
 
   const backdrop = document.createElement('canvas');
   backdrop.width = W; backdrop.height = H;
@@ -115,7 +116,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
         await wait(GONE_BEAT);
         p.held = sale.flowerType;
         p.happy = HAPPY_SECONDS;
-        saleChime();
+        chime();
         await wait(AFTER_SALE);
       } else {
         await wait(AFTER_NONE);
@@ -144,26 +145,28 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
 
     if (p.fidget) {
       p.fidget.t += dt;
-      if (p.fidget.t >= (p.fidget.kind === 'hop' ? HOP_SECONDS : TOE_SECONDS)) p.fidget = null;
+      if (p.fidget.t >= FIDGET_SECONDS[p.fidget.kind]) p.fidget = null;
     } else if ((p.nextFidget -= dt) <= 0) {
       p.nextFidget = nextFidgetIn(p.v);
-      if (!p.walking && p.happy <= 0) p.fidget = { kind: Math.random() < 0.5 ? 'hop' : 'toe', t: 0 };
+      const r = Math.random(), kind = r < 0.45 ? 'hop' : r < 0.7 ? 'toe' : 'lean';
+      if (!p.walking && p.happy <= 0) p.fidget = { kind, t: 0, side: Math.random() < 0.5 ? 1 : -1 };
     }
   };
 
-  /** How a waiting villager moves this instant: breath (vertical scale), weight shift (px) and lift (px). */
+  /** How a waiting villager moves this instant: breath (vertical scale), weight shift, lift and lean of the head (px). */
   const idle = (p: Person, t: number) => {
     const day = game.state.day, life = liveliness(p.v, day);
     const extra = Math.max(0, (life - QUIET) / (1 - QUIET));   // shifting and hopping, gone at QUIET
     const rate = p.v === CHILD ? CHILD_RATE : 1;
     const breath = Math.sin(2 * Math.PI * t / BREATH_PERIOD[p.v] + p.breathPhase) * BREATH * life;
-    let shift = 0, lift = 0;
+    let shift = 0, lift = 0, lean = 0;
     if (extra > 0 && !p.walking && p.happy <= 0) {
       shift = Math.sin(2 * Math.PI * t * rate / SHIFT_PERIOD[p.v] + p.shiftPhase) * SHIFT_PX * extra;
       if (p.fidget?.kind === 'hop') lift = Math.sin(Math.PI * p.fidget.t / HOP_SECONDS) * HOP_PX * extra;
       else if (p.fidget?.kind === 'toe') lift = Math.abs(Math.sin(2 * Math.PI * p.fidget.t / TOE_SECONDS)) * TOE_PX * extra;
+      else if (p.fidget?.kind === 'lean') lean = Math.sin(Math.PI * p.fidget.t / LEAN_SECONDS) * LEAN_PX * extra * p.fidget.side;
     }
-    return { breath, shift, lift };
+    return { breath, shift, lift, lean };
   };
 
   const composeBackdrop = () => {
@@ -212,13 +215,18 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     if (p.alpha <= 0) return;
     const day = game.state.day, id = isWorn(p.v, day) ? `villager-worn-${p.v}` : `villager-${p.v}`;
     const { w, h } = assetDef(`villager-${p.v}`);
-    const { breath, shift, lift: idleLift } = idle(p, t);
+    const { breath, shift, lift: idleLift, lean } = idle(p, t);
     const lift = p.happy > 0 ? Math.abs(Math.sin(p.happy * 7)) * HOP_HAPPY : p.walking ? (Math.floor(p.walkT * WALK_FPS) % 2) * WALK_BOB : idleLift;
     const x = p.x + shift, feet = p.y - lift, tall = h * (1 + breath);
     ctx.globalAlpha = p.alpha;
     ctx.fillStyle = 'rgba(0,0,0,0.2)';
     ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.45, 12, 0, 0, Math.PI * 2); ctx.fill();
-    drawSpriteFaded(ctx, game.art.get(id), game.art.faded(id), amount, x - w / 2, feet - tall + 6, w, tall);
+    // A lean shears the sprite about its feet, so the head moves `lean` px and the feet stay put.
+    ctx.save();
+    ctx.translate(x, feet);
+    ctx.transform(1, 0, -lean / tall, 1, 0, 0);
+    drawSpriteFaded(ctx, game.art.get(id), game.art.faded(id), amount, -w / 2, -tall + 6, w, tall);
+    ctx.restore();
     if (p.held !== null) drawFlowerAt(ctx, p.held, x - w / 2 + HELD_DX, feet - HELD_ABOVE_FEET);
     if (p.happy > 0) {
       ctx.globalAlpha = Math.min(1, p.happy) * p.alpha;
@@ -253,6 +261,11 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     enter() {
       run++;
       waiters = []; leavingFlowers = []; people = []; clock = 0; cursorSet = false;
+      if (game.state.day !== wildDay) {
+        wildDay = game.state.day;
+        butterflies = createButterflies(butterflyCount(wildDay), BUTTERFLY_SEED + wildDay, BUTTERFLY_AREA);
+        cat = createCat(catPresent(wildDay));
+      }
       let s = game.state, fresh = false;
       if (s.queue.length === 0) {
         const opened = openShop(s, shuffle(VILLAGERS, Math.random));
@@ -267,6 +280,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
 
     update(dt) {
       clock += dt;
+      butterflies.update(dt);
+      cat.update(dt);
       for (const p of people) updatePerson(p, dt);
       for (const f of leavingFlowers) f.alpha = Math.max(0, f.alpha - dt * 2.5);
       const due = waiters.filter(w => w.ready());
@@ -278,9 +293,11 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       const t = game.time(), amount = (1 - colourLevel(game.state)) * PEOPLE_FADE;
       composeBackdrop();
       ctx.drawImage(backdrop, 0, 0);
+      cat.draw(ctx, game.art);                                 // behind the cart and the queue
       drawSeller(ctx, t);
       drawCart(ctx);
       drawShelf(ctx);
+      butterflies.draw(ctx, game.art);                         // over the road, under the villagers
       people.slice().sort((a, b) => a.y - b.y).forEach(p => drawPerson(ctx, p, t, amount));
       if (DEBUG) drawDebug(ctx);
     },

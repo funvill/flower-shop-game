@@ -5,12 +5,14 @@
  */
 import { W, H, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED } from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
-import { colourLevel, isRunDown } from '../state/rules';
+import { butterflyCount, colourLevel, isRunDown } from '../state/rules';
 import { ARRIVAL_PATH, CART_SPOT, DECAY_SPOTS, NO_PLANT, OCCLUDERS, PLANT_BOUNDS, SOLIDS, START, WALK_BOUNDS, type Rect } from '../world/meadow';
 import { blocked, step, FEET_HALF_WIDTH, FEET_DEPTH } from '../world/movement';
 import type { Art } from '../art/loader';
 import { drawFaded, drawSpriteFaded, type Patch } from '../render/fade';
 import { toGame, type Scene } from '../render/loop';
+import { createButterflies, type Wildlife } from '../life/wildlife';
+import { pluck } from '../audio/sound';
 
 export interface Game {
   state: GameState; set(next: GameState): void; art: Art;
@@ -46,6 +48,8 @@ const BASKET_SLOTS: Point[] = [
   { x: 1292, y: 728 }, { x: 1328, y: 728 }, { x: 1310, y: 702 },
 ];
 const PATH_CELL = 12;
+const BUTTERFLY_SEED = 301;                  // plus the day
+const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, below the dialogue box
 
 const DEBUG = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
 
@@ -171,6 +175,16 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   let boundCanvas: HTMLCanvasElement | null = null, hover: Point | null = null, cursor = '';
 
+  // Today's butterflies, rebuilt when the day changes.
+  let wildDay = 0, butterflies: Wildlife = createButterflies(0, 0);
+  const wildlifeForToday = () => {
+    const day = game.state.day;
+    if (day === wildDay) return;
+    wildDay = day;
+    butterflies = createButterflies(butterflyCount(day), BUTTERFLY_SEED + day, BUTTERFLY_AREA);
+  };
+  wildlifeForToday();
+
   const interactive = () => mode.kind === 'free' && game.state.phase === 'morning' && !game.locked();
 
   const flowerAt = (x: number, y: number): Flower | null => {
@@ -188,6 +202,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     if (next === before) return;
     pickedAt.set(id, game.time());
     game.set(next);
+    pluck();
   };
 
   /** Walks along (dx, dy) for dt; returns how far she actually went. */
@@ -380,6 +395,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   return {
     enter() {
       cursor = '';                                                     // another scene may have set it since
+      wildlifeForToday();
       if (mode.kind === 'arrival' || mode.kind === 'hold') return;   // a scripted sequence already set her up
       pos.x = START.x; pos.y = START.y;
       dir = 'front'; walking = 0; moving = false; target = null;
@@ -391,6 +407,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
     update(dt) {
       moving = false;
+      butterflies.update(dt);
       if (game.state.phase === 'return' && mode.kind === 'free') {
         target = null;
         mode = { kind: 'returning', wait: RETURN_PAUSE, route: { path: findPath(pos, START), stuck: 0 }, clock: 0 };
@@ -415,6 +432,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       items.push({ y: cart.y, draw: () => drawCart(ctx) });
       items.push({ y: pos.y, draw: () => drawSeller(ctx) });
       items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
+      butterflies.draw(ctx, game.art);
       drawBasket(ctx);
       if (DEBUG) drawDebug(ctx);
       setCursor(ctx.canvas);
