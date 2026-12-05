@@ -49,7 +49,7 @@ export const LINES: Record<Stage, string[]> = {
     'This is the part of the day I wait for.',
     "Thank you. I don't know what else to say.",
     "I'll walk it home slowly. There's no hurry.",
-    'Just holding it is nice.',
+    "I'll find a good place for it.",
     "I'm so glad I came out today.",
   ],
 };
@@ -65,12 +65,12 @@ export const NONE_LEFT: Record<Stage, string[]> = {
   mid: [
     "None left? That's all right. It's just nice to see you.",
     "Tomorrow, then. I'll try to be here a bit sooner.",
-    "Oh, well. I'll just admire your cart a minute, then.",
+    "Oh, well. I'm glad I stopped by anyway.",
     'Never mind, dear. Someone else will enjoy it.',
   ],
   // Day 5 uses both, one after the other: the game's last spoken words.
   late: [
-    "That's all right. I'll just stand here a while.",
-    'Never mind, dear. It was good to see you.',
+    "Oh. That's all right. It was nice to come by.",
+    'Never mind, dear. Thank you all the same.',
   ],
 };
