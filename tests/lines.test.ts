@@ -30,3 +30,4 @@ test("a day's lines come from its stage", () => {
     for (const l of noneLeft) expect(NONE_LEFT[s]).toContain(l);
   }
 });
+test('a day outside the game is clamped into it', () => { expect(linesForDay(0)).toEqual(linesForDay(1)); expect(linesForDay(9)).toEqual(linesForDay(5)); });

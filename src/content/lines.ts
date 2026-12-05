@@ -28,7 +28,7 @@ export const LINES: Record<Stage, string[]> = {
   mid: [
     "I don't know what we'd do without your cart.",
     "I've been looking forward to this all morning.",
-    'I keep mine in a cup by my bed. So here I am again.',
+    'I keep mine in a cup by my bed, where I can see it.',
     "You're so good to us. Truly.",
     'Everyone at home asks about it first thing now.',
     'I walked the long way round to get here. Worth it.',
@@ -41,9 +41,9 @@ export const LINES: Record<Stage, string[]> = {
   ],
   late: [
     "Thank you. I'll hold on to this one.",
-    "I came early. I didn't mind waiting.",
+    "I'll put it where the light comes in.",
     'I just sit and look at it, most evenings.',
-    "It's enough. It's more than enough.",
+    "Thank you. I'll carry it carefully.",
     'Oh. Thank you. Thank you, dear.',
     "I'll keep it close tonight.",
     "I'll sit with it a while, I think.",
@@ -58,16 +58,16 @@ export const LINES: Record<Stage, string[]> = {
 /** Said by those who reach the cart after the last flower has gone. */
 export const NONE_LEFT: Record<Stage, string[]> = {
   early: [
-    "Oh, all gone? Never mind. I'll come earlier tomorrow.",
+    "Oh, all gone? Never mind. I'll see you tomorrow.",
     'No matter! It was nice just to walk over.',
     "Oh, that's all right, dear. Tomorrow, then.",
-    "Ah, too slow today! Never mind, it's a lovely afternoon.",
+    "Ah, never mind! It's a lovely afternoon for a walk.",
   ],
   mid: [
     "None left? That's all right. It's just nice to see you.",
-    "Tomorrow, then. I'll try to be here a bit sooner.",
+    'Tomorrow, then. It was nice to stop and say hello.',
     "Oh, well. I'm glad I stopped by anyway.",
-    'Never mind, dear. Someone else will enjoy it.',
+    "Never mind, dear. I'm glad someone else got one.",
   ],
   // Day 5 uses both, one after the other: the game's last spoken words.
   late: [
@@ -86,6 +86,7 @@ const NONE_PER_DAY = QUEUE - PER_DAY;
  * days takes the next slice, so no line is said twice in a game and a reload says the same lines.
  */
 export function linesForDay(day: number): { thanks: string[]; noneLeft: string[] } {
+  day = Math.min(DAYS, Math.max(1, day));
   const stage = stageFor(day), seed = STAGES.indexOf(stage) + 1, part = day - FIRST_DAY[stage];
   const thanks = shuffle(LINES[stage], rng(seed)), noneLeft = shuffle(NONE_LEFT[stage], rng(seed + 100));
   return {
