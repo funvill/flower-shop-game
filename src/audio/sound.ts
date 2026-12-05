@@ -19,10 +19,18 @@ let ambientWanted = 0;
 let ambientGain: GainNode | null = null;
 let ambientEl: HTMLAudioElement | null = null;
 let ambientStarting = false;
+let failed = false;                 // the audio context could not be made: no sound this visit
+
+/** The context and master gain, only while the context is running, so notes never pile up while it sleeps. */
+function live(): { ac: AudioContext; master: GainNode } | null {
+  return ac && master && ac.state === 'running' ? { ac, master } : null;
+}
 
 /** One enveloped note, as the spike's tone(). */
 function tone(freq: number, dur: number, type: OscillatorType = 'triangle', vol = 0.05, when = 0): void {
-  if (!ac || !master) return;
+  const a = live();
+  if (!a) return;
+  const { ac, master } = a;
   const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + when;
   o.type = type; o.frequency.value = freq;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -35,17 +43,25 @@ function tone(freq: number, dur: number, type: OscillatorType = 'triangle', vol 
  * touch only counts as a gesture on release, and phones suspend audio).
  */
 export function unlock(): void {
-  if (!ac) {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    ac = new Ctx();
-    master = ac.createGain();
-    master.gain.value = muted ? 0 : 1;
-    master.connect(ac.destination);
-    void applyAmbient();
+  if (failed) return;
+  try {
+    if (!ac) {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) { failed = true; return; }
+      ac = new Ctx();
+      master = ac.createGain();
+      master.gain.value = muted ? 0 : 1;
+      master.connect(ac.destination);
+      void applyAmbient();
+    }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+    if (ambientEl?.paused) ambientEl.play().catch(() => {});
+  } catch {
+    // Hardware limits or a restricted embed: the game goes on in silence.
+    failed = true;
+    ac?.close().catch(() => {});
+    ac = null; master = null;
   }
-  if (ac.state !== 'running') void ac.resume();
-  if (ambientEl?.paused) ambientEl.play().catch(() => {});
 }
 
 /** A villager's blip, at about `pitch` Hz. */
@@ -65,7 +81,9 @@ export function pluck(): void {
 
 /** A page of the book turning: a soft swish of noise, falling in pitch. */
 export function pageTurn(): void {
-  if (!ac || !master) return;
+  const a = live();
+  if (!a) return;
+  const { ac, master } = a;
   const dur = 0.45, t = ac.currentTime;
   const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -87,23 +105,27 @@ export function setAmbient(volume: number): void {
 /** Starts the loop if its file is listed and sound is unlocked, then fades to the wanted volume. */
 async function applyAmbient(): Promise<void> {
   if (!ac || !master) return;
-  if (!ambientGain) {
-    if (ambientStarting) return;
-    ambientStarting = true;
-    const listed = (await availableAudio()).includes(AMBIENT_FILE);
-    if (!listed) return;                                    // stays "starting": never asks again
-    const el = new Audio(`audio/${AMBIENT_FILE}`);
-    el.loop = true;
-    ambientEl = el;
-    ambientGain = ac.createGain();
-    ambientGain.gain.value = 0;
-    ac.createMediaElementSource(el).connect(ambientGain).connect(master);
-    el.play().catch(() => {});                              // refused without a gesture: unlock() tries again
+  try {
+    if (!ambientGain) {
+      if (ambientStarting) return;
+      ambientStarting = true;
+      const listed = (await availableAudio()).includes(AMBIENT_FILE);
+      if (!listed || !ac || !master) return;                // stays "starting": never asks again
+      const el = new Audio(`audio/${AMBIENT_FILE}`);
+      el.loop = true;
+      ambientEl = el;
+      ambientGain = ac.createGain();
+      ambientGain.gain.value = 0;
+      ac.createMediaElementSource(el).connect(ambientGain).connect(master);
+      el.play().catch(() => {});                            // refused without a gesture: unlock() tries again
+    }
+    const g = ambientGain.gain, now = ac.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(ambientWanted * AMBIENT_LEVEL, now + AMBIENT_FADE);
+  } catch {
+    // The loop could not be set up: the game goes on without it.
   }
-  const g = ambientGain.gain, now = ac.currentTime;
-  g.cancelScheduledValues(now);
-  g.setValueAtTime(g.value, now);
-  g.linearRampToValueAtTime(ambientWanted * AMBIENT_LEVEL, now + AMBIENT_FADE);
 }
 
 /** M: silences every sound, or brings them back. */

@@ -37,8 +37,9 @@ const HELD_DX = 5, HELD_ABOVE_FEET = 20;                     // the flower in ha
 const BREATH = 0.025, SHIFT_PX = 5, QUIET = 0.3;             // at liveliness QUIET or less, only breathing
 const BREATH_PERIOD = [2.4, 3.3, 2.7, 3.6, 2.55, 3.15, 2.85, 3.45];   // seconds, one per villager, all different
 const SHIFT_PERIOD = [5.0, 6.2, 4.6, 6.8, 5.5, 4.9, 6.5, 5.8];
-// Fidgets, one every HOP_MIN to HOP_MAX seconds: a hop, a toe bounce, or a lean (the head tipped aside).
-const HOP_MIN = 3, HOP_MAX = 6, HOP_PX = 12, HOP_SECONDS = 0.4, TOE_PX = 5, TOE_SECONDS = 0.5, LEAN_PX = 3, LEAN_SECONDS = 1.4;
+// Fidgets: a hop every HOP_MIN to HOP_MAX seconds, and on its own timer a toe bounce or a lean (the head tipped aside).
+const HOP_MIN = 3, HOP_MAX = 6, HOP_PX = 12, HOP_SECONDS = 0.4;
+const OTHER_MIN = 4, OTHER_MAX = 8, TOE_PX = 5, TOE_SECONDS = 0.5, LEAN_PX = 3, LEAN_SECONDS = 1.4;
 const CHILD = 0, CHILD_RATE = 2;
 const BUTTERFLY_SEED = 501;                                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 170, x1: W - 40, y1: 540 };   // over the road, below the dialogue box
@@ -53,7 +54,7 @@ interface Person {
   v: number; x: number; y: number; tx: number; ty: number;
   walking: boolean; walkT: number; leaving: boolean; alpha: number;
   held: number | null; happy: number;
-  breathPhase: number; shiftPhase: number; nextFidget: number; fidget: Fidget | null;
+  breathPhase: number; shiftPhase: number; nextHop: number; nextOther: number; fidget: Fidget | null;
 }
 
 const height = (img: CanvasImageSource): number => (img instanceof HTMLImageElement ? img.naturalHeight : (img as HTMLCanvasElement).height);
@@ -79,11 +80,11 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   const until = (ready: () => boolean) => new Promise<void>(resolve => { waiters.push({ ready, resolve }); });
   const wait = (seconds: number) => { const end = clock + seconds; return until(() => clock >= end); };
 
-  const nextFidgetIn = (v: number) => (HOP_MIN + Math.random() * (HOP_MAX - HOP_MIN)) / (v === CHILD ? CHILD_RATE : 1);
+  const secondsTo = (v: number, min: number, max: number) => (min + Math.random() * (max - min)) / (v === CHILD ? CHILD_RATE : 1);
 
   const person = (v: number, x: number, tx: number): Person => ({
     v, x, y: QUEUE_Y, tx, ty: QUEUE_Y, walking: false, walkT: 0, leaving: false, alpha: 1, held: null, happy: 0,
-    breathPhase: Math.random() * Math.PI * 2, shiftPhase: Math.random() * Math.PI * 2, nextFidget: nextFidgetIn(v), fidget: null,
+    breathPhase: Math.random() * Math.PI * 2, shiftPhase: Math.random() * Math.PI * 2, nextHop: secondsTo(v, HOP_MIN, HOP_MAX), nextOther: secondsTo(v, OTHER_MIN, OTHER_MAX), fidget: null,
   });
 
   const byVillager = (v: number) => people.find(p => p.v === v)!;
@@ -146,10 +147,16 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     if (p.fidget) {
       p.fidget.t += dt;
       if (p.fidget.t >= FIDGET_SECONDS[p.fidget.kind]) p.fidget = null;
-    } else if ((p.nextFidget -= dt) <= 0) {
-      p.nextFidget = nextFidgetIn(p.v);
-      const r = Math.random(), kind = r < 0.45 ? 'hop' : r < 0.7 ? 'toe' : 'lean';
-      if (!p.walking && p.happy <= 0) p.fidget = { kind, t: 0, side: Math.random() < 0.5 ? 1 : -1 };
+    }
+    const still = !p.walking && p.happy <= 0, side = (): 1 | -1 => (Math.random() < 0.5 ? 1 : -1);
+    // The hop keeps its own beat: it cuts short a toe bounce or a lean rather than wait for it.
+    if ((p.nextHop -= dt) <= 0) {
+      p.nextHop = secondsTo(p.v, HOP_MIN, HOP_MAX);
+      if (still && p.fidget?.kind !== 'hop') p.fidget = { kind: 'hop', t: 0, side: side() };
+    }
+    if ((p.nextOther -= dt) <= 0) {
+      p.nextOther = secondsTo(p.v, OTHER_MIN, OTHER_MAX);
+      if (still && !p.fidget) p.fidget = { kind: Math.random() < 0.5 ? 'toe' : 'lean', t: 0, side: side() };
     }
   };
 

@@ -171,8 +171,8 @@ async function start(canvas: HTMLCanvasElement) {
     if (!startsGame(e)) return;
     removeEventListener('keydown', firstPress);
     removeEventListener('pointerdown', firstPress);
+    if (awaitingArrival) { awaitingArrival = false; void arrival(); }   // the game starts first, whatever sound does
     unlock();                                // browsers allow sound only after a press
-    if (awaitingArrival) { awaitingArrival = false; void arrival(); }
   };
   addEventListener('keydown', firstPress);
   addEventListener('pointerdown', firstPress);
