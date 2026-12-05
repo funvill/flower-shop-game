@@ -1,0 +1,129 @@
+// Hand-authored map data for assets/generated/meadow.jpg (1376x768), in picture pixels.
+import { W, H } from '../config';
+
+export type Rect = [x0: number, y0: number, x1: number, y1: number];
+export type DecayKind = 'window' | 'door' | 'roof' | 'fence' | 'pond' | 'path' | 'grass';
+
+/**
+ * A feature that wears as the land fades.
+ * `x, y` (centre), `w`, `h` cover the feature itself in the picture: that is where it is drawn.
+ * `ax, ay` is the point on the ground whose flowers the spot follows. For cottage features
+ * (window, door, roof) it is the foot of that cottage's front wall below the feature; for every
+ * other kind it equals `x, y`. Later tasks call `isRunDown({ x: s.ax, y: s.ay }, state)`.
+ */
+export interface DecaySpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; ax: number; ay: number; }
+
+/** Drawn over her when her feet are above `baseY`. */
+export interface Occluder { poly: [number, number][]; baseY: number; }
+
+export const WALK_BOUNDS: Rect = [30, 232, 1346, 756];
+
+export const CART_SPOT = { x: 830, y: 440 };
+export const CART_SOLID: Rect = [765, 410, 895, 446];
+export const START = { x: 940, y: 446 };
+
+export const SOLIDS: Rect[] = [
+  [95, 395, 328, 548],    // pond (must stay first)
+  [410, 375, 578, 422],   // fence
+  [45, 420, 90, 458],     // stones left of the pond
+  [96, 358, 120, 378],    // stone above the pond
+  [1000, 307, 1046, 350], // rock below the yellow cottage's path
+  [1193, 388, 1280, 455], // big rock, right
+  [1240, 152, 1286, 190], // rock beside the yellow cottage
+  [183, 690, 229, 728],   // rock, bottom left
+  [230, 733, 268, 762],   // rock, bottom left
+  [160, 140, 418, 224],   // red cottage front
+  [598, 140, 836, 222],   // blue cottage front
+  [1008, 145, 1226, 222], // yellow cottage front
+  [10, 210, 60, 252],     // trunk, tree far left
+  [490, 112, 545, 155],   // trunk, tree between red and blue
+  [898, 112, 952, 158],   // trunk, tree between blue and yellow
+  [1262, 40, 1300, 80],   // trunk, upper tree far right
+  [1330, 140, 1376, 185], // trunk, lower tree far right
+  CART_SOLID,             // the parked cart (must stay last)
+];
+
+export const OCCLUDERS: Occluder[] = [
+  // trees: crown and trunk
+  { poly: [[0, 0], [145, 0], [145, 105], [105, 120], [105, 215], [62, 255], [8, 255], [0, 240]], baseY: 250 },
+  { poly: [[445, 0], [585, 0], [585, 100], [550, 125], [545, 155], [490, 155], [485, 125], [445, 100]], baseY: 152 },
+  { poly: [[852, 0], [995, 0], [995, 100], [955, 125], [952, 158], [898, 158], [893, 125], [852, 100]], baseY: 155 },
+  { poly: [[1218, 0], [1376, 0], [1376, 185], [1328, 185], [1300, 140], [1285, 95], [1218, 40]], baseY: 182 },
+  // cottages: roof and front wall
+  { poly: [[150, 20], [240, 20], [262, 0], [430, 0], [430, 148], [418, 150], [418, 224], [160, 224], [160, 137], [150, 137]], baseY: 224 },
+  { poly: [[585, 0], [848, 0], [848, 145], [836, 148], [836, 222], [598, 222], [598, 145], [585, 140]], baseY: 222 },
+  { poly: [[998, 0], [1238, 0], [1238, 150], [1226, 150], [1226, 222], [1008, 222], [1008, 150], [998, 148]], baseY: 222 },
+];
+
+const PATH: Rect[] = [
+  [295, 222, 1145, 305], // along the cottage fronts, with a stub to each door
+  [655, 300, 745, 470],  // the stem going down from the blue door
+  [540, 460, 735, 515],  // the bend, upper
+  [475, 495, 640, 560],  // the bend, lower
+  [455, 550, 540, 768],  // down to the bottom edge
+];
+
+const bbox = (poly: [number, number][]): Rect => {
+  const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]);
+  return [Math.max(0, Math.min(...xs)), Math.max(0, Math.min(...ys)), Math.min(W, Math.max(...xs)), Math.min(H, Math.max(...ys))];
+};
+
+/** Where flowers never grow: the path, everything solid, and under every tree crown and roof. */
+export const NO_PLANT: Rect[] = [...PATH, ...SOLIDS, ...OCCLUDERS.map(o => bbox(o.poly))];
+
+type Spec = [kind: DecayKind, x: number, y: number, w: number, h: number, ax?: number, ay?: number];
+const SPECS: Spec[] = [
+  // windows (anchor: foot of the front wall below)
+  ['window', 210, 162, 40, 36, 210, 236],   // red, side wing
+  ['window', 332, 107, 40, 36, 332, 236],   // red, gable
+  ['window', 716, 93, 40, 36, 716, 236],    // blue, gable
+  ['window', 640, 172, 40, 36, 640, 236],   // blue, left
+  ['window', 788, 172, 40, 36, 828, 236],   // blue, right (anchor nudged right, clear of the stem)
+  ['window', 1115, 98, 40, 36, 1115, 236],  // yellow, gable
+  ['window', 1048, 177, 40, 36, 1048, 236], // yellow, left
+  ['window', 1182, 177, 40, 36, 1182, 236], // yellow, right
+  // doors
+  ['door', 334, 187, 50, 60, 334, 236],
+  ['door', 709, 184, 50, 60, 709, 236],
+  ['door', 1110, 187, 50, 60, 1110, 236],
+  // roofs
+  ['roof', 215, 105, 90, 60, 215, 236],     // red, side wing
+  ['roof', 625, 75, 90, 60, 625, 236],      // blue, left slope
+  ['roof', 1205, 75, 90, 60, 1205, 236],    // yellow, right slope
+  // fence, pond
+  ['fence', 494, 398, 170, 50],
+  ['pond', 212, 470, 240, 170],
+  // path
+  ['path', 420, 262, 80, 50],
+  ['path', 960, 262, 80, 50],
+  ['path', 700, 380, 80, 50],
+  ['path', 590, 500, 80, 50],
+  ['path', 497, 610, 80, 50],
+  ['path', 497, 720, 80, 50],
+  // grass, spread over open ground
+  ['grass', 110, 300, 70, 50],
+  ['grass', 360, 320, 70, 50],
+  ['grass', 600, 345, 70, 50],
+  ['grass', 390, 480, 70, 50],
+  ['grass', 60, 600, 70, 50],
+  ['grass', 250, 610, 70, 50],
+  ['grass', 370, 690, 70, 50],
+  ['grass', 90, 730, 70, 50],
+  ['grass', 610, 610, 70, 50],
+  ['grass', 700, 710, 70, 50],
+  ['grass', 820, 560, 70, 50],
+  ['grass', 870, 680, 70, 50],
+  ['grass', 1000, 500, 70, 50],
+  ['grass', 1060, 620, 70, 50],
+  ['grass', 1150, 370, 70, 50],
+  ['grass', 1290, 520, 70, 50],
+  ['grass', 1200, 700, 70, 50],
+  ['grass', 1010, 740, 70, 50],
+];
+
+export const DECAY_SPOTS: DecaySpot[] = SPECS.map(([kind, x, y, w, h, ax = x, ay = y], id) => ({ id, kind, x, y, w, h, ax, ay }));
+
+/** From off the bottom edge, up the path, then right onto the grass to the cart. */
+export const ARRIVAL_PATH: [number, number][] = [
+  [490, 800], [492, 620], [505, 560], [560, 515], [650, 485], [700, 440], [CART_SPOT.x, CART_SPOT.y],
+];

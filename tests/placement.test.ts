@@ -1,0 +1,10 @@
+import { placeFlowers } from '../src/world/placement';
+import { NO_PLANT, DECAY_SPOTS, CART_SOLID } from '../src/world/meadow';
+import { blocked } from '../src/world/movement';
+const f = placeFlowers(5);
+test('thirty flowers, five of each type', () => { expect(f).toHaveLength(30); for (let t = 0; t < 6; t++) expect(f.filter(x => x.type === t)).toHaveLength(5); });
+test('deterministic', () => { expect(placeFlowers(5)).toEqual(f); });
+test('none on the path, in water or on blocked ground', () => { for (const x of f) { expect(blocked(x.x, x.y)).toBe(false); expect(NO_PLANT.some(r => x.x > r[0] && x.x < r[2] && x.y > r[1] && x.y < r[3])).toBe(false); } });
+test('none crowd each other', () => { for (const a of f) for (const b of f) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(78); });
+test('none under the cart', () => { for (const x of f) expect(x.x > CART_SOLID[0] - 40 && x.x < CART_SOLID[2] + 40 && x.y > CART_SOLID[1] - 90 && x.y < CART_SOLID[3] + 40).toBe(false); });
+test('every decay spot is within reach of a flower', () => { for (const s of DECAY_SPOTS) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= 200)).toBe(true); });
