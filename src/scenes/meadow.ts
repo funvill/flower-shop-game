@@ -39,7 +39,7 @@ const HIT_HALF_WIDTH = 30, HIT_ABOVE = 62, HIT_BELOW = 12;   // a flower's click
 const BESIDE_FLOWER = { dx: 26, dy: 8 };
 const STUCK_SECONDS = 0.4, STUCK_SHARE = 0.3;
 const RETURN_PAUSE = 0.5, RETURN_GIVE_UP = 20;
-const ARRIVAL_TRAVEL = 10, ARRIVAL_PARKED = 10.6, ARRIVAL_TOTAL = 12;
+const ARRIVAL_TRAVEL = 10, ARRIVAL_PARKED = 10.6, ARRIVAL_UNFOLD = 11.3, ARRIVAL_TOTAL = 12.3;   // parked, awning unfolded, she steps away
 const BESIDE_CART = { dx: START.x - CART_SPOT.x, dy: START.y - CART_SPOT.y };   // where she walks; she ends on START
 const HOLD_SECONDS = 6;
 const BASKET_HEAD_H = 72, BASKET_HEAD_CUT = 0.52;
@@ -165,7 +165,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   let dir: Dir = 'front', walking = 0, moving = false;
   let target: (Route & { flower: number | null }) | null = null;
   let mode: Mode = { kind: 'free' };
-  let cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-closed' };
+  let cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-open' };   // parked in the meadow, awning up, every morning
   const pickedAt = new Map<number, number>();
 
   const ground = document.createElement('canvas');
@@ -380,12 +380,12 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     const u = Math.min(1, m.t / ARRIVAL_TRAVEL), eased = 1 - Math.pow(1 - u, 1.8);
     const { at } = along(ARRIVAL_POINTS, eased * ARRIVAL_LENGTH);
     const was = { ...pos };
-    cart = { x: at.x, y: at.y, id: m.t < ARRIVAL_PARKED ? 'cart-travel' : 'cart-closed' };
+    cart = { x: at.x, y: at.y, id: m.t < ARRIVAL_PARKED ? 'cart-travel' : m.t < ARRIVAL_UNFOLD ? 'cart-closed' : 'cart-open' };
     pos.x = at.x + BESIDE_CART.dx; pos.y = at.y + BESIDE_CART.dy;
     const dx = pos.x - was.x, dy = pos.y - was.y;
     if (u < 1 && dt > 0 && Math.hypot(dx, dy) > 0.01) { dir = facing(dx, dy, dir); moving = true; } else if (u >= 1) dir = 'front';
     if (m.t >= ARRIVAL_TOTAL) {
-      cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-closed' };
+      cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-open' };
       pos.x = START.x; pos.y = START.y;
       mode = { kind: 'free' };
       m.done();
@@ -399,7 +399,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       if (mode.kind === 'arrival' || mode.kind === 'hold') return;   // a scripted sequence already set her up
       pos.x = START.x; pos.y = START.y;
       dir = 'front'; walking = 0; moving = false; target = null;
-      cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-closed' };
+      cart = { x: CART_SPOT.x, y: CART_SPOT.y, id: 'cart-open' };
       mode = { kind: 'free' };
       pickedAt.clear();
       groundKey = '';
