@@ -722,3 +722,252 @@ test('lines are short', () => { for (const l of all) expect(l.length).toBeLessTh
 ## After this plan
 
 When the image quota returns (about 2026-12-12): run the prompts under "To generate" in `assets/generated/prompts.md`, copy each JPG into `assets/generated/`, add its sheet to the table in `scripts/cut-sprites.mjs`, run `npm run cut`, and show the owner each new look in the game before keeping it. No source code changes are needed for art to appear.
+
+
+---
+
+# Follow-on: owner changes after the first playable build
+
+**Spec for these tasks:** "Revision 4" at the end of the spec. It overrides the Global Constraints above where they disagree. Read it first.
+
+## Global Constraints for Tasks 14 onward (replace the matching lines above)
+
+- Words allowed on screen: the title, villagers' lines, the seller's apology lines, flower names and botanical names in the book, "There are no more flowers.", the welcome button "Open a flower shop", the end button "Move to the next town?", and the about panel (name, short description, version, credits). Placeholder art labels are exempt. Still no scores, counters, meters, hints or instructions, and nothing that explains the harm.
+- The dialogue box is at the bottom of the street screen.
+- Nothing within a town is ever restored. The only restart is "Move to the next town?" after the book. Development-only URL parameters stay behind `import.meta.env.DEV`.
+- Everything else in the original Global Constraints still applies (no runtime dependencies, no `ctx.filter`, 1376x768, people not animals, even borders, commit identity, no downloads, no image generation).
+- Tasks 14 to 19 run strictly one after another; most of them touch `src/scenes/meadow.ts`, `src/scenes/street.ts` or `src/main.ts`.
+
+## Review Focus for Tasks 14 onward
+
+1. **A save from before this change, or one naming a town that does not exist:** starts a fresh game without crashing. Test in Task 14.
+2. **"Move to the next town?" pressed twice, or mashed:** exactly one new game starts, one town on. Test in Task 14 (`nextTown` returns the same object unless ended).
+3. **Reload on the welcome screen, with the about panel open, or after the book while the button shows:** returns to the same place; never skips the welcome on a fresh game, never shows it again mid-game. Browser check in Task 15.
+4. **A mirrored town:** she still cannot walk through the pond, every decay spot is still within reach of a flower, and clicks land where pointed. Test in Task 14 (the Task 4 tests run for every town).
+5. **The about panel or welcome screen open while the game would otherwise take input:** nothing underneath reacts. Browser check in Task 15.
+
+---
+
+### Task 14: Towns
+
+**Files:**
+- Create: `src/world/towns.ts`, `tests/towns.test.ts`
+- Modify: `src/world/meadow.ts`, `src/world/movement.ts`, `src/world/placement.ts`, `src/state/game.ts`, `src/state/save.ts`, `src/config.ts`, `src/art/manifest.ts`, `src/art/loader.ts`, `src/scenes/meadow.ts`, `src/life/wildlife.ts` (only if it reads map constants), `src/main.ts`, existing tests that call the changed functions
+
+**Interfaces:**
+- Produces:
+
+```ts
+// config.ts
+export const TOWNS = 3;
+export const SAVE_KEY = 'flower-shop-save-v2';
+// world/towns.ts
+export interface TownMap {
+  background: string;                 // asset id
+  walkBounds: Rect; plantBounds: Rect; solids: Rect[]; noPlant: Rect[];
+  decaySpots: DecaySpot[]; occluders: Occluder[];
+  cartSpot: { x: number; y: number }; cartSolid: Rect; start: { x: number; y: number };
+  arrivalPath: [number, number][];
+}
+export function mirrorMap(m: TownMap, background: string): TownMap;   // reflect every x about W / 2
+export function townMap(town: number): TownMap;                        // town 0: the original; 1: mirrored; 2: see below
+// world/movement.ts
+export function blocked(x: number, y: number, map: TownMap): boolean;
+export function step(pos: { x: number; y: number }, dx: number, dy: number, dt: number, map: TownMap): { x: number; y: number };
+// world/placement.ts
+export function placeFlowers(seed: number, map: TownMap): Flower[];
+// state/game.ts
+export interface GameState { version: 2; town: number; /* ...the rest unchanged */ }
+export function newGame(flowers: Flower[], town?: number): GameState;        // town defaults to 0
+export function nextTown(s: GameState, flowers: Flower[]): GameState;        // only from 'ended': day 1, 'arrival', town (s.town + 1) % TOWNS; otherwise the same object
+// art/loader.ts
+export interface Art { /* existing */ mirrored(id: string): CanvasImageSource; }   // horizontal flip, cached
+```
+
+`src/world/meadow.ts` keeps the hand-authored data but exports it as one `TownMap` value `TOWN_A` (the old named constants go away; update every importer). Town 1 is `mirrorMap(TOWN_A, 'meadow-b')`; asset `meadow-b` has no file and is produced by the loader as the mirror image of `meadow` (its faded copy too). Town 2 is `TOWN_A` with background `meadow-c`, an asset with interim `meadow`; when real art for `meadow-c` arrives its own map data will be authored then. In a mirrored map rectangles keep `x0 < x1`, `solids[0]` is still the pond and the cart solid still last. Flowers for a town are `placeFlowers(5 + town, townMap(town))`; town 0 must keep exactly the layout it has today (prove it deep-equal before and after). The meadow scene, the wildlife, and `main` read the map from `townMap(game.state.town)`; the street scene is unchanged in every town. `restore` accepts only `version === 2` with an integer `town` in `0..TOWNS-1`; anything else, including every version-1 save, gives `null`. `?town=N` (development only) starts a fresh game in that town.
+
+- [ ] **Step 1: Write the failing tests** in `tests/towns.test.ts`, and extend the existing ones:
+
+```ts
+import { townMap, mirrorMap } from '../src/world/towns';
+import { placeFlowers } from '../src/world/placement';
+import { blocked, step } from '../src/world/movement';
+import { newGame, nextTown, finish } from '../src/state/game';
+import { W, TOWNS } from '../src/config';
+for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
+  const m = townMap(t), f = placeFlowers(5 + t, m);
+  test('thirty flowers, none blocked, none on no-plant ground', () => { expect(f).toHaveLength(30); for (const x of f) { expect(blocked(x.x, x.y, m)).toBe(false); expect(m.noPlant.some(r => x.x > r[0] && x.x < r[2] && x.y > r[1] && x.y < r[3])).toBe(false); } });
+  test('every decay spot anchor is within reach of a flower', () => { for (const s of m.decaySpots) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= 200)).toBe(true); });
+  test('she starts where she can stand, and the arrival ends at the cart', () => { expect(blocked(m.start.x, m.start.y, m)).toBe(false); expect(m.arrivalPath[m.arrivalPath.length - 1]).toEqual([m.cartSpot.x, m.cartSpot.y]); });
+  test('a huge frame cannot carry her through the pond', () => { const p = m.solids[0]; const y = (p[1] + p[3]) / 2; expect(step({ x: p[2] + 60, y }, -1, 0, 5, m).x).toBeGreaterThan(p[2]); });
+});
+test('mirroring twice gives the original back', () => { const a = townMap(0); expect(mirrorMap(mirrorMap(a, 'x'), a.background)).toEqual(a); });
+test('the mirrored town really is mirrored', () => { expect(townMap(1).cartSpot.x).toBe(W - townMap(0).cartSpot.x); expect(townMap(1).solids.every(r => r[0] < r[2])).toBe(true); });
+const fl = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null }));
+test('next town only after the ending, and it wraps', () => {
+  const s = newGame(fl()); expect(nextTown(s, fl())).toBe(s);
+  let e = { ...newGame(fl(), 2), phase: 'lastMorning' as const, day: 6 }; e = finish(e);
+  const n = nextTown(e, fl()); expect([n.town, n.day, n.phase]).toEqual([0, 1, 'arrival']); expect(nextTown(n, fl())).toBe(n);
+});
+```
+
+  In `tests/save.test.ts` add: a version-1 save gives `null`; a save with `town: 7` gives `null`; a town-1 mid-morning state round-trips.
+
+- [ ] **Step 2: Run to verify failure.** Run: `npm test -- towns save`. Expected: FAIL.
+- [ ] **Step 3: Implement.** Refactor first with town 0 only and the whole suite green, then add mirroring.
+- [ ] **Step 4: Run** `npm test` and `npm run typecheck`. Expected: PASS.
+- [ ] **Step 5: Browser check.** `/?town=0` looks exactly as before. `/?town=1&debug`: the picture is mirrored and every outline sits on its feature; she walks behind the mirrored trees, cannot enter the pond, reaches all three doors; a picked patch greys where the flower was; `/?town=1&day=3` shows decay placeholders on the mirrored features. `/?town=2` plays (in town 1's picture, as the interim).
+- [ ] **Step 6: Commit** with message `Add three towns, the second a mirror of the first`.
+
+---
+
+### Task 15: Welcome screen, about panel, next-town button
+
+**Files:**
+- Create: `src/ui/welcome.ts`, `src/ui/about.ts`, `src/content/about.ts`
+- Modify: `index.html`, `src/main.ts`, `src/scenes/ending.ts`, `src/ui/overlays.ts` (if needed), `vite.config.ts`, `package.json` (version `0.2.0`), a small `src/globals.d.ts` for the version constant
+
+**Interfaces:**
+- Consumes: `nextTown`, `townMap`, `placeFlowers` (Task 14).
+- Produces:
+
+```ts
+// ui/welcome.ts
+export function showWelcome(): Promise<void>;        // resolves when "Open a flower shop" is pressed; removes itself
+// ui/about.ts
+export function mountAbout(onOpenChange: (open: boolean) => void): void;   // adds the faint "i" button and the panel
+// content/about.ts
+export const ABOUT: { title: string; body: string[]; credits: string[] };  // version comes from __APP_VERSION__
+// scenes/ending.ts
+export function playEnding(game: Game): Promise<void>;   // card, book, then shows "Move to the next town?" and resolves when it is pressed
+```
+
+Behaviour:
+- **Welcome.** On a fresh game (phase `'arrival'`, nothing saved yet) the still, full-colour meadow is shown with the title "The Flower Shop" and one button, "Open a flower shop", centred below it. Pressing it (pointer, Enter or Space) starts the arrival; the game must start even if sound setup throws (keep the existing order: start first, then `unlock()`). The old "first key or pointer press anywhere" start and the 5-second floating title are removed. The welcome is not shown again once the game has been saved: not mid-game, not after "Move to the next town?".
+- **About.** A small round "i" button in the top right corner of the stage: about 4% of the stage height, opacity about 0.28, rising to 0.8 on hover or keyboard focus, even border all round, no colour accent. It opens a centred panel over a dim backdrop with `ABOUT.title`, the body paragraphs, "Version " plus the version, the credits, and a close button; Escape and a press on the backdrop also close it. While it is open the game takes no input (`onOpenChange` lets `main` lock input) but keeps drawing. It is available on every screen, including the welcome and the ending. `ABOUT` text, for the owner to edit: title "The Flower Shop"; body: "A small, short game about a flower seller who comes to town." and "It takes about ten minutes. There is nothing to win."; credits: "Art generated with Gemini.", "Built with Claude.". It must not explain what the game means. The version is injected by Vite: `define: { __APP_VERSION__: JSON.stringify(pkg.version) }`.
+- **Next town.** After the book's final empty spread, the button "Move to the next town?" fades in at the centre of the dark screen, in the same style as the welcome button. Pressing it once (guard against a second press) calls `nextTown` with flowers placed for the next town index, saves, and runs the arrival in the new town (dusk lifts on the new meadow; no welcome). Reloading after the ending replays the card and book, then shows the button again.
+- Buttons are real `<button>` elements, keyboard reachable, with visible focus, even borders, no side accent bars.
+
+- [ ] **Step 1: Implement** the three UI modules, the flow changes and the version define.
+- [ ] **Step 2: Browser check.** `/?reset`: welcome shows, nothing moves, keys other than activating the button do nothing; the button starts the arrival. Reload mid-arrival and mid-morning: no welcome. The "i" is faint, opens and closes by button, Escape and backdrop; with it open, clicks and keys do not move her or advance dialogue. From `/?day=5&phase=afternoon` finish the day: card, book, then the button; press it twice quickly: one new game, in the mirrored town, arrival plays. Reload at the button: card and book replay, button returns. Run once with `AudioContext` made to throw: the game still starts.
+- [ ] **Step 3: Run** `npm test`, `npm run typecheck`, `npm run build`. Expected: PASS; the built site shows the version from `package.json` in the about panel.
+- [ ] **Step 4: Commit** with message `Add welcome screen, about panel and moving to the next town`.
+
+---
+
+### Task 16: At the cart — apology, sad face, concern, text at the bottom
+
+**Files:**
+- Modify: `src/content/lines.ts`, `tests/lines.test.ts`, `src/scenes/street.ts`, `src/world/street.ts`, `src/ui/dialogue.ts`, `index.html`, `src/art/manifest.ts`, `tests/street.test.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+// content/lines.ts
+export const APOLOGIES: Record<Stage, string[]>;   // early 4, mid 4, late 2
+export function linesForDay(day: number): { thanks: string[]; noneLeft: string[]; apologies: string[] };   // 6, 2, 2
+// world/street.ts
+export const SHELF: { x: number; y: number }[];    // six flower places on the cart, left to right
+```
+
+Behaviour:
+- **Text at the bottom.** On the street the dialogue box sits at the bottom of the stage (`bottom: 3%`), below the villagers' feet (`QUEUE_Y` 585 of 768), covering nobody's face or body.
+- **Apology.** When a villager reaches the front and the basket is empty, the seller speaks first: one apology line (lower mumble pitch than any villager, and a small forward lean of her sprite while she speaks so it is clear who is talking). When the player advances, a small sad face rises over the villager's head, drawn in code in the same size, motion and duration as the heart; then the villager's none-left line; then they leave as before. `serveNext` is still called exactly once per villager, after the villager's line. A reload at any point in this exchange replays that villager's exchange from its start and never skips them.
+- **Apology lines** (drafted here for the owner to edit; they must stay short, plain and warm, name no cause, promise nothing about the flowers, and carry no blame): early: "Oh, I'm so sorry. That was my last one.", "I'm sorry, dear. They've all gone today.", "Oh no. I've nothing left for you. I am sorry.", "I'm so sorry. The cart's empty."; mid: "I'm sorry. I wish I had one for you.", "Oh, I'm sorry. That's all of them.", "I'm so sorry. There isn't one left.", "Forgive me. I've none left today."; late: "I'm sorry. I'm so sorry.", "I'm sorry. That was the last."
+- **Concern.** From the moment the last flower is sold until the scene ends, the seller is drawn with `seller-concerned-front` (new asset, interim `seller-empty-front`) and stands 4 px lower with her idle breathing slowed by half.
+- **No overlap.** `SHELF` and `SELLER` are placed so that no shelf flower's drawn rectangle (130 high, its natural aspect) overlaps the seller's drawn rectangle (250 high). Check it with real sizes, not by eye alone.
+
+- [ ] **Step 1: Write the failing tests.** In `tests/lines.test.ts`: `APOLOGIES` counts are 4, 4, 2; no apology is duplicated or longer than 90 characters or contains a red-flag phrase; over days 1 to 5 `linesForDay` yields ten distinct apologies, two a day. In `tests/street.test.ts`: `SHELF` has six places, strictly left to right, and for a flower 110 wide by 130 high standing on each place and a seller 130 wide by 250 high standing on `SELLER`, no rectangles intersect.
+- [ ] **Step 2: Run to verify failure,** implement, run to verify pass (`npm test`, `npm run typecheck`).
+- [ ] **Step 3: Browser check** on `/?day=1&phase=afternoon` and `/?day=5&phase=afternoon`: text at the bottom covers no one; the seventh and eighth villagers get apology, sad face, kind answer, in that order; she looks lower and stiller once the cart is empty; fast clicking never skips the apology or the answer; reloading during the apology replays it for the same villager; no shelf flower touches her.
+- [ ] **Step 4: Commit** with message `Have the seller apologise, and show the sadness of going without`.
+
+---
+
+### Task 17: On the street — two cats and swaying grass
+
+**Files:**
+- Modify: `src/config.ts`, `src/state/rules.ts`, `tests/rules.test.ts`, `src/life/wildlife.ts`, `src/scenes/street.ts`
+- Create: `src/life/grass.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+// config.ts
+export const CATS = [2, 1, 1, 0, 0];            // replaces CAT_LAST_DAY
+// state/rules.ts
+export function catCount(day: number): number;   // replaces catPresent
+// life/wildlife.ts
+export function createCats(count: number): Wildlife;   // replaces createCat
+// life/grass.ts
+export function createGrass(liveliness: number): { update(dt: number): void; draw(ctx: CanvasRenderingContext2D, backdrop: CanvasImageSource): void };
+```
+
+Behaviour:
+- **Cats.** With two cats they play: one chases the other along the far edge of the road, they close, tumble for a moment (a quick hop and a swap of direction), sit a second or two, then the other one chases. With one cat it behaves as the single cat does today (walks, sits 6 to 12 s, walks on). They never cross the queue and are drawn before the cart and villagers, in full colour.
+- **Grass.** The foreground grass band at the bottom of the street picture sways: redraw that band from the already-faded backdrop in thin horizontal slices, each shifted sideways by a slow travelling sine wave (amplitude about 3 px at the blade tips falling to 0 at the band's bottom edge, period about 3 s, a slow gust every 8 to 14 s that doubles it briefly). Amplitude is multiplied by the day's liveliness and is 0 on day 5. No `ctx.filter`. It must not reveal a seam or a blank edge at the sides of the picture.
+
+- [ ] **Step 1: Write the failing test** in `tests/rules.test.ts`: `[1, 2, 3, 4, 5, 6].map(catCount)` equals `[2, 1, 1, 0, 0, 0]`; remove the `catPresent` assertions.
+- [ ] **Step 2: Run to verify failure,** implement, run to verify pass.
+- [ ] **Step 3: Browser check.** Day 1: two cat placeholders chase, tumble and sit, taking turns; day 2 and 3: one; day 4: none. The grass visibly sways on day 1, less on day 4, not at all on day 5, with no seam or flicker and decay overlays in the band still drawn correctly.
+- [ ] **Step 4: Commit** with message `Add a second cat that plays, and grass that sways`.
+
+---
+
+### Task 18: In the meadow — strollers, butterflies that keep to colour, flowers to the top right
+
+**Files:**
+- Modify: `src/config.ts`, `src/state/rules.ts`, `tests/rules.test.ts`, `src/world/meadow.ts`, `src/world/towns.ts`, `src/world/placement.ts`, `tests/towns.test.ts`, `src/life/wildlife.ts`, `src/scenes/meadow.ts`
+- Create: `src/life/strollers.ts`, `tests/strollers.test.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+// config.ts
+export const STROLLERS = [4, 4, 3, 2, 1];
+// state/rules.ts
+export function strollerCount(day: number): number;        // 0 on day 6 (the last morning)
+// world/towns.ts — TownMap gains:
+strollRoutes: [number, number][][];                        // waypoint lists on paths and open grass
+// life/strollers.ts
+export interface Stroller { villager: number; x: number; y: number; moving: boolean; }
+export function createStrollers(day: number, map: TownMap, seed: number): { update(dt: number): void; list(): Stroller[] };
+// life/wildlife.ts
+export function createButterflies(count: number, seed: number, area?: Area, avoid?: () => { x: number; y: number; r: number }[]): Wildlife;
+```
+
+Behaviour:
+- **Strollers.** `strollerCount(day)` villagers walk the town in the morning: along the dirt path, to and from the cottage doors, pausing by the pond or the fence for a few seconds. Author three or four `strollRoutes` in `TOWN_A` (mirrored automatically); every waypoint must be standable (`blocked` false) and no route segment may cross a solid. Which villagers walk is seeded by day; worn villagers (`isWorn`) walk at half speed and pause longer. They are drawn about 100 px high with the villager's own sprite (worn sprite when worn), a walking bob, through `drawSpriteFaded` at `(1 - colourLevel) * PEOPLE_FADE`, y-sorted with the flowers, cart and seller, and hidden behind occluders exactly as she is. They do not block her, do not react to her, and never stand on the cart. They keep walking during the return walk and are absent on the last morning.
+- **Butterflies.** In the meadow, pass `avoid` returning one circle per picked flower (radius `PATCH_RADIUS`). A butterfly inside or heading into a circle steers out; with most of the map grey they gather over the remaining colour; if no colour is left they fly off the edge. The street's butterflies are unchanged.
+- **Flowers to the top right.** The day's picked flowers gather at the top right of the meadow screen (leaving the corner itself clear for the "i" button: keep them left of x = 1300 and below y = 20). On a pick, the flower's sprite flies from the ground to its place there in about 0.6 s along a slight arc, shrinking to the gathered size; the sixth flower's flight finishes before she starts walking back. Nothing is shown at the bottom right any more.
+- **No flower beside her.** In `placeFlowers`, also reject any point whose flower rectangle (50 wide, 56 high, base centre on the point) would overlap her standing rectangle at `map.start` (70 wide, 108 high, base centre on the start point), padded by 10. Town 0's layout may change because of this; the reach test must still pass for every town (two anchors are 173 to 178 px from their nearest flower today; if one fails, adjust that decay spot's anchor by up to 40 px, not the reach).
+
+- [ ] **Step 1: Write the failing tests.** `tests/rules.test.ts`: `[1, 2, 3, 4, 5, 6].map(strollerCount)` equals `[4, 4, 3, 2, 1, 0]`. `tests/strollers.test.ts`: for every town, every stroll waypoint is standable and no point sampled every 8 px along a route is blocked; after 120 simulated seconds in steps of 0.1 no stroller is on a blocked point; `createStrollers` with the same arguments gives the same positions after the same updates. `tests/towns.test.ts`: for every town no flower rectangle overlaps her standing rectangle.
+- [ ] **Step 2: Run to verify failure,** implement, run to verify pass (`npm test`, `npm run typecheck`).
+- [ ] **Step 3: Browser check.** Day 1 in towns 0 and 1: four people stroll the paths, pass behind tree crowns correctly, pause, never slide through the pond or fence; she walks through them unhindered. Day 5: one slow, pale stroller. `/?day=6`: none. Pick three flowers in one corner: butterflies leave that corner within a few seconds and stay out. A picked flower arcs to the top right and the six gather there clear of the "i". No flower touches her at the cart.
+- [ ] **Step 4: Commit** with message `Fill the meadow with strollers and keep butterflies to the colour`.
+
+---
+
+### Task 19: Book plates, art waiting list, documents and the final play-through
+
+**Files:**
+- Modify: `src/ui/book.ts`, `index.html` (book styles), `src/content/names.ts`, `src/art/manifest.ts`, `scripts/cut-sprites.mjs`, `assets/generated/prompts.md`, `readme.md`, `CLAUDE.md`, `docs/00.game_design_document.md`, `tests/manifest.test.ts`
+
+**Interfaces:**
+- Produces: `export const BOTANICAL_NAMES: string[]` in `src/content/names.ts` (`['Bellis perennis', 'Papaver rhoeas', 'Centaurea cyanus', 'Ranunculus acris', 'Tulipa gesneriana', 'Iris germanica']`); asset ids `plate-0` … `plate-5` (interim `flower-N`), `seller-concerned-front` (if Task 16 has not added it), `meadow-c`.
+
+Behaviour:
+- **Plates.** Each flower in the book is laid out as a plate from an old natural-history book: cream, slightly foxed paper; a thin double-rule frame; the illustration (`plate-N`) large in the frame; beneath it the common name in small capitals and the botanical name in italics; a serif book face from the system font stack (no downloads). The existing fading, blur and tilt by page still apply to the illustration and its caption. With the interim pixel flowers the plate must still look deliberate: draw the flower with smoothing off, centred, at a whole-number scale.
+- **Cutter.** `scripts/cut-sprites.mjs` gains a grid mode for sheets that are not magenta-keyed: a sheet entry may say `{ grid: [cols, rows], inset }` and is sliced into equal cells with no keying and no rim peel.
+- **Prompts.** Add to "To generate" in `assets/generated/prompts.md`, each with ids, a plain description and a ready-to-run prompt: (7) botanical plates — one image, a 3 by 2 grid of six separate plates on cream paper, each a detailed hand-coloured engraving of one flower (daisy, poppy, cornflower, buttercup, tulip, iris; whole plant with stem, leaves and a bud; fine ink line and watercolour wash; in the manner of an eighteenth-century florilegium), plain paper between them, no text, no borders, no magenta; this sheet uses its own style line, not the pixel-art one; (8) concerned seller — front view, same character and size as the standing seller, empty basket, brows drawn together, mouth small, shoulders a little dropped; worried and sorry, not crying; (9) third-town meadow — same style, size and elements as `meadow.jpg` (three cottages, trees, pond, fence, rocks, forked dirt path leaving by the bottom edge) in a different arrangement. Renumber the priority list for the owner to rank and say that it is now nine images against about six a week.
+- **Documents.** Bring `readme.md`, `CLAUDE.md` and `docs/00.game_design_document.md` in line with Revision 4: welcome screen, about panel, apology and sad face, text at the bottom on the street, cats by day, strollers, towns and "Move to the next town?", the new development parameter `?town=N`, the "Waiting on art" list.
+- **Final play-through** on the built site served from a sub-folder: welcome → arrival → five days → ending → "Move to the next town?" → day 1 of the mirrored town. Record: no digit on screen except the version inside the about panel; dev parameters do nothing; no line (thanks, none-left or apology) repeats within a town; no console errors or failed requests.
+
+- [ ] **Step 1: Write the failing test** in `tests/manifest.test.ts`: `ASSETS` contains `plate-0` … `plate-5` each with interim `flower-N`, `meadow-c` with interim `meadow`, and `seller-concerned-front` with interim `seller-empty-front`.
+- [ ] **Step 2: Run to verify failure,** implement, run to verify pass.
+- [ ] **Step 3: Browser check** of the book from `/?day=5&phase=afternoon`, then the final play-through above.
+- [ ] **Step 4: Commit** with message `Lay the book out as botanical plates and bring the documents up to date`.

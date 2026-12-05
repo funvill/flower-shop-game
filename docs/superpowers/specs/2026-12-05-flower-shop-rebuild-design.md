@@ -447,3 +447,66 @@ pass and dropped in by file name with no code changes.
 - More maps or a longer game.
 - A fully repainted run-down version of each scene, revealed through
   masks, if the generator proves able to redraw a scene in place.
+
+## Revision 4: owner changes after the first playable build (2026-12-05)
+
+The owner played the build and asked for the fourteen changes below.
+Where one of them disagrees with an earlier section of this document or
+with the pillars, this revision wins; it is the owner's decision.
+
+### Rules this revision overrides
+
+- **Words on screen.** In addition to the title, villagers' lines,
+  flower names and the end card, the game may now show: the welcome
+  button "Open a flower shop"; the seller's apology lines; the about
+  panel's text, including a version number; and the end button "Move to
+  the next town?". Still no scores, counters, meters, hints or
+  instructions, and still nothing that explains the harm.
+- **No title screen.** Replaced: there is now a welcome screen.
+- **The game stays ended.** Replaced: after the book, the player may
+  move to the next town, which starts a new five-day game in a different
+  town. Within a town nothing is ever restored; there is still no way to
+  bring flowers back.
+- **Dialogue box at the top.** On the street it goes back to the bottom
+  of the screen, below the villagers' feet.
+- **One cat, last seen day three.** Replaced by the cat counts below.
+
+### The fourteen changes
+
+| # | Request | What is built | Needs new art? |
+|---|---|---|---|
+| 1 | Flowers must not overlap the seller | At the cart, the flowers on the shelf and the seller never overlap. In the meadow, no flower grows where it would overlap her standing beside the cart. | No |
+| 2 | People walk around the map | Villagers stroll the meadow's paths and stop at doors and the pond. Fewer, slower and paler as days pass; none on the last morning. They never block her. | No (existing sprites, drawn small) |
+| 3 | Butterflies avoid the damage | In the meadow, butterflies keep away from greyed ground and gather over what colour is left. | No |
+| 4 | Seller apologises to the last two | When a villager's turn comes and the cart is empty, the seller speaks first with a short apology; then the villager answers kindly. Ten apology lines, two a day, none repeated. | No |
+| 5 | Text at the bottom on the street | Dialogue box sits at the bottom of the street screen. | No |
+| 6 | Two cats, then one, then none | Day 1: two cats playing with each other on the street. Days 2 and 3: one cat. Day 4 on: none. | Cat placeholder until critters sheet |
+| 7 | Animate the grass on the street | Foreground grass sways gently; less as the town fades; still on day 5. | No |
+| 8 | Sad face for those who go without | A small sad face rises over a villager's head when they hear there are none left, the mirror of the heart. | No (drawn in code) |
+| 9 | Faint "i" button, about page | A faint "i" in the top right corner opens a small about panel: the game's name, a short description of the project, the version, credits. It never draws the eye. | No |
+| 10 | Picked flowers fly to the top right | A picked flower flies to the top right, where the day's flowers gather. | No |
+| 11 | Seller looks concerned when she runs out | From the moment the cart is empty she uses a concerned sprite and stands a little lower. | Yes: concerned seller (interim: her normal sprite, plus the coded droop) |
+| 12 | Book flowers like plates from old nature books | Book pages are laid out as botanical plates on aged paper with fine frames and captions. | Yes: six detailed botanical illustrations (interim: the pixel flowers on the new page layout) |
+| 13 | "Move to the next town?" | After the book, a button "Move to the next town?" starts a new game in the next of three towns; after the third it returns to the first. The cart arrives again. | Town 2 is the first town mirrored (no art). Town 3 needs a new meadow background (interim: plays in town 1's meadow). |
+| 14 | Welcome screen | A welcome screen over the still meadow shows the title and one button, "Open a flower shop", which starts the game. | No |
+
+### Interpretations made by the agent (owner may overrule)
+
+- Cats by day: 2, 1, 1, 0, 0.
+- Only the meadow differs by town. The street scene is the same in
+  every town.
+- A saved game from before this revision is not carried over.
+- The about panel names the game, says in one or two plain sentences
+  what the project is, shows the version, and credits the tools. It
+  does not explain what the game means.
+- Book captions keep the common flower name and add the botanical name
+  in italics beneath it, as old plates do.
+- Strolling villagers by day: 4, 4, 3, 2, 1, and none on the last
+  morning.
+
+### Art waiting list after this revision
+
+In addition to the six sheets in "Art budget": (7) six botanical plates,
+(8) the seller looking concerned, front view, (9) a second meadow
+background for the third town. This is more than one week of image
+quota; the owner ranks the list.
