@@ -12,7 +12,12 @@ import type { Art } from '../art/loader';
 import { drawFaded, drawSpriteFaded, type Patch } from '../render/fade';
 import { toGame, type Scene } from '../render/loop';
 
-export interface Game { state: GameState; set(next: GameState): void; art: Art; held(): { dx: number; dy: number }; time(): number; }
+export interface Game {
+  state: GameState; set(next: GameState): void; art: Art;
+  held(): { dx: number; dy: number }; time(): number;
+  /** True while the game ignores the player (fades, the arrival, the last morning, the ending). */
+  locked(): boolean;
+}
 
 type Dir = 'front' | 'back' | 'left' | 'right';
 type Point = { x: number; y: number };
@@ -166,7 +171,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   let boundCanvas: HTMLCanvasElement | null = null, hover: Point | null = null, cursor = '';
 
-  const interactive = () => mode.kind === 'free' && game.state.phase === 'morning';
+  const interactive = () => mode.kind === 'free' && game.state.phase === 'morning' && !game.locked();
 
   const flowerAt = (x: number, y: number): Flower | null => {
     let best: Flower | null = null, bestD = Infinity;
@@ -374,6 +379,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   return {
     enter() {
+      cursor = '';                                                     // another scene may have set it since
       if (mode.kind === 'arrival' || mode.kind === 'hold') return;   // a scripted sequence already set her up
       pos.x = START.x; pos.y = START.y;
       dir = 'front'; walking = 0; moving = false; target = null;
