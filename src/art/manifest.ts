@@ -1,0 +1,71 @@
+/**
+ * Every image the game can draw. An image arrives later simply by dropping
+ * `public/art/<id>.png` (or `.jpg` for a background) in place and running
+ * `npm run cut`; until then the game uses its interim, or a labelled placeholder.
+ */
+export interface AssetDef {
+  id: string;            // also the file name: public/art/<id>.png, or .jpg for backgrounds
+  kind: 'background' | 'sprite';
+  w: number; h: number;  // size it is drawn at, in game pixels
+  label: string;         // short words shown on a placeholder
+  interim?: string;      // id of an existing asset to show until this one exists
+}
+
+const bg = (id: string, label: string, interim?: string): AssetDef => ({ id, kind: 'background', w: 1376, h: 768, label, interim });
+const sprite = (id: string, w: number, h: number, label: string, interim?: string): AssetDef => ({ id, kind: 'sprite', w, h, label, interim });
+
+// Villagers: 235 high for a full-height adult (390 px tall in the sheet), so the
+// child stays shorter, as in the spike. Widths follow each cut sprite's shape.
+const VILLAGER_SIZE: [number, number][] = [[112, 199], [92, 230], [92, 237], [99, 234], [102, 230], [95, 216], [92, 227], [92, 234]];
+// Seller: 250 high at the cart; the meadow draws her at 108.
+const SELLER_W = { front: 146, back: 143, left: 144, right: 144 };
+const DIRS = ['front', 'back', 'left', 'right'] as const;
+// Flowers: 130 high at the cart; the meadow draws them at 56.
+const FLOWER_W = [71, 71, 68, 69, 56, 74];
+const FLOWER_NAMES = ['daisy', 'poppy', 'cornflower', 'buttercup', 'tulip', 'iris'];
+// Decay props, sized to their spots in src/world/meadow.ts.
+const DECAY: [kind: string, w: number, h: number, label: string][] = [
+  ['window', 40, 36, 'boarded window'], ['door', 50, 60, 'boarded door'], ['roof', 90, 60, 'missing tiles'],
+  ['fence', 170, 50, 'broken fence'], ['pond', 240, 170, 'murky pond'], ['path', 80, 50, 'cracked path'],
+  ['grass', 70, 50, 'weeds'],
+];
+
+export const ASSETS: AssetDef[] = [
+  // Exist now, cut from the five generated JPGs.
+  bg('meadow', 'meadow'),
+  bg('stall', 'stall'),
+  ...VILLAGER_SIZE.map(([w, h], i) => sprite(`villager-${i}`, w, h, `villager ${i}`)),
+  ...DIRS.map(d => sprite(`seller-${d}`, SELLER_W[d], 250, `seller ${d}`)),
+  ...FLOWER_W.map((w, i) => sprite(`flower-${i}`, w, 130, FLOWER_NAMES[i])),
+
+  // To generate, in the spec's priority order (see assets/generated/prompts.md).
+  ...DECAY.map(([k, w, h, label]) => sprite(`decay-${k}`, w, h, label)),
+  sprite('cart-travel', 420, 380, 'cart travelling'),
+  sprite('cart-closed', 420, 380, 'cart closed'),
+  sprite('cart-open', 420, 380, 'cart open'),
+  bg('street', 'street', 'stall'),
+  ...VILLAGER_SIZE.map(([w, h], i) => sprite(`villager-worn-${i}`, w, h, `worn villager ${i}`, `villager-${i}`)),
+  sprite('butterfly-0', 28, 24, 'butterfly'),
+  sprite('butterfly-1', 28, 24, 'butterfly'),
+  sprite('cat-walk-0', 90, 70, 'cat walk'),
+  sprite('cat-walk-1', 90, 70, 'cat walk'),
+  sprite('cat-sit', 90, 70, 'cat sit'),
+  ...DIRS.map(d => sprite(`seller-empty-${d}`, SELLER_W[d], 250, `seller empty ${d}`, `seller-${d}`)),
+  ...DIRS.flatMap(d => [0, 1].map(f => sprite(`seller-walk-${d}-${f}`, SELLER_W[d], 250, `seller walk ${d} ${f}`, `seller-${d}`))),
+];
+
+const BY_ID = new Map(ASSETS.map(a => [a.id, a]));
+
+export function assetDef(id: string): AssetDef {
+  const def = BY_ID.get(id);
+  if (!def) throw new Error(`unknown art id: ${id}`);
+  return def;
+}
+
+/** Which image to show for `id`, given the ids whose files exist. */
+export function resolve(id: string, available: ReadonlySet<string>): { use: string; placeholder: boolean } {
+  const def = assetDef(id);
+  if (available.has(id)) return { use: id, placeholder: false };
+  if (def.interim && available.has(def.interim)) return { use: def.interim, placeholder: false };
+  return { use: id, placeholder: true };
+}

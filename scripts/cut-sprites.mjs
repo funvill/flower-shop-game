@@ -1,0 +1,156 @@
+// Cuts the generated sprite sheets in assets/generated/ into transparent PNGs in
+// public/art/, copies the backgrounds there unchanged, and writes
+// public/available.json: every art id and audio file the game can ask for.
+// A port of sprites() in spike/index.html, with three fixes noted below.
+// Run with `npm run cut`. A sheet not made yet is skipped.
+import sharp from 'sharp';
+import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { dirname, join, parse } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = join(ROOT, 'assets', 'generated');
+const ART = join(ROOT, 'public', 'art');
+const AUDIO = join(ROOT, 'public', 'audio');
+
+const range = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
+
+/** Backgrounds: source file -> id. Copied as they are. */
+const BACKGROUNDS = [
+  ['meadow.jpg', 'meadow'],
+  ['stall.jpg', 'stall'],
+  ['street.jpg', 'street'],
+];
+
+/** Sprite sheets: source file -> the ids it yields, left to right. */
+const SHEETS = [
+  ['villagers.jpg', range('villager-', 8)],
+  ['player.jpg', ['seller-front', 'seller-back', 'seller-left', 'seller-right']],
+  ['flowers.jpg', range('flower-', 6)],
+  ['decay.jpg', ['decay-window', 'decay-door', 'decay-roof', 'decay-fence', 'decay-pond', 'decay-path', 'decay-grass']],
+  ['cart.jpg', ['cart-travel', 'cart-closed', 'cart-open']],
+  ['villagers-worn.jpg', range('villager-worn-', 8)],
+  ['critters.jpg', ['butterfly-0', 'butterfly-1', 'cat-walk-0', 'cat-walk-1', 'cat-sit']],
+  ['seller-empty.jpg', ['front', 'back', 'left', 'right']
+    .flatMap(d => [`seller-empty-${d}`, `seller-walk-${d}-0`, `seller-walk-${d}-1`])],
+];
+
+/** The spike's magenta test, exactly. */
+const isMagenta = (r, g, b) => (r > 170 && b > 170 && g < 120) || (r > 140 && b > 140 && r - g > 70 && b - g > 70);
+
+/** Key out magenta and split one row of sprites into n trimmed RGBA buffers. */
+function cut(data, width, height, n) {
+  // The spike keyed every pixel that passed its test, which also punches holes
+  // in purple and pink parts of a sprite (the iris petals). Here the test keys
+  // the background reached from the sheet's edge; a pocket enclosed by a sprite
+  // (inside a basket handle) is keyed only if on average it is strongly
+  // magenta, which purple petals are not.
+  const rgb = p => [data[p * 4], data[p * 4 + 1], data[p * 4 + 2]];
+  const seen = new Uint8Array(width * height);
+  /** Every pixel passing the test that is connected to the seeds. */
+  const region = seeds => {
+    const out = [], stack = seeds.filter(p => !seen[p] && isMagenta(...rgb(p)));
+    for (const p of stack) seen[p] = 1;
+    while (stack.length) {
+      const p = stack.pop(), x = p % width;
+      out.push(p);
+      for (const q of [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width])
+        if (q >= 0 && q < width * height && !seen[q] && isMagenta(...rgb(q))) { seen[q] = 1; stack.push(q); }
+    }
+    return out;
+  };
+  const border = [];
+  for (let x = 0; x < width; x++) border.push(x, (height - 1) * width + x);
+  for (let y = 0; y < height; y++) border.push(y * width, y * width + width - 1);
+  for (const p of region(border)) data[p * 4 + 3] = 0;
+  for (let s = 0; s < width * height; s++) {
+    if (seen[s] || !isMagenta(...rgb(s))) continue;
+    const pocket = region([s]);
+    let r = 0, g = 0, b = 0;
+    for (const p of pocket) { const c = rgb(p); r += c[0]; g += c[1]; b += c[2]; }
+    const n = pocket.length;
+    if (g / n <= 60 && (r - g) / n >= 110 && (b - g) / n >= 110) for (const p of pocket) data[p * 4 + 3] = 0;
+  }
+  const opaque = (x, y) => data[(y * width + x) * 4 + 3] !== 0;
+  // JPEG blends the dark outline into the magenta, leaving a dark purple rim
+  // the spike's test misses. Peel off rim pixels that are still magenta-tinted.
+  for (let pass = 0; pass < 2; pass++) {
+    const peel = [];
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      if (!opaque(x, y)) continue;
+      const edge = x === 0 || y === 0 || x === width - 1 || y === height - 1 ||
+        !opaque(x - 1, y) || !opaque(x + 1, y) || !opaque(x, y - 1) || !opaque(x, y + 1);
+      const i = (y * width + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2];
+      if (edge && r - g > 30 && b - g > 30) peel.push(i);
+    }
+    for (const i of peel) data[i + 3] = 0;
+  }
+
+  const cols = new Array(width).fill(0);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (opaque(x, y)) cols[x]++;
+  let runs = [], start = -1, gap = 0;
+  for (let x = 0; x <= width; x++) {
+    if (x < width && cols[x] > 2) { if (start < 0) start = x; gap = 0; }
+    else if (start >= 0 && (++gap > 5 || x === width)) { runs.push([start, x - gap]); start = -1; gap = 0; }
+  }
+  runs = runs.filter(r => r[1] - r[0] > 12);
+  while (runs.length > n) {                        // merge the two runs with the narrowest gap
+    let k = 0;
+    for (let i = 1; i < runs.length - 1; i++) if (runs[i + 1][0] - runs[i][1] < runs[k + 1][0] - runs[k][1]) k = i;
+    runs.splice(k, 2, [runs[k][0], runs[k + 1][1]]);
+  }
+  if (runs.length < n) {
+    // Sprites touch or nearly touch. The spike split the row evenly here, which
+    // clips hair and elbows; instead cut at the emptiest column near each even
+    // boundary (within a third of a sprite's width).
+    const step = width / n, reach = Math.round(step / 3), cuts = [0];
+    for (let i = 1; i < n; i++) {
+      const mid = Math.round(i * step);
+      let best = mid;
+      for (let x = Math.max(1, mid - reach); x <= Math.min(width - 2, mid + reach); x++)
+        if (cols[x] < cols[best] || (cols[x] === cols[best] && Math.abs(x - mid) < Math.abs(best - mid))) best = x;
+      cuts.push(best);
+    }
+    cuts.push(width);
+    runs = cuts.slice(0, -1).map((x, i) => [x, cuts[i + 1] - 1]);
+  }
+
+  return runs.map(([a, b]) => {
+    let x0 = b, x1 = a, y0 = height, y1 = 0;          // trim to the opaque pixels on all four sides
+    for (let y = 0; y < height; y++) for (let x = a; x <= b; x++) if (opaque(x, y)) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (y1 < y0) { x0 = a; x1 = b; y0 = 0; y1 = height - 1; }   // an empty band: keep it whole rather than fail
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, out = Buffer.alloc(w * h * 4);
+    for (let y = 0; y < h; y++) data.copy(out, y * w * 4, ((y0 + y) * width + x0) * 4, ((y0 + y) * width + x1 + 1) * 4);
+    return { data: out, width: w, height: h };
+  });
+}
+
+await mkdir(ART, { recursive: true });
+
+for (const [file, id] of BACKGROUNDS) {
+  const src = join(SRC, file);
+  if (!existsSync(src)) { console.log(`skip ${file}: not made yet`); continue; }
+  await copyFile(src, join(ART, `${id}.jpg`));
+  console.log(`${file} -> ${id}.jpg`);
+}
+
+for (const [file, ids] of SHEETS) {
+  const src = join(SRC, file);
+  if (!existsSync(src)) { console.log(`skip ${file}: not made yet`); continue; }
+  const { data, info } = await sharp(src).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const parts = cut(data, info.width, info.height, ids.length);
+  for (let i = 0; i < ids.length; i++) {
+    const p = parts[i];
+    await sharp(p.data, { raw: { width: p.width, height: p.height, channels: 4 } }).png().toFile(join(ART, `${ids[i]}.png`));
+  }
+  console.log(`${file} -> ${parts.map((p, i) => `${ids[i]} ${p.width}x${p.height}`).join(', ')}`);
+}
+
+const list = async dir => (existsSync(dir) ? (await readdir(dir)).filter(f => !f.startsWith('.')).sort() : []);
+const art = (await list(ART)).filter(f => /\.(png|jpg)$/.test(f)).map(f => parse(f).name);
+const audio = await list(AUDIO);
+await writeFile(join(ROOT, 'public', 'available.json'), JSON.stringify({ art, audio }, null, 2) + '\n');
+console.log(`public/available.json: ${art.length} art, ${audio.length} audio`);
