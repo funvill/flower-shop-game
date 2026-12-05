@@ -1,0 +1,715 @@
+# The Flower Shop Rebuild Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build the five-day flower shop game as a static website, playable end to end on placeholder art, ready for generated art to be dropped in.
+
+**Architecture:** Vite and TypeScript with a plain 2D canvas for the world and DOM elements for text, overlays and the book. All game rules live in pure modules (`src/state`, `src/world`) with unit tests; scenes read that state and draw. Every image is loaded through a manifest that falls back to an interim image or a labelled placeholder, so art arrives later by file name with no code changes.
+
+**Tech Stack:** Vite 6, TypeScript 5 (strict), Vitest, `sharp` (dev only, for cutting sprites), GitHub Actions for Pages. No runtime dependencies.
+
+**Spec:** `docs/superpowers/specs/2026-12-05-flower-shop-rebuild-design.md`. Read it first. The working reference for look, timing and feel is `spike/index.html`; where the spec is silent, do what the spike does.
+
+## Global Constraints
+
+- No runtime dependencies. Remove `phaser`.
+- Static site only: no server, no network calls at runtime. Vite `base: './'`.
+- Internal resolution 1376x768, letterboxed.
+- Do not use canvas `ctx.filter` anywhere (Safari). Fading uses prepared faded copies.
+- Nothing on screen may be a number, score, counter, meter, hint, or instruction. No text explains the harm. The only words in the game are the title, villagers' lines, flower names in the book, and "There are no more flowers."
+- Characters are people, not animals.
+- Never give any UI element a coloured bar down one side; borders are even on all sides.
+- The pillars and forbidden list in `docs/00.design_pillars.md` and `docs/00.forbidden_features.md` apply to every task.
+- Work on branch `rebuild`. Do not push. Every commit uses:
+  `git -c user.name="SWS-Chipkin" -c user.email="sws-dev@chipkin.com" commit -m "<message>"`
+  with a body wrapped at 72 columns ending in the line
+  `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`.
+- Do not call the image generator; its quota is exhausted until about 2026-12-12. Use placeholders.
+- Do not download anything (sound, fonts, art) without the owner's explicit OK.
+- Unit tests run in Node with no DOM. Anything needing a canvas or the DOM is checked in the browser with the stated observation.
+
+## Review Focus
+
+1. **Storage unavailable or save corrupt** (private browsing, edited or old-version data): the game starts a fresh day 1 and plays normally without crashing. Test in Task 5.
+2. **Repeated or mistimed input** (double click on the sixth flower, key mashing during a fade, clicks during the arrival or ending): no flower is picked twice, no day is skipped, no line is skipped unseen. Test in Task 2 (invalid transitions return the same state).
+3. **Reload at any moment** (mid-morning, mid-queue, during the evening, during the ending): resumes with the same flowers gone, the same basket, the same people still to serve, and never replays the arrival. Test in Task 5.
+4. **Missing art or audio file** (a 404, or art not generated yet): a placeholder is used and the game still runs start to finish. Test in Task 6.
+5. **Long or irregular frames and resizing** (tab hidden then shown, window resized or rotated mid-walk): she never passes through the pond or fence, and clicks land where the player pointed. Test in Task 4 (movement step) and browser check in Task 7.
+
+---
+
+## File Structure
+
+| File | Responsibility |
+|---|---|
+| `index.html` | Canvas plus DOM layers (dialogue, dusk, title, card, book) |
+| `src/main.ts` | Boot: load art, restore save, start loop, wire input to the current scene |
+| `src/config.ts` | Every tunable number |
+| `src/rng.ts` | Seeded random generator and shuffle |
+| `src/state/game.ts` | `GameState`, phases, and the transitions between them (pure) |
+| `src/state/rules.ts` | What each day looks and sounds like, derived from state (pure) |
+| `src/state/save.ts` | Serialise, validate, restore |
+| `src/world/meadow.ts` | Map data: blocked areas, no-plant areas, occluders, decay spots, cart spot, arrival path |
+| `src/world/placement.ts` | Deterministic placement of the thirty flowers |
+| `src/world/movement.ts` | Collision and one movement step |
+| `src/world/street.ts` | Street scene data: cart position, queue slots, street decay spots |
+| `src/content/lines.ts` | Dialogue lines |
+| `src/content/names.ts` | Flower names, villager ids |
+| `src/art/manifest.ts` | Asset ids, files, sizes, descriptions, interim sources |
+| `src/art/loader.ts` | Loads the manifest, builds placeholders and faded copies |
+| `src/render/fade.ts` | Faded-copy maths and the masked fade draw |
+| `src/render/loop.ts` | Frame loop, letterbox, pointer mapping |
+| `src/input.ts` | Keyboard, pointer and touch into `act` and `walkTo` |
+| `src/scenes/meadow.ts` | Morning: walking, picking, patches, disrepair, occluders, arrival, last morning |
+| `src/scenes/street.ts` | Afternoon: cart, queue, sales, idle life, street disrepair |
+| `src/scenes/ending.ts` | Title card and the book |
+| `src/ui/dialogue.ts` | Dialogue box with typed text |
+| `src/ui/overlays.ts` | Dusk fade, game title, end card |
+| `src/ui/book.ts` | Page-flip book |
+| `src/audio/sound.ts` | Mumble, chime, pluck, ambient loop, mute |
+| `src/life/wildlife.ts` | Butterflies and the cat |
+| `scripts/cut-sprites.mjs` | Cuts magenta sprite sheets into transparent PNGs |
+| `tests/*.test.ts` | Unit tests, one file per pure module |
+
+---
+
+### Task 1: Project reset and configuration
+
+**Files:**
+- Delete: `src/game/`, `src/assets/`, `src/style.css`, `assets/maps/`, `assets/tilesets/`, `docs/--.todo.md`, `docs/01.project-setup.md`
+- Modify: `package.json`, `vite.config.ts`, `index.html`, `src/main.ts`, `tsconfig.json`
+- Create: `src/config.ts`, `src/rng.ts`, `tests/config.test.ts`, `tests/rng.test.ts`
+
+**Interfaces:**
+- Produces: `src/config.ts` exporting these constants with exactly these values:
+
+```ts
+export const W = 1376, H = 768;
+export const DAYS = 5, PER_DAY = 6, QUEUE = 8, TOTAL = DAYS * PER_DAY;
+export const FLOWER_TYPES = 6;
+export const FADE_CURVE = 0.7;
+export const PATCH_RADIUS = 200, PATCH_FADE_SECONDS = 2.5;
+export const FADED = { contrast: 0.82, brightness: 0.8 };
+export const PEOPLE_FADE = 0.6;          // villagers fade at 60% of the land's rate
+export const PLAYER_SPEED = 270, VILLAGER_SPEED = 330, PICK_RADIUS = 62;
+export const FLOWER_SPACING = 78;
+export const WORN_COUNT = [0, 0, 2, 5, 8];
+export const STREET_STAGE = [0, 0, 1, 2, 3];
+export const BUTTERFLIES = [6, 4, 2, 0, 0];
+export const CAT_LAST_DAY = 3;
+export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
+export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
+export const SAVE_KEY = 'flower-shop-save-v1';
+```
+
+- Produces: `src/rng.ts` exporting `rng(seed: number): () => number` (mulberry32, as in the spike) and `shuffle<T>(items: T[], random: () => number): T[]` (returns a new array).
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+// tests/config.test.ts
+import * as c from '../src/config';
+test('five days of six flowers uses every flower', () => { expect(c.TOTAL).toBe(30); });
+test('always two more people than flowers', () => { expect(c.QUEUE - c.PER_DAY).toBe(2); });
+test('per-day tables cover every day', () => {
+  for (const t of [c.WORN_COUNT, c.STREET_STAGE, c.BUTTERFLIES, c.LIVELINESS, c.AMBIENT_VOLUME]) expect(t).toHaveLength(c.DAYS);
+});
+// tests/rng.test.ts
+import { rng, shuffle } from '../src/rng';
+test('same seed, same sequence', () => { const a = rng(5), b = rng(5); expect([a(), a(), a()]).toEqual([b(), b(), b()]); });
+test('shuffle keeps every item and does not mutate', () => {
+  const src = [1, 2, 3, 4, 5, 6, 7, 8], out = shuffle(src, rng(1));
+  expect(src).toEqual([1, 2, 3, 4, 5, 6, 7, 8]); expect([...out].sort()).toEqual(src);
+});
+```
+
+- [ ] **Step 2: Set up tooling.** In `package.json`: remove `phaser`; add dev dependencies `vitest` and `sharp`; add scripts `"test": "vitest run"` and `"cut": "node scripts/cut-sprites.mjs"`; keep `dev`, `build`, `typecheck`. In `vite.config.ts` set `base: './'` and `test: { globals: true, environment: 'node', include: ['tests/**/*.test.ts'] }` (import `defineConfig` from `vitest/config`); add `"types": ["vitest/globals"]` and the `tests` folder to `tsconfig.json`. The tests in this plan rely on the global `test` and `expect`. Run `npm install`.
+- [ ] **Step 3: Run tests to verify they fail.** Run: `npm test`. Expected: FAIL, cannot find `../src/config`.
+- [ ] **Step 4: Implement `src/config.ts` and `src/rng.ts`** as specified above.
+- [ ] **Step 5: Replace the page shell.** `index.html` holds `<div id="stage">` containing `<canvas id="cv" width="1376" height="768">` and empty divs `#say`, `#dusk`, `#title`, `#card`, `#book`, with the styles for them ported from the `<style>` block of `spike/index.html`. Change `#say` to sit at the top of the stage (`top: 4%` instead of `bottom`), so it never covers the queue. Remove the `#help` line. `src/main.ts` only fills the canvas black for now. Delete the files listed above.
+- [ ] **Step 6: Verify.** Run: `npm test` (PASS), `npm run typecheck` (no errors), `npm run build` (creates `dist/` and `release/`).
+- [ ] **Step 7: Commit** with message `Reset project to Vite, TypeScript and Vitest`.
+
+---
+
+### Task 2: Game state and day cycle
+
+**Files:**
+- Create: `src/state/game.ts`, `tests/game.test.ts`
+
+**Interfaces:**
+- Consumes: `PER_DAY`, `QUEUE`, `DAYS` from `src/config.ts`.
+- Produces:
+
+```ts
+export type Phase = 'arrival' | 'morning' | 'return' | 'afternoon' | 'evening' | 'lastMorning' | 'ended';
+export interface Flower { id: number; x: number; y: number; type: number; pickedDay: number | null; }
+export interface GameState {
+  version: 1; day: number; phase: Phase; flowers: Flower[];
+  basket: number[];        // flower types picked today and not yet sold
+  queue: number[];         // villager ids in today's order, set by openShop
+  served: number;          // how many of today's queue have had their turn
+}
+export function newGame(flowers: Flower[]): GameState;                 // day 1, phase 'arrival'
+export function arrive(s: GameState): GameState;                       // arrival -> morning
+export function pick(s: GameState, flowerId: number): GameState;       // morning only
+export function openShop(s: GameState, order: number[]): GameState;    // return -> afternoon
+export function serveNext(s: GameState): { state: GameState; villager: number | null; flowerType: number | null };
+export function closeShop(s: GameState): GameState;                    // afternoon, all served -> evening
+export function nextMorning(s: GameState): GameState;                  // evening -> next morning, or lastMorning
+export function finish(s: GameState): GameState;                       // lastMorning -> ended
+```
+
+Rules the tests pin: every function returns a new state when it applies and **the very same object** when it does not (wrong phase, flower already picked, unknown id, queue not finished). `pick` sets `pickedDay` to the current day and appends the flower's type to `basket`; the pick that makes `basket.length === PER_DAY` also sets phase `'return'`. `serveNext` sells from the front of the basket while it has flowers (`flowerType` set) and returns `flowerType: null` for the rest. `nextMorning` after day 5 sets `day` to 6 and phase `'lastMorning'`.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, GameState } from '../src/state/game';
+const flowers = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null }));
+const order = [0, 1, 2, 3, 4, 5, 6, 7];
+const pickSix = (s: GameState) => s.flowers.filter(f => f.pickedDay === null).slice(0, 6).reduce((st, f) => pick(st, f.id), s);
+function playDay(s: GameState) { s = openShop(pickSix(s), order); for (let i = 0; i < 8; i++) s = serveNext(s).state; return nextMorning(closeShop(s)); }
+
+test('starts on day 1 in the arrival', () => { const s = newGame(flowers()); expect([s.day, s.phase]).toEqual([1, 'arrival']); });
+test('picking is ignored before the arrival ends', () => { const s = newGame(flowers()); expect(pick(s, 0)).toBe(s); });
+test('the sixth pick ends the morning', () => {
+  let s = arrive(newGame(flowers())); for (let i = 0; i < 5; i++) s = pick(s, i);
+  expect(s.phase).toBe('morning'); s = pick(s, 5); expect(s.phase).toBe('return'); expect(s.basket).toHaveLength(6);
+});
+test('a flower cannot be picked twice, and a seventh cannot be picked', () => {
+  let s = pick(arrive(newGame(flowers())), 3); expect(pick(s, 3)).toBe(s);
+  s = pickSix(arrive(newGame(flowers()))); expect(pick(s, 20)).toBe(s);
+});
+test('six are served and two go without', () => {
+  let s = openShop(pickSix(arrive(newGame(flowers()))), order); const got: (number | null)[] = [];
+  for (let i = 0; i < 8; i++) { const r = serveNext(s); got.push(r.flowerType); s = r.state; }
+  expect(got.filter(t => t !== null)).toHaveLength(6); expect(got.slice(6)).toEqual([null, null]);
+  expect(serveNext(s).state).toBe(s);
+});
+test('the shop cannot close while people are waiting', () => {
+  const s = serveNext(openShop(pickSix(arrive(newGame(flowers()))), order)).state; expect(closeShop(s)).toBe(s);
+});
+test('five days empties the world and leads to the last morning', () => {
+  let s = arrive(newGame(flowers())); for (let d = 0; d < 5; d++) s = playDay(s);
+  expect(s.flowers.every(f => f.pickedDay !== null)).toBe(true); expect([s.day, s.phase]).toEqual([6, 'lastMorning']);
+  expect(finish(s).phase).toBe('ended'); expect(finish(finish(s)).phase).toBe('ended');
+});
+```
+
+- [ ] **Step 2: Run to verify failure.** Run: `npm test -- game`. Expected: FAIL, module not found.
+- [ ] **Step 3: Implement `src/state/game.ts`** to the interface and rules above. No randomness and no I/O in this file.
+- [ ] **Step 4: Run to verify pass.** Run: `npm test -- game`. Expected: PASS.
+- [ ] **Step 5: Commit** with message `Add game state and day cycle`.
+
+---
+
+### Task 3: Per-day rules
+
+**Files:**
+- Create: `src/state/rules.ts`, `tests/rules.test.ts`
+
+**Interfaces:**
+- Consumes: `GameState`, `Flower` from Task 2; tables from `src/config.ts`.
+- Produces:
+
+```ts
+export function colourLevel(s: GameState): number;          // 1 = full colour, 0 = none
+export function isGreyed(f: Flower): boolean;                // picked at all: its patch greys at once
+export function isRunDown(spot: { x: number; y: number }, s: GameState): boolean;
+export function streetStage(day: number): 0 | 1 | 2 | 3;
+export function isWorn(villager: number, day: number): boolean;
+export function butterflyCount(day: number): number;
+export function catPresent(day: number): boolean;
+export function liveliness(villager: number, day: number): number;
+export function ambientVolume(day: number): number;
+export const WORN_ORDER: number[];                           // villager ids, first to look worn first
+```
+
+Rules: `colourLevel` is `1 - (n / TOTAL) ^ FADE_CURVE` where `n` counts flowers with `pickedDay < s.day` (today's picks do not count until the evening), clamped to 0..1. `isRunDown` is true when some flower with `pickedDay < s.day` lies within `PATCH_RADIUS` of the spot. All per-day lookups clamp `day` to 1..5, so day 6 (the last morning) behaves as day 5. `isWorn(v, day)` is true when `WORN_ORDER.indexOf(v) < WORN_COUNT[day - 1]`. `liveliness` is `LIVELINESS[day - 1]`, multiplied by 0.3 for a worn villager. `WORN_ORDER` is `[6, 5, 4, 3, 7, 1, 2, 0]` (villager ids are their left-to-right position in `villagers.jpg`; the elderly fade first, the child last).
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catPresent, liveliness, ambientVolume } from '../src/state/rules';
+const state = (day: number, pickedDays: (number | null)[]) => ({ version: 1 as const, day, phase: 'morning' as const, basket: [], queue: [], served: 0,
+  flowers: Array.from({ length: 30 }, (_, i) => ({ id: i, x: i * 40, y: 400, type: 0, pickedDay: pickedDays[i] ?? null })) });
+test('full colour on day 1, even after picking', () => { expect(colourLevel(state(1, [1, 1, 1]))).toBe(1); });
+test('front-loaded fade', () => { expect(colourLevel(state(2, Array(6).fill(1)))).toBeCloseTo(1 - Math.pow(0.2, 0.7), 5); });
+test('no colour on the last morning', () => { expect(colourLevel(state(6, Array(30).fill(1)))).toBe(0); });
+test('disrepair appears the next day, near the pick', () => {
+  const picks = [1]; // flower 0 at (0, 400)
+  expect(isRunDown({ x: 100, y: 400 }, state(1, picks))).toBe(false);
+  expect(isRunDown({ x: 100, y: 400 }, state(2, picks))).toBe(true);
+  expect(isRunDown({ x: 900, y: 400 }, state(2, picks))).toBe(false);
+});
+test('street and villagers by day', () => {
+  expect([1, 2, 3, 4, 5, 6].map(streetStage)).toEqual([0, 0, 1, 2, 3, 3]);
+  expect([1, 2, 3, 4, 5].map(d => [0, 1, 2, 3, 4, 5, 6, 7].filter(v => isWorn(v, d)).length)).toEqual([0, 0, 2, 5, 8]);
+});
+test('life drains', () => {
+  expect([1, 2, 3, 4, 5].map(butterflyCount)).toEqual([6, 4, 2, 0, 0]);
+  expect([1, 2, 3, 4, 5].map(catPresent)).toEqual([true, true, true, false, false]);
+  expect(ambientVolume(5)).toBe(0); expect(liveliness(6, 3)).toBeCloseTo(0.8 * 0.3, 5); expect(liveliness(0, 3)).toBeCloseTo(0.8, 5);
+});
+```
+
+- [ ] **Step 2: Run to verify failure.** Run: `npm test -- rules`. Expected: FAIL.
+- [ ] **Step 3: Implement `src/state/rules.ts`** as specified.
+- [ ] **Step 4: Run to verify pass.** Run: `npm test -- rules`. Expected: PASS.
+- [ ] **Step 5: Commit** with message `Add per-day rules for fade, disrepair and life`.
+
+---
+
+### Task 4: Meadow map, flower placement and movement
+
+**Files:**
+- Create: `src/world/meadow.ts`, `src/world/placement.ts`, `src/world/movement.ts`, `tests/meadow.test.ts`, `tests/placement.test.ts`, `tests/movement.test.ts`
+
+**Interfaces:**
+- Consumes: `Flower` (Task 2), `rng` (Task 1), config constants.
+- Produces:
+
+```ts
+// meadow.ts
+export type Rect = [x0: number, y0: number, x1: number, y1: number];
+export type DecayKind = 'window' | 'door' | 'roof' | 'fence' | 'pond' | 'path' | 'grass';
+export interface DecaySpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; } // x, y = centre
+export interface Occluder { poly: [number, number][]; baseY: number; }   // drawn over her when her feet are above baseY
+export const WALK_BOUNDS: Rect;        // [30, 232, 1346, 756]
+export const SOLIDS: Rect[];           // pond, fence, rocks, cottage fronts, tree trunks
+export const NO_PLANT: Rect[];         // the dirt path, and SOLIDS
+export const DECAY_SPOTS: DecaySpot[]; // exactly 40
+export const OCCLUDERS: Occluder[];
+export const CART_SPOT: { x: number; y: number };          // where the cart parks, beside the path
+export const START: { x: number; y: number };              // where she stands each morning, beside the cart
+export const ARRIVAL_PATH: [number, number][];             // from off the bottom edge along the path to CART_SPOT
+// placement.ts
+export function placeFlowers(seed: number): Flower[];      // exactly TOTAL flowers, deterministic
+// movement.ts
+export function blocked(x: number, y: number): boolean;    // feet box 32 wide, 12 deep, against WALK_BOUNDS and SOLIDS
+export function step(pos: { x: number; y: number }, dx: number, dy: number, dt: number): { x: number; y: number };
+```
+
+Data: start from the spike's `SOLIDS` and `NO_PLANT` values (same image, same coordinates). The top of the map opens up: `WALK_BOUNDS` y starts at 232, and each cottage front and tree trunk becomes a `SOLIDS` rectangle. Author the rest by looking at `assets/generated/meadow.jpg`. `DECAY_SPOTS` has exactly 40 entries: 8 `window`, 3 `door`, 3 `roof`, 1 `fence`, 1 `pond`, 6 `path`, 18 `grass` (grass spread evenly over open ground, none inside `SOLIDS`). `OCCLUDERS` covers each tree crown and each cottage roof. `CART_SPOT` is on open grass just right of the vertical path near (800, 430); `START` is 70 px to its right.
+
+Placement algorithm (the tests do not determine it): repeat with the seeded generator; first, for each decay spot not yet within `PATCH_RADIUS - 20` of a placed flower, try up to 200 random points within 150 px of the spot and take the first that is inside `WALK_BOUNDS`, outside every `NO_PLANT` rectangle padded by 28, at least 70 from `START` and from `CART_SPOT`, and at least `FLOWER_SPACING` from every placed flower; then fill the remainder with random valid points until there are `TOTAL`. If fewer than `TOTAL` result, throw. `type` is `index % FLOWER_TYPES`. `main` will call `placeFlowers(5)`.
+
+`step` moves by `PLAYER_SPEED * dt` along the normalised direction, split into sub-steps of at most 8 px, trying x and y separately at each sub-step so she slides along edges and can never cross a `SOLIDS` rectangle however large `dt` is.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+// tests/meadow.test.ts
+import { DECAY_SPOTS, SOLIDS, WALK_BOUNDS, START, CART_SPOT, ARRIVAL_PATH } from '../src/world/meadow';
+import { blocked } from '../src/world/movement';
+const count = (k: string) => DECAY_SPOTS.filter(s => s.kind === k).length;
+test('forty decay spots of the agreed kinds', () => {
+  expect(DECAY_SPOTS).toHaveLength(40);
+  expect(['window', 'door', 'roof', 'fence', 'pond', 'path', 'grass'].map(count)).toEqual([8, 3, 3, 1, 1, 6, 18]);
+  expect(new Set(DECAY_SPOTS.map(s => s.id)).size).toBe(40);
+});
+test('spots are on the map', () => { for (const s of DECAY_SPOTS) { expect(s.x).toBeGreaterThan(0); expect(s.x).toBeLessThan(1376); expect(s.y).toBeGreaterThan(0); expect(s.y).toBeLessThan(768); } });
+test('she starts somewhere she can stand', () => { expect(blocked(START.x, START.y)).toBe(false); });
+test('the arrival path ends at the cart', () => { expect(ARRIVAL_PATH.at(-1)).toEqual([CART_SPOT.x, CART_SPOT.y]); expect(ARRIVAL_PATH[0][1]).toBeGreaterThan(768); });
+// tests/placement.test.ts
+import { placeFlowers } from '../src/world/placement';
+import { NO_PLANT } from '../src/world/meadow';
+const f = placeFlowers(5);
+test('thirty flowers, five of each type', () => { expect(f).toHaveLength(30); for (let t = 0; t < 6; t++) expect(f.filter(x => x.type === t)).toHaveLength(5); });
+test('deterministic', () => { expect(placeFlowers(5)).toEqual(f); });
+test('none on the path, in water or on blocked ground', () => { for (const x of f) { expect(blocked(x.x, x.y)).toBe(false); expect(NO_PLANT.some(r => x.x > r[0] && x.x < r[2] && x.y > r[1] && x.y < r[3])).toBe(false); } });
+test('none crowd each other', () => { for (const a of f) for (const b of f) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(78); });
+test('every decay spot is within reach of a flower', () => { for (const s of DECAY_SPOTS) expect(f.some(x => Math.hypot(x.x - s.x, x.y - s.y) <= 200)).toBe(true); });
+// tests/movement.test.ts
+import { step } from '../src/world/movement';
+test('a huge frame cannot carry her through the pond', () => {
+  const pond = SOLIDS[0]; const y = (pond[1] + pond[3]) / 2; let p = { x: pond[2] + 60, y };
+  p = step(p, -1, 0, 5);  // five seconds in one frame, heading left into the pond
+  expect(p.x).toBeGreaterThan(pond[2]);
+});
+test('she stays inside the walkable area', () => { const p = step({ x: START.x, y: START.y }, 0, 1, 60); expect(p.y).toBeLessThanOrEqual(WALK_BOUNDS[3]); });
+```
+
+- [ ] **Step 2: Run to verify failure.** Run: `npm test -- meadow placement movement`. Expected: FAIL.
+- [ ] **Step 3: Implement the three modules.** Keep `SOLIDS[0]` as the pond (the movement test relies on it).
+- [ ] **Step 4: Run to verify pass.** Run: `npm test`. Expected: PASS. If placement throws, adjust `DECAY_SPOTS` positions (a spot more than 200 px from any plantable ground cannot be covered), not the algorithm.
+- [ ] **Step 5: Commit** with message `Add meadow map data, flower placement and movement`.
+
+---
+
+### Task 5: Save and restore
+
+**Files:**
+- Create: `src/state/save.ts`, `tests/save.test.ts`
+
+**Interfaces:**
+- Consumes: `GameState` (Task 2), `SAVE_KEY`, `TOTAL`.
+- Produces:
+
+```ts
+export interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void; }
+export function save(s: GameState, store: Store | null): void;        // never throws
+export function restore(store: Store | null): GameState | null;       // null if nothing usable; never throws
+export function reset(store: Store | null): void;
+export function safeLocalStorage(): Store | null;                     // null when storage is unavailable or throws
+```
+
+Rules: `restore` returns `null` unless the stored JSON parses and has `version === 1`, a known phase, `flowers` of length `TOTAL` with numeric `x`, `y`, `type`, an integer `day` 1..6, and arrays for `basket` and `queue`. A state saved in phase `'evening'` is restored as-is; the caller (Task 10) moves it on. A state saved in `'arrival'` is restored as `'arrival'`; the caller treats a restored arrival as already seen and calls `arrive`.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+import { save, restore, reset } from '../src/state/save';
+import { newGame, arrive, pick, openShop, serveNext } from '../src/state/game';
+const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m }; };
+const flowers = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null }));
+test('round trip mid-morning keeps the picked flowers and the basket', () => {
+  const st = mem(); let s = arrive(newGame(flowers())); s = pick(pick(s, 4), 9); save(s, st); expect(restore(st)).toEqual(s);
+});
+test('round trip mid-queue keeps who is still waiting', () => {
+  const st = mem(); let s = arrive(newGame(flowers())); for (let i = 0; i < 6; i++) s = pick(s, i);
+  s = openShop(s, [3, 1, 4, 0, 5, 2, 7, 6]); s = serveNext(serveNext(s).state).state; save(s, st);
+  const r = restore(st)!; expect(r.served).toBe(2); expect(r.queue).toEqual([3, 1, 4, 0, 5, 2, 7, 6]); expect(r.basket).toHaveLength(4);
+});
+test('nothing saved gives null', () => { expect(restore(mem())).toBeNull(); });
+test('corrupt or foreign data gives null', () => {
+  for (const bad of ['{', '[]', '{"version":2}', '{"version":1,"day":1,"phase":"morning","flowers":[]}', 'null']) { const st = mem(); st.m.set('flower-shop-save-v1', bad); expect(restore(st)).toBeNull(); }
+});
+test('no storage at all is survivable', () => { expect(() => save(arrive(newGame(flowers())), null)).not.toThrow(); expect(restore(null)).toBeNull(); });
+test('a store that throws is survivable', () => {
+  const st = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('full'); }, removeItem() { throw new Error('denied'); } };
+  expect(() => save(arrive(newGame(flowers())), st)).not.toThrow(); expect(restore(st)).toBeNull(); expect(() => reset(st)).not.toThrow();
+});
+test('reset clears the save', () => { const st = mem(); save(arrive(newGame(flowers())), st); reset(st); expect(restore(st)).toBeNull(); });
+```
+
+- [ ] **Step 2: Run to verify failure.** Run: `npm test -- save`. Expected: FAIL.
+- [ ] **Step 3: Implement `src/state/save.ts`** as specified.
+- [ ] **Step 4: Run to verify pass.** Run: `npm test -- save`. Expected: PASS.
+- [ ] **Step 5: Commit** with message `Add save and restore that survives bad or missing storage`.
+
+---
+
+### Task 6: Art manifest, sprite cutting and placeholders
+
+**Files:**
+- Create: `scripts/cut-sprites.mjs`, `src/art/manifest.ts`, `src/art/loader.ts`, `tests/manifest.test.ts`, `public/art/` (generated output, committed)
+- Modify: `assets/generated/prompts.md`
+
+**Interfaces:**
+- Produces:
+
+```ts
+// manifest.ts
+export interface AssetDef {
+  id: string;            // also the file name: public/art/<id>.png, or .jpg for backgrounds
+  kind: 'background' | 'sprite';
+  w: number; h: number;  // size it is drawn at, in game pixels
+  label: string;         // short words shown on a placeholder
+  interim?: string;      // id of an existing asset to show until this one exists
+}
+export const ASSETS: AssetDef[];
+export function resolve(id: string, available: ReadonlySet<string>): { use: string; placeholder: boolean };
+// loader.ts
+export interface Art { get(id: string): CanvasImageSource; faded(id: string): CanvasImageSource; isPlaceholder(id: string): boolean; }
+export function loadArt(): Promise<Art>;
+```
+
+`resolve`: if `id` is available, use it; else if it has an `interim` that is available, use the interim (`placeholder: false`); else `placeholder: true`. An unknown id throws.
+
+Asset ids. Exist now (cut from the five JPGs): `meadow`, `stall` (backgrounds); `villager-0` … `villager-7`; `seller-front`, `seller-back`, `seller-left`, `seller-right`; `flower-0` … `flower-5`. To generate later, each with its interim: `street` (background, interim `stall`); `cart-travel`, `cart-closed`, `cart-open` (no interim); `villager-worn-0` … `villager-worn-7` (interim `villager-N`); `seller-walk-front-0/1`, `-back-0/1`, `-left-0/1`, `-right-0/1` (interim the matching `seller-*`); `decay-window`, `decay-door`, `decay-roof`, `decay-fence`, `decay-pond`, `decay-path`, `decay-grass` (no interim); `butterfly-0`, `butterfly-1`, `cat-walk-0`, `cat-walk-1`, `cat-sit` (no interim). Drawn sizes: villagers 235 high, seller 108 high in the meadow and 250 at the cart, meadow flowers 56 high and cart flowers 130 high (the loader scales one PNG to the size asked), cart 420x380, decay props sized to their spot's `w`,`h`, butterfly 28x24, cat 90x70.
+
+`loadArt` tries to fetch every asset, treats any load error as "not available", and builds placeholders in code: a rounded rectangle of the asset's size in a muted colour with an even 3 px darker border on all sides and the `label` centred in it. It also builds a faded copy of every image using `fadedPixel` from Task 7. Worn-villager interims are additionally drawn 35% towards their faded copy so worn people are visibly paler even before real art exists.
+
+`scripts/cut-sprites.mjs`: a port of the `sprites()` function in `spike/index.html` to Node with `sharp`. A table at the top lists each source sheet in `assets/generated/` and the ids it yields, left to right. It keys out magenta with the spike's exact test, splits the row into that many sprites, trims each, and writes `public/art/<id>.png`. Backgrounds are copied to `public/art/<id>.jpg` unchanged. A sheet listed but missing on disk is skipped with a printed note, not an error.
+
+- [ ] **Step 1: Write the failing test**
+
+```ts
+import { ASSETS, resolve } from '../src/art/manifest';
+test('ids are unique', () => { expect(new Set(ASSETS.map(a => a.id)).size).toBe(ASSETS.length); });
+test('every interim points at a real asset', () => { const ids = new Set(ASSETS.map(a => a.id)); for (const a of ASSETS) if (a.interim) expect(ids.has(a.interim)).toBe(true); });
+test('existing art is used as is', () => { expect(resolve('meadow', new Set(['meadow']))).toEqual({ use: 'meadow', placeholder: false }); });
+test('missing art falls back to its interim', () => { expect(resolve('street', new Set(['stall']))).toEqual({ use: 'stall', placeholder: false }); });
+test('missing art with no interim becomes a placeholder', () => { expect(resolve('cart-open', new Set(['meadow']))).toEqual({ use: 'cart-open', placeholder: true }); });
+test('missing art whose interim is also missing becomes a placeholder', () => { expect(resolve('street', new Set())).toEqual({ use: 'street', placeholder: true }); });
+test('an unknown id is a programming error', () => { expect(() => resolve('nope', new Set())).toThrow(); });
+```
+
+- [ ] **Step 2: Run to verify failure.** Run: `npm test -- manifest`. Expected: FAIL.
+- [ ] **Step 3: Implement `src/art/manifest.ts`.** Run: `npm test -- manifest`. Expected: PASS.
+- [ ] **Step 4: Implement `scripts/cut-sprites.mjs` and run it.** Run: `npm run cut`. Expected: `public/art/` contains `meadow.jpg`, `stall.jpg`, 8 `villager-N.png`, 4 `seller-*.png`, 6 `flower-N.png`; open three of the PNGs and confirm transparent backgrounds with no magenta fringe.
+- [ ] **Step 5: Implement `src/art/loader.ts`.**
+- [ ] **Step 6: Write the "To generate" section of `assets/generated/prompts.md`.** One entry per missing sheet, in the spec's priority order (decay props, cart, street, worn villagers, critters, seller with empty basket and walk frames). Each entry gives: the output ids left to right, a plain description of what the image must show, and a ready-to-run prompt in the same form as the existing entries, ending with the shared style line. The worn-villagers entry is an edit of `villagers.jpg` and states the tone guard from the spec word for word: tired, pale, thinner, slumped, still smiling; no coughing, sores, collapse or visible pain.
+- [ ] **Step 7: Commit** with message `Add art manifest, sprite cutter and placeholders`.
+
+---
+
+### Task 7: Fade rendering, frame loop and input
+
+**Files:**
+- Create: `src/render/fade.ts`, `src/render/loop.ts`, `src/input.ts`, `tests/fade.test.ts`
+- Modify: `src/main.ts`
+
+**Interfaces:**
+- Consumes: `Art` (Task 6), `FADED`, `W`, `H`, `PATCH_RADIUS`, `PATCH_FADE_SECONDS`.
+- Produces:
+
+```ts
+// fade.ts
+export function fadedPixel(r: number, g: number, b: number): [number, number, number];
+export interface Patch { x: number; y: number; strength: number; }   // strength 0..1
+export function drawFaded(ctx: CanvasRenderingContext2D, colour: CanvasImageSource, faded: CanvasImageSource, amount: number, patches: Patch[]): void;
+export function drawSpriteFaded(ctx: CanvasRenderingContext2D, colour: CanvasImageSource, faded: CanvasImageSource, amount: number, x: number, y: number, w: number, h: number): void;
+// loop.ts
+export interface Scene { enter(): void; update(dt: number): void; draw(ctx: CanvasRenderingContext2D): void; act(): void; walkTo(x: number, y: number): void; }
+export function startLoop(canvas: HTMLCanvasElement, current: () => Scene): void;   // requestAnimationFrame; dt clamped to 0.1 s
+export function toGame(canvas: HTMLCanvasElement, clientX: number, clientY: number): { x: number; y: number };
+// input.ts
+export function bindInput(canvas: HTMLCanvasElement, current: () => Scene): { held(): { dx: number; dy: number } };
+```
+
+`fadedPixel`: `l = 0.299 r + 0.587 g + 0.114 b`; each output channel is `((l - 128) * FADED.contrast + 128) * FADED.brightness`, rounded and clamped to 0..255.
+
+`drawFaded` (the masked fade, replacing the spike's filter): draw `colour`; on a reused offscreen canvas, clear, fill with opaque white at alpha `amount`, then for each patch draw a radial gradient (white, alpha `strength` out to 55% of `PATCH_RADIUS`, falling to 0 at the edge); set `globalCompositeOperation = 'source-in'` and draw `faded` over it; draw that canvas onto `ctx`. `amount` is `1 - colourLevel`. `drawSpriteFaded` draws the colour sprite, then the faded sprite at alpha `amount`.
+
+Input: arrow keys and WASD give a held direction; Space, Enter and E call `scene.act()`; a pointer press (mouse or touch) calls `scene.walkTo` with game coordinates from `toGame`. Key repeat is ignored. `M` toggles mute (wired in Task 11).
+
+- [ ] **Step 1: Write the failing test**
+
+```ts
+import { fadedPixel } from '../src/render/fade';
+test('white stays light but dimmed', () => { expect(fadedPixel(255, 255, 255)).toEqual([186, 186, 186]); });
+test('mid grey is only dimmed', () => { expect(fadedPixel(128, 128, 128)).toEqual([102, 102, 102]); });
+test('colour is removed', () => { const [r, g, b] = fadedPixel(234, 79, 58); expect(r).toBe(g); expect(g).toBe(b); });
+test('never out of range', () => { for (const v of [0, 255]) for (const c of fadedPixel(v, v, v)) { expect(c).toBeGreaterThanOrEqual(0); expect(c).toBeLessThanOrEqual(255); } });
+```
+
+- [ ] **Step 2: Run to verify failure.** Run: `npm test -- fade`. Expected: FAIL.
+- [ ] **Step 3: Implement `fade.ts`, `loop.ts` and `input.ts`.** Run: `npm test -- fade`. Expected: PASS.
+- [ ] **Step 4: Add a temporary viewer in `src/main.ts`:** draw the `meadow` background through `drawFaded` with `amount` from the URL parameter `?fade=` (0..1) and one patch at the centre.
+- [ ] **Step 5: Browser check.** Run `npm run dev`. At `?fade=0` the meadow is in full colour with one grey circle in the middle. At `?fade=0.53` and `?fade=1`, compare side by side with `spike/index.html?day=3` and `?day=5`: the overall greyness and darkness match by eye. Resize the window narrow and tall: the picture letterboxes, stays 16:9, and a click logged through `toGame` at the picture's corners reports about (0,0) and (1376,768). `grep -r "\.filter\s*=" src` finds nothing.
+- [ ] **Step 6: Commit** with message `Add filter-free fade rendering, frame loop and input`.
+
+---
+
+### Task 8: Meadow scene
+
+**Files:**
+- Create: `src/scenes/meadow.ts`, `src/content/names.ts`
+- Modify: `src/main.ts`
+
+**Interfaces:**
+- Consumes: Tasks 2 to 7.
+- Produces:
+
+```ts
+export interface Game { state: GameState; set(next: GameState): void; art: Art; held(): { dx: number; dy: number }; time(): number; }
+export function createMeadow(game: Game, events: { onReturned(): void }): Scene & {
+  playArrival(done: () => void): void;      // cart rolls in along ARRIVAL_PATH, parks, awning opens; about 12 s
+  holdLastMorning(done: () => void): void;  // no control; resolves after 6 s
+};
+// names.ts
+export const FLOWER_NAMES: string[];   // ['white daisy','red poppy','cornflower','buttercup','pink tulip','purple iris']
+export const VILLAGERS: number[];      // [0..7]
+```
+
+`game.set` is the only way state changes; `main` implements it to store the state and (from Task 10) save it. Behaviour, all as in the spike unless stated:
+
+- Draw order: background through `drawFaded` with `amount = 1 - colourLevel(state)` and one patch per picked flower (`strength` rises 0 to 1 over `PATCH_FADE_SECONDS` from the moment of the pick; flowers picked on earlier days are at 1); then decay overlays for every `DECAY_SPOTS` entry where `isRunDown` is true, drawn with `drawSpriteFaded` at the same amount as the ground under them; then y-sorted flowers, cart and seller; then every occluder whose `baseY` is below her feet, redrawn from the background (through the same fade) clipped to its polygon; then the basket contents.
+- Flowers and the seller are never faded. The cart is never faded.
+- Walking uses `step` with the held direction, or towards a `walkTo` target. `act()` picks the nearest unpicked flower within `PICK_RADIUS`. `walkTo` on a flower walks beside it then picks it. Every pick goes through `pick()` and `game.set`.
+- When the state's phase becomes `'return'`, control is removed, she walks to `START`, and `events.onReturned()` fires once.
+- The basket is shown as the heads of the flowers picked today, grouped at the bottom right. No basket graphic with a count, no number.
+- Phases other than `'morning'` ignore `act` and `walkTo`.
+- Walk frames: use `seller-walk-<dir>-0/1` alternating at 7 per second while moving, `seller-<dir>` when still. With interims these are the same image, so also apply the spike's 5 px bob while moving.
+
+- [ ] **Step 1: Implement `src/content/names.ts` and `src/scenes/meadow.ts`;** point `src/main.ts` at a meadow scene with a new game already past `arrive`, removing the Task 7 viewer.
+- [ ] **Step 2: Add a `?debug` overlay** (URL parameter) that outlines `SOLIDS`, `NO_PLANT`, `OCCLUDERS`, `DECAY_SPOTS` (labelled by kind) and each flower's `PATCH_RADIUS`. Use it to correct the Task 4 map data against the picture; rerun `npm test` after any change.
+- [ ] **Step 3: Browser check.** She walks with keys and by clicking; cannot enter the pond, fence, rocks, cottage walls or tree trunks; walks behind tree crowns and roof edges and is hidden by them; can reach each cottage door. Picking a flower removes it for good and the ground around it greys over about two seconds. The sixth pick takes control away and she walks to the cart on her own. Nothing on screen is a number or a word.
+- [ ] **Step 4: Browser check of disrepair.** Temporarily start from a state on day 3 whose flowers nearest the left cottage were picked on days 1 and 2: the left cottage's windows, door and roof show decay placeholders and the far-right cottage shows none.
+- [ ] **Step 5: Commit** with message `Add meadow scene with picking, local greying and disrepair`.
+
+---
+
+### Task 9: Street scene
+
+**Files:**
+- Create: `src/scenes/street.ts`, `src/world/street.ts`, `src/ui/dialogue.ts`, `src/content/lines.ts`, `tests/street.test.ts`
+- Modify: `src/main.ts`
+
+**Interfaces:**
+- Consumes: Tasks 2, 3, 6, 7; `Game` from Task 8.
+- Produces:
+
+```ts
+// world/street.ts
+export const CART: { x: number; y: number };                 // cart sprite's base centre, left third of the street
+export const SELLER: { x: number; y: number };                // behind the cart's counter
+export const QUEUE_Y: number;                                 // 585
+export function slot(i: number): number;                      // x of queue place i: 640 + i * 132
+export interface StreetSpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; stage: 1 | 2 | 3; }
+export const STREET_SPOTS: StreetSpot[];                      // shown when streetStage(day) >= stage
+// ui/dialogue.ts
+export function say(text: string, pitch: number): Promise<void>;   // types the line; resolves when the player advances
+export function advance(): boolean;                                  // true if a line was waiting; used by scene.act
+// content/lines.ts
+export type Stage = 'early' | 'mid' | 'late';
+export const LINES: Record<Stage, string[]>; export const NONE_LEFT: Record<Stage, string[]>;
+export function stageFor(day: number): Stage;                 // days 1-2 early, 3-4 mid, 5 late
+// scenes/street.ts
+export function createStreet(game: Game, events: { onClosed(): void }): Scene;
+```
+
+`STREET_SPOTS`: 4 at stage 1 (weeds at the road edge, one boarded window), 6 more at stage 2 (more windows, a door, long grass), 6 more at stage 3 (every remaining window and door, roof). `lines.ts` holds the spike's 24 lines and 6 none-left lines for now (Task 12 replaces them).
+
+Behaviour: on `enter`, if `state.queue` is empty the scene calls `openShop` with a shuffle of `VILLAGERS`; otherwise it resumes, placing the `served` people off-screen and the rest in line. One at a time: the front villager's line is typed through `say`; on advance `serveNext` is called and saved; a sold flower leaves the cart and appears in the villager's hand with the heart and chime as in the spike; the villager walks off left and the line shuffles forward. After the eighth, `closeShop` and `events.onClosed()`.
+
+Draw order: `street` background through `drawFaded` (no patches); street decay overlays for the day's stage; seller; `cart-open`; the unsold flowers standing on the cart; villagers y-sorted, each through `drawSpriteFaded` with `amount = (1 - colourLevel) * PEOPLE_FADE`, using `villager-worn-N` when `isWorn`. Seller, cart and flowers are never faded.
+
+Idle life (in code, scaled by `liveliness(v, day)`): breathing (vertical scale 1 ± 1.5%, period 2.4 to 3.6 s, different per villager), slow side-to-side weight shift (± 3 px), an occasional small hop or toe-bounce at random intervals of 4 to 9 s, and villager 0 (the child) fidgeting at twice the rate. At liveliness 0.3 a villager only breathes.
+
+- [ ] **Step 1: Write the failing test**
+
+```ts
+import { STREET_SPOTS, slot } from '../src/world/street';
+import { LINES, NONE_LEFT, stageFor } from '../src/content/lines';
+test('street decay grows by stage', () => { expect([1, 2, 3].map(s => STREET_SPOTS.filter(x => x.stage === s).length)).toEqual([4, 6, 6]); });
+test('queue places run rightwards off the screen', () => { expect(slot(0)).toBe(640); expect(slot(7)).toBeGreaterThan(1376); });
+test('line stage by day', () => { expect([1, 2, 3, 4, 5].map(stageFor)).toEqual(['early', 'early', 'mid', 'mid', 'late']); });
+test('there are lines for every stage', () => { for (const s of ['early', 'mid', 'late'] as const) { expect(LINES[s].length).toBeGreaterThanOrEqual(6); expect(NONE_LEFT[s].length).toBeGreaterThanOrEqual(2); } });
+```
+
+- [ ] **Step 2: Run to verify failure,** then implement `world/street.ts` and `content/lines.ts`. Run: `npm test -- street`. Expected: PASS.
+- [ ] **Step 3: Implement `ui/dialogue.ts` and `scenes/street.ts`;** wire `main.ts` so `onReturned` from the meadow switches to the street.
+- [ ] **Step 4: Browser check.** Day 1: eight lively villagers, each visibly breathing and shifting, none identical in rhythm; six are served with a line each, two get a none-left line; the dialogue box sits at the top and covers nobody. Clicking fast never skips a line that has not appeared. Start from a day-4 state: five villagers are paler and nearly still, the street shows stage-2 decay placeholders, the seller, cart and flowers are in full colour.
+- [ ] **Step 5: Commit** with message `Add street scene with cart, queue, idle life and decay by day`.
+
+---
+
+### Task 10: Whole-game flow, saving, arrival and ending
+
+**Files:**
+- Create: `src/ui/overlays.ts`, `src/ui/book.ts`, `src/scenes/ending.ts`
+- Modify: `src/main.ts`, `src/scenes/meadow.ts`
+
+**Interfaces:**
+- Consumes: everything so far.
+- Produces:
+
+```ts
+// ui/overlays.ts
+export function dusk(dark: boolean): Promise<void>;       // 2.4 s fade to or from dark
+export function showTitle(text: string, seconds: number): void;
+export function showCard(text: string, seconds: number): Promise<void>;
+// ui/book.ts
+export function playBook(flowerTypes: number[], art: Art): Promise<void>;   // ported from the spike's ending()
+// scenes/ending.ts
+export function playEnding(game: Game): Promise<void>;   // card "There are no more flowers.", then the book, then stays dark
+```
+
+Flow in `main.ts`:
+
+- Boot: `?reset` clears the save. `restore()`; if null, `newGame(placeFlowers(5))`.
+- `'arrival'` on a fresh game: wait for the first key or pointer press (it also unlocks sound), show the title "The Flower Shop" for 5 s, run `meadow.playArrival`, then `arrive`. A restored `'arrival'` skips straight to `arrive`.
+- `'morning'`: meadow, she stands at `START`, awning folded (`cart-closed`).
+- `'return'` reached: `dusk(true)`, switch to street, `dusk(false)`.
+- Street closed: `dusk(true)`, `nextMorning`, switch scene, `dusk(false)`. The colour level therefore changes only while dark. A restored `'evening'` runs `nextMorning` immediately.
+- `'lastMorning'`: meadow with no control, `holdLastMorning` (6 s), `dusk(true)`, `finish`, `playEnding`.
+- `'ended'` on load: `playEnding` straight away, no meadow, no control.
+- `game.set` saves on every change.
+- All input is ignored while a `dusk` is running, during the arrival, the last morning and the ending.
+
+The book: pages show the thirty flowers in the order they were placed, six per page, with the spike's random fading, blur and tilt (seeded, so it is the same every time), names from `FLOWER_NAMES`, then one fully empty spread; pages flip as in the spike.
+
+- [ ] **Step 1: Implement overlays, book, ending and the flow.** Port timings from the spike.
+- [ ] **Step 2: Browser check, fresh game.** With `?reset`: nothing moves until the first press; the title appears; the cart placeholder travels the path, parks, and opens; control begins. Play day 1 fully; the town returns greyer on day 2 and decay placeholders appear where flowers were picked.
+- [ ] **Step 3: Browser check, reloads.** Reload after two picks: same two flowers gone, same two in the basket, no arrival. Reload with three people served: five remain, three flowers on the cart. Reload during an evening fade: lands on the next morning, once.
+- [ ] **Step 4: Browser check, ending.** From a day-5 state, finish the day: fully grey run-down meadow held about six seconds with her at the cart and no control; "There are no more flowers."; the book flips through to an empty spread; dark. Reload: the card and book play again, nothing else. Mash keys and click throughout: nothing skips.
+- [ ] **Step 5: Run** `npm test` and `npm run typecheck`. Expected: PASS, no errors.
+- [ ] **Step 6: Commit** with message `Wire the full five-day flow, saving, arrival and ending`.
+
+---
+
+### Task 11: Wildlife and sound
+
+**Files:**
+- Create: `src/life/wildlife.ts`, `src/audio/sound.ts`
+- Modify: `src/scenes/meadow.ts`, `src/scenes/street.ts`, `src/input.ts`, `src/ui/dialogue.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+// wildlife.ts
+export function createButterflies(count: number, seed: number): { update(dt: number): void; draw(ctx: CanvasRenderingContext2D, art: Art): void };
+export function createCat(present: boolean): { update(dt: number): void; draw(ctx: CanvasRenderingContext2D, art: Art): void };
+// sound.ts
+export function unlock(): void;                      // call on first input
+export function mumble(pitch: number): void; export function chime(): void; export function pluck(): void; export function pageTurn(): void;
+export function setAmbient(volume: number): void;    // 0..1, cross-fades over 3 s
+export function toggleMute(): void;
+```
+
+Butterflies wander on slow looping curves over the whole scene, flapping between two frames, in both scenes, `butterflyCount(day)` of them. The cat appears only on the street when `catPresent(day)`: it walks along the far edge of the road, sits for 6 to 12 s, walks on, and never crosses the queue. Wildlife is drawn in full colour and is simply absent on later days. The synthesised sounds are ported from the spike. The ambient loop plays `audio/ambient.ogg` if that file exists and is silent if it does not; `setAmbient(ambientVolume(day))` is called each morning. `M` toggles mute.
+
+- [ ] **Step 1: Implement both modules and wire them in.**
+- [ ] **Step 2: Browser check.** Day 1: six butterfly placeholders drifting in the meadow and on the street, a cat placeholder that walks and sits. Day 3: two butterflies, cat present. Day 4: neither. Mumbles while lines type, a chime on each sale, `M` silences everything, and the console shows no error for the missing ambient file.
+- [ ] **Step 3: Ask the owner** to approve one CC0 birdsong loop (show source and licence) before downloading it to `public/audio/ambient.ogg`. If not approved today, leave it absent and note it in the hand-off.
+- [ ] **Step 4: Commit** with message `Add butterflies, cat and sound`.
+
+---
+
+### Task 12: Dialogue
+
+**Files:**
+- Modify: `src/content/lines.ts`
+- Create: `tests/lines.test.ts`
+
+**Interfaces:**
+- Consumes: `LINES`, `NONE_LEFT` (Task 9).
+
+- [ ] **Step 1: Write the failing test**
+
+```ts
+import { LINES, NONE_LEFT } from '../src/content/lines';
+const all = [...Object.values(LINES).flat(), ...Object.values(NONE_LEFT).flat()];
+const RED_FLAGS = ['because of you', 'you caused', 'if only you', 'this is wrong', 'you should', 'you failed', 'you saved'];
+test('enough lines that none repeats in a session', () => {
+  expect(LINES.early).toHaveLength(12); expect(LINES.mid).toHaveLength(12); expect(LINES.late).toHaveLength(12);
+  expect([NONE_LEFT.early.length, NONE_LEFT.mid.length, NONE_LEFT.late.length]).toEqual([4, 4, 2]);
+});
+test('no line appears twice', () => { expect(new Set(all).size).toBe(all.length); });
+test('no red-flag language', () => { for (const l of all) for (const f of RED_FLAGS) expect(l.toLowerCase()).not.toContain(f); });
+test('lines are short', () => { for (const l of all) expect(l.length).toBeLessThanOrEqual(90); });
+```
+
+- [ ] **Step 2: Run to verify failure.** Run: `npm test -- lines`. Expected: FAIL on the counts.
+- [ ] **Step 3: Draft the lines,** keeping the spike's where they hold up. Early: cheerful, casual thanks. Mid: reliant, reflective. Late: quiet dependence, subdued warmth. None-left lines are unbothered and kind. No villager names a cause, mentions the colour, the decay, or how anyone looks. Run: `npm test -- lines`. Expected: PASS.
+- [ ] **Step 4: Give the owner the full list to edit,** late lines first, and apply their edits. Rerun the test.
+- [ ] **Step 5: Commit** with message `Write the full set of villager lines`.
+
+---
+
+### Task 13: Documents, deployment and final check
+
+**Files:**
+- Create: `.github/workflows/pages.yml`, `CLAUDE.md`, `readme.md` (replace empty)
+- Modify: `docs/00.game_design_document.md`, `.claude/launch.json`
+- Delete: `docs/00.system_prompt.md`, `spike/`
+
+- [ ] **Step 1: Update the game design document** where it disagrees with the spec: perspective is top-down, not isometric; the afternoon is a flower cart; two people always go without; disrepair follows the picking; the town's life thins out; the ending has a held last morning and a title card; the book appears only at the end.
+- [ ] **Step 2: Write `CLAUDE.md`** (under 40 lines): what the game is in two sentences, the north-star sentence, "read `docs/00.design_pillars.md` and `docs/00.forbidden_features.md` before changing behaviour or text", the commands (`npm run dev`, `test`, `build`, `cut`), where art comes from (`assets/generated/prompts.md`), and the rule that no on-screen numbers, hints or explanations may be added. Delete `docs/00.system_prompt.md`.
+- [ ] **Step 3: Write `readme.md`:** how to run, test, build and add art; how to reset a save (`?reset`).
+- [ ] **Step 4: Add the Pages workflow.** On push to `main`: check out, set up Node 22, `npm ci`, `npm test`, `npm run build:dist`, upload `dist/` as the Pages artifact, deploy. Use GitHub's official `configure-pages`, `upload-pages-artifact` and `deploy-pages` actions at their current major versions (check each action's README; do not guess). Enabling Pages on the repository is the owner's step; say so in the hand-off.
+- [ ] **Step 5: Point `.claude/launch.json` at `npm run dev`** on Vite's port.
+- [ ] **Step 6: Full play-through** from `?reset` to the dark screen in the built site (`npm run build`, then serve `release/` from a sub-folder path to prove relative paths work). Then answer the four questions in section 7 of `docs/00.forbidden_features.md`; all four must be "no". Confirm by searching the page during play that no digit is ever shown.
+- [ ] **Step 7: Delete `spike/`** once the play-through matches it, and remove `?debug`'s default-on state if any (the parameter itself may stay).
+- [ ] **Step 8: Commit** with message `Update documents, add Pages workflow, remove spike`.
+
+---
+
+## After this plan
+
+When the image quota returns (about 2026-12-12): run the prompts under "To generate" in `assets/generated/prompts.md`, copy each JPG into `assets/generated/`, add its sheet to the table in `scripts/cut-sprites.mjs`, run `npm run cut`, and show the owner each new look in the game before keeping it. No source code changes are needed for art to appear.
