@@ -23,7 +23,7 @@ Read `docs/00.design_pillars.md` and `docs/00.forbidden_features.md` before chan
 
 ## Art
 
-Art is generated with the Antigravity (Gemini) CLI. `assets/generated/prompts.md` records how every image was made and holds the ready-to-run prompts for the images still to make. Never run the generator without the owner's go-ahead; the owner approves every new look.
+Art is generated with the Antigravity (Gemini) CLI. `assets/generated/prompts.md` records how every image was made and holds the ready-to-run prompts for the images still to make. The owner approves the look of anything new before it is built on.
 
 ## Commits
 
