@@ -1,9 +1,10 @@
-import './style.css';
+import { W, H } from './config';
 
-import { createGame } from './game/game';
-
-const app = document.querySelector<HTMLDivElement>('#app');
-if (app) {
-  app.innerHTML = `<div id="game"></div>`;
-  createGame('game');
+const cv = document.querySelector<HTMLCanvasElement>('#cv');
+const ctx = cv?.getContext('2d');
+if (cv && ctx) {
+  cv.width = W;
+  cv.height = H;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
 }

@@ -1,0 +1,16 @@
+export const W = 1376, H = 768;
+export const DAYS = 5, PER_DAY = 6, QUEUE = 8, TOTAL = DAYS * PER_DAY;
+export const FLOWER_TYPES = 6;
+export const FADE_CURVE = 0.7;
+export const PATCH_RADIUS = 200, PATCH_FADE_SECONDS = 2.5;
+export const FADED = { contrast: 0.82, brightness: 0.8 };
+export const PEOPLE_FADE = 0.6;          // villagers fade at 60% of the land's rate
+export const PLAYER_SPEED = 270, VILLAGER_SPEED = 330, PICK_RADIUS = 62;
+export const FLOWER_SPACING = 78;
+export const WORN_COUNT = [0, 0, 2, 5, 8];
+export const STREET_STAGE = [0, 0, 1, 2, 3];
+export const BUTTERFLIES = [6, 4, 2, 0, 0];
+export const CAT_LAST_DAY = 3;
+export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
+export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
+export const SAVE_KEY = 'flower-shop-save-v1';
