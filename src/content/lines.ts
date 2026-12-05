@@ -1,5 +1,6 @@
 /** What the villagers say at the cart. Any line may be said by any of the eight villagers. */
-import { DAYS } from '../config';
+import { DAYS, PER_DAY, QUEUE } from '../config';
+import { rng, shuffle } from '../rng';
 
 export type Stage = 'early' | 'mid' | 'late';
 
@@ -74,3 +75,21 @@ export const NONE_LEFT: Record<Stage, string[]> = {
     'Never mind, dear. Thank you all the same.',
   ],
 };
+
+const STAGES: Stage[] = ['early', 'mid', 'late'];
+const FIRST_DAY: Record<Stage, number> = { early: 1, mid: 3, late: DAYS };
+const NONE_PER_DAY = QUEUE - PER_DAY;
+
+/**
+ * The lines said on a day, in queue order: thanks[i] to the i-th served, noneLeft[j] to the
+ * j-th who goes without. Each stage is shuffled once, the same way every time, and each of its
+ * days takes the next slice, so no line is said twice in a game and a reload says the same lines.
+ */
+export function linesForDay(day: number): { thanks: string[]; noneLeft: string[] } {
+  const stage = stageFor(day), seed = STAGES.indexOf(stage) + 1, part = day - FIRST_DAY[stage];
+  const thanks = shuffle(LINES[stage], rng(seed)), noneLeft = shuffle(NONE_LEFT[stage], rng(seed + 100));
+  return {
+    thanks: thanks.slice(part * PER_DAY, (part + 1) * PER_DAY),
+    noneLeft: noneLeft.slice(part * NONE_PER_DAY, (part + 1) * NONE_PER_DAY),
+  };
+}

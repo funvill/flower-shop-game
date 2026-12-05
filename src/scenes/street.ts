@@ -8,9 +8,9 @@
 import { W, H, PER_DAY, PEOPLE_FADE, VILLAGER_SPEED } from '../config';
 import { openShop, serveNext, closeShop } from '../state/game';
 import { butterflyCount, catPresent, colourLevel, isWorn, liveliness, streetStage } from '../state/rules';
-import { rng, shuffle } from '../rng';
+import { shuffle } from '../rng';
 import { VILLAGERS } from '../content/names';
-import { LINES, NONE_LEFT, stageFor } from '../content/lines';
+import { linesForDay } from '../content/lines';
 import { CART, SELLER, QUEUE_Y, STREET_SPOTS, slot } from '../world/street';
 import { assetDef } from '../art/manifest';
 import { drawFaded, drawSpriteFaded } from '../render/fade';
@@ -94,9 +94,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   const serveAll = async (token: number) => {
     const alive = () => token === run;
     const start = game.state;
-    const stage = stageFor(start.day);
-    const seed = start.day * 1009 + start.queue.reduce((a, v) => a * 8 + v, 0);   // the same lines on a reload
-    const lines = shuffle(LINES[stage], rng(seed)), none = shuffle(NONE_LEFT[stage], rng(seed + 1));
+    const { thanks, noneLeft } = linesForDay(start.day);   // the same lines on a reload
 
     while (alive() && game.state.served < game.state.queue.length) {
       const s = game.state, i = s.served, p = byVillager(s.queue[i]);
@@ -105,7 +103,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       if (!alive()) return;
 
       const selling = s.basket.length > 0;
-      const text = selling ? lines[i % lines.length] : none[Math.max(0, i - PER_DAY) % none.length];
+      const text = selling ? thanks[i % thanks.length] : noneLeft[Math.max(0, i - PER_DAY) % noneLeft.length];
       await say(text, PITCH[p.v]);
       if (!alive()) return;
 
