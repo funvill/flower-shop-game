@@ -1,0 +1,48 @@
+/**
+ * Where things stand on the street (the afternoon): the cart, the seller
+ * behind it, the queue, and the disrepair that grows day by day. Positions
+ * are authored against the interim background `stall.jpg`.
+ */
+import type { DecayKind } from './meadow';
+
+/** The cart sprite's base centre: the left third, over the painted stall. */
+export const CART = { x: 252, y: 545 };
+/** Her feet, behind the right end of the cart's counter, so the flowers stand beside her, not over her face. */
+export const SELLER = { x: 365, y: 470 };
+/** Where the villagers' feet are while they queue. */
+export const QUEUE_Y = 585;
+
+/** x of queue place `i`; place 0 is at the cart, the line runs right and off the screen. */
+export function slot(i: number): number {
+  return 640 + i * 132;
+}
+
+export interface StreetSpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; stage: 1 | 2 | 3; }
+
+type Spec = [kind: DecayKind, x: number, y: number, w: number, h: number, stage: 1 | 2 | 3];
+
+// x, y is the centre of the feature the overlay covers.
+const SPECS: Spec[] = [
+  // Stage 1: weeds at the road edge, one boarded window.
+  ['grass', 560, 332, 70, 50, 1],
+  ['grass', 1290, 326, 70, 50, 1],
+  ['grass', 330, 598, 70, 50, 1],
+  ['window', 660, 210, 50, 60, 1],
+  // Stage 2: more windows, a door, long grass.
+  ['window', 838, 210, 50, 60, 2],
+  ['window', 1274, 210, 50, 60, 2],
+  ['door', 745, 223, 96, 110, 2],
+  ['grass', 960, 330, 70, 50, 2],
+  ['grass', 90, 610, 70, 50, 2],
+  ['grass', 520, 616, 70, 50, 2],
+  // Stage 3: every remaining window and door, the roofs.
+  ['window', 1094, 212, 50, 60, 3],
+  ['window', 1185, 88, 50, 60, 3],
+  ['door', 1181, 223, 96, 110, 3],
+  ['roof', 830, 62, 150, 80, 3],
+  ['roof', 1080, 38, 140, 64, 3],
+  ['grass', 1180, 318, 70, 50, 3],
+];
+
+/** Shown when `streetStage(day) >= stage`. */
+export const STREET_SPOTS: StreetSpot[] = SPECS.map(([kind, x, y, w, h, stage], id) => ({ id, kind, x, y, w, h, stage }));
