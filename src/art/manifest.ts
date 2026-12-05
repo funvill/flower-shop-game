@@ -52,6 +52,7 @@ export const ASSETS: AssetDef[] = [
   sprite('cat-walk-1', 90, 70, 'cat walk'),
   sprite('cat-sit', 90, 70, 'cat sit'),
   ...DIRS.map(d => sprite(`seller-empty-${d}`, SELLER_W[d], 250, `seller empty ${d}`, `seller-${d}`)),
+  sprite('seller-concerned-front', SELLER_W.front, 250, 'seller concerned', 'seller-empty-front'),
   ...DIRS.flatMap(d => [0, 1].map(f => sprite(`seller-walk-${d}-${f}`, SELLER_W[d], 250, `seller walk ${d} ${f}`, `seller-${d}`))),
 
   // The other towns' meadows: the second is the first mirrored; the third waits for its own picture.
@@ -67,10 +68,10 @@ export function assetDef(id: string): AssetDef {
   return def;
 }
 
-/** Which image to show for `id`, given the ids whose files exist. */
+/** Which image to show for `id`, given the ids whose files exist: its own, else the first interim along the chain that exists. */
 export function resolve(id: string, available: ReadonlySet<string>): { use: string; placeholder: boolean } {
-  const def = assetDef(id);
-  if (available.has(id)) return { use: id, placeholder: false };
-  if (def.interim && available.has(def.interim)) return { use: def.interim, placeholder: false };
+  for (let at: string | undefined = id; at; at = assetDef(at).interim) {
+    if (available.has(at)) return { use: at, placeholder: false };
+  }
   return { use: id, placeholder: true };
 }

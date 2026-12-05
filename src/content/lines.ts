@@ -1,4 +1,7 @@
-/** What the villagers say at the cart. Any line may be said by any of the eight villagers. */
+/**
+ * What is said at the cart. Any villager's line may be said by any of the eight villagers;
+ * the apologies are the seller's.
+ */
 import { DAYS, PER_DAY, QUEUE } from '../config';
 import { rng, shuffle } from '../rng';
 
@@ -76,21 +79,46 @@ export const NONE_LEFT: Record<Stage, string[]> = {
   ],
 };
 
+/**
+ * Said by the seller, before the villager answers, to those who reach the cart after the last
+ * flower has gone. Short, plain and warm: no cause, no promise, no blame. Drafts for the owner.
+ */
+export const APOLOGIES: Record<Stage, string[]> = {
+  early: [
+    "Oh, I'm so sorry. That was my last one.",
+    "I'm sorry, dear. They've all gone today.",
+    "Oh no. I've nothing left for you. I am sorry.",
+    "I'm so sorry. The cart's empty.",
+  ],
+  mid: [
+    "I'm sorry. I wish I had one for you.",
+    "Oh, I'm sorry. That's all of them.",
+    "I'm so sorry. There isn't one left.",
+    "Forgive me. I've none left today.",
+  ],
+  late: [
+    "I'm sorry. I'm so sorry.",
+    "I'm sorry. That was the last.",
+  ],
+};
+
 const STAGES: Stage[] = ['early', 'mid', 'late'];
 const FIRST_DAY: Record<Stage, number> = { early: 1, mid: 3, late: DAYS };
 const NONE_PER_DAY = QUEUE - PER_DAY;
 
 /**
- * The lines said on a day, in queue order: thanks[i] to the i-th served, noneLeft[j] to the
- * j-th who goes without. Each stage is shuffled once, the same way every time, and each of its
+ * The lines said on a day, in queue order: thanks[i] to the i-th served, noneLeft[j] by the
+ * j-th who goes without, after she says apologies[j] to them. Each stage is shuffled once, the same way every time, and each of its
  * days takes the next slice, so no line is said twice in a game and a reload says the same lines.
  */
-export function linesForDay(day: number): { thanks: string[]; noneLeft: string[] } {
+export function linesForDay(day: number): { thanks: string[]; noneLeft: string[]; apologies: string[] } {
   day = Math.min(DAYS, Math.max(1, day));
   const stage = stageFor(day), seed = STAGES.indexOf(stage) + 1, part = day - FIRST_DAY[stage];
   const thanks = shuffle(LINES[stage], rng(seed)), noneLeft = shuffle(NONE_LEFT[stage], rng(seed + 100));
+  const apologies = shuffle(APOLOGIES[stage], rng(seed + 200));
   return {
     thanks: thanks.slice(part * PER_DAY, (part + 1) * PER_DAY),
     noneLeft: noneLeft.slice(part * NONE_PER_DAY, (part + 1) * NONE_PER_DAY),
+    apologies: apologies.slice(part * NONE_PER_DAY, (part + 1) * NONE_PER_DAY),
   };
 }

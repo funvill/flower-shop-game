@@ -7,8 +7,14 @@ import type { DecayKind } from './meadow';
 
 /** The cart sprite's base centre: the left third, over the painted stall. */
 export const CART = { x: 252, y: 545 };
-/** Her feet, behind the right end of the cart's counter, so the flowers stand beside her, not over her face. */
-export const SELLER = { x: 365, y: 470 };
+/** Her feet, behind the right end of the cart's counter, clear of every flower on the shelf. */
+export const SELLER = { x: 430, y: 470 };
+/**
+ * The six flower places on the counter, left to right: where each unsold flower's feet stand.
+ * Packed close on the left of the counter so that, even drawn 110 wide, none reaches her
+ * (her sprite is about 147 wide at the cart).
+ */
+export const SHELF: { x: number; y: number }[] = [0, 1, 2, 3, 4, 5].map(i => ({ x: 88 + i * 42, y: CART.y - 150 }));
 /** Where the villagers' feet are while they queue. */
 export const QUEUE_Y = 585;
 
