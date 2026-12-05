@@ -1,0 +1,86 @@
+# The Flower Shop
+
+A small, quiet browser game. For five days a flower seller picks six flowers each morning from a village meadow and sells them from her cart each afternoon to eight grateful villagers, two of whom always go without. The flowers never grow back, and the town loses its colour, falls into disrepair and grows quiet. About ten minutes from start to finish.
+
+The design is in `docs/00.game_design_document.md`, `docs/00.design_pillars.md` and `docs/00.forbidden_features.md`.
+
+## Run
+
+Needs Node (22 is what the Pages workflow uses).
+
+```
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173. Click or tap to walk, click or tap a flower to pick it; arrow keys or WASD walk and Space picks or moves the conversation on. `M` mutes.
+
+Progress is saved in the browser's local storage. Once the game has ended it stays ended: opening it again replays only the title card and the book.
+
+### Development-only URL parameters
+
+These work only under `npm run dev`. The built site ignores them completely (the code is removed from the build).
+
+- `?reset`: forget the saved game and start fresh with the arrival.
+- `?day=N` (1 to 6): start on morning N, the earlier days already played with a fixed choice of flowers. `?day=6` is the held last morning before the ending.
+- `?day=N&phase=afternoon`: the same, but the morning's flowers already picked and the cart open; add `&served=N` (0 to 8) to start part-way down the queue.
+- `?debug`: draw the hand-authored map data over the scene (in the meadow the walk bounds, solid ground, occluders and decay spots; on the street the decay spots and queue places).
+
+`reset`, `day`, `phase` and `served` are applied once and then removed from the address, so a reload resumes the save; `debug` stays until you remove it.
+
+## Test
+
+```
+npm test
+npm run typecheck
+```
+
+## Build
+
+```
+npm run build
+```
+
+builds into `dist/` and copies it to `release/`. The output is plain static files with relative paths (`base: './'`), so it works from any static host, including a sub-folder. `npm run build:dist` builds `dist/` only.
+
+## Publish (GitHub Pages)
+
+`.github/workflows/pages.yml` runs on every push to `main` (and by hand from the Actions tab): it installs, runs the tests, builds `dist/` and deploys it to GitHub Pages. It does nothing until it is on `main`.
+
+One-time steps for the owner, not done by the workflow:
+
+1. In the repository on GitHub, open Settings, then Pages, and set Source to "GitHub Actions".
+2. The repository is private. GitHub Pages for a private repository needs a paid plan (GitHub Pro, Team or Enterprise); on the free plan the repository must be made public first.
+3. Merge or push to `main`; the first run publishes the site and shows its address on the workflow run.
+
+## Add art
+
+All art is generated with the Antigravity (Gemini) CLI; `assets/generated/prompts.md` records the exact command, the shared style line and the prompt for every image.
+
+1. Run the image's prompt from `assets/generated/prompts.md`.
+2. Save the JPG in `assets/generated/` under the file name given there.
+3. If it is a new sheet, add it to the table in `scripts/cut-sprites.mjs`.
+4. Run `npm run cut`. It keys out the magenta, cuts the row into transparent PNGs in `public/art/`, and writes `public/available.json`, the list of art and sound the game loads.
+5. Look at it in the game and have the owner approve the look before keeping it.
+
+No source code changes are needed: the game picks up any art listed in `public/available.json`.
+
+## Waiting on art
+
+These still show as placeholders or interims. The prompts for all of them are under "To generate" in `assets/generated/prompts.md`.
+
+Placeholders (a labelled shape of the right size, drawn in code):
+
+- `decay.jpg`: `decay-window`, `decay-door`, `decay-roof`, `decay-fence`, `decay-pond`, `decay-path`, `decay-grass`, the run-down overlays in the meadow and on the street.
+- `cart.jpg`: `cart-travel`, `cart-closed`, `cart-open`, the flower cart in the meadow and on the street.
+- `critters.jpg`: `butterfly-0`, `butterfly-1`, `cat-walk-0`, `cat-walk-1`, `cat-sit`.
+
+Interims (an existing image shown instead):
+
+- `street.jpg`: `street` shows `stall` for now, so the old painted market stall shows behind the cart.
+- `villagers-worn.jpg`: `villager-worn-0` to `villager-worn-7` show the matching `villager-N`, drawn a little paler.
+- `seller-empty.jpg`: `seller-empty-front`, `-back`, `-left`, `-right` show the seller from `player.jpg`, whose basket is painted full; `seller-walk-<direction>-0` and `-1` show her standing sprite, so she has no walk frames yet.
+
+Sound:
+
+- `public/audio/ambient.mp3`, a quiet CC0 birdsong loop that thins out day by day, does not exist yet. It is to be chosen and downloaded only with the owner's approval, with `public/audio/ambient.txt` beside it recording its source and licence, then `npm run cut` run to list it. Until then the game plays only its synthesised sounds.

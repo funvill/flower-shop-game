@@ -1,7 +1,8 @@
 // Cuts the generated sprite sheets in assets/generated/ into transparent PNGs in
 // public/art/, copies the backgrounds there unchanged, and writes
 // public/available.json: every art id and audio file the game can ask for.
-// A port of sprites() in spike/index.html, with three fixes noted below.
+// A port of sprites() in the throwaway prototype (spike/index.html, deleted;
+// it is in git history), with three fixes noted below.
 // Run with `npm run cut`. A sheet not made yet is skipped.
 import sharp from 'sharp';
 import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
