@@ -26,7 +26,7 @@ type Mode =
   | { kind: 'hold'; t: number; done: () => void };
 
 const SELLER_H = 108, FLOWER_H = 56, CART_W = 150, CART_H = 135;
-const WALK_FPS = 7, BOB = 5;
+const WALK_FPS = 7, BOB = 5, SHADOW_RX = 26, SHADOW_RY = 8;
 const SWAY_RADIANS = 3 * Math.PI / 180;
 const HIT_HALF_WIDTH = 30, HIT_ABOVE = 62, HIT_BELOW = 12;   // a flower's clickable box around its base
 const BESIDE_FLOWER = { dx: 26, dy: 8 };
@@ -115,7 +115,7 @@ function findPath(from: Point, to: Point): Point[] {
   if (prev[goal] < 0) return [end];
   const cells: Point[] = [];
   for (let i = goal; i !== start; i = prev[i]) cells.unshift(centre(i));
-  if (end !== cells[cells.length - 1]) cells.push(end);
+  cells.push(end);
   const route: Point[] = [];
   let at = from;
   for (let i = 0; i < cells.length;) {
@@ -199,10 +199,10 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
    * for a moment is given up. Returns true once no waypoints are left.
    */
   const follow = (route: Route, dt: number): boolean => {
+    while (route.path.length && Math.hypot(route.path[0].x - pos.x, route.path[0].y - pos.y) < 1) route.path.shift();
     const next = route.path[0];
     if (!next) return true;
     const dx = next.x - pos.x, dy = next.y - pos.y, d = Math.hypot(dx, dy);
-    if (d < 1) { route.path.shift(); return route.path.length === 0; }
     const t = Math.min(dt, d / PLAYER_SPEED), moved = walk(dx, dy, t);
     route.stuck = moved < PLAYER_SPEED * t * STUCK_SHARE ? route.stuck + dt : 0;
     if (route.stuck > STUCK_SECONDS) { route.path.shift(); route.stuck = 0; }
@@ -271,14 +271,14 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   const drawSeller = (ctx: CanvasRenderingContext2D) => {
     const r = sellerRect();
     ctx.fillStyle = 'rgba(0,0,0,0.2)';
-    ctx.beginPath(); ctx.ellipse(pos.x, pos.y, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(pos.x, pos.y, SHADOW_RX, SHADOW_RY, 0, 0, Math.PI * 2); ctx.fill();
     ctx.drawImage(r.img, r.x, r.y, r.w, r.h);
     for (const o of OCCLUDERS) {
       if (o.baseY <= pos.y) continue;
       const xs = o.poly.map(p => p[0]), ys = o.poly.map(p => p[1]);
       if (Math.max(...xs) < r.x || Math.min(...xs) > r.x + r.w || Math.max(...ys) < r.y || Math.min(...ys) > r.y + r.h) continue;
       ctx.save();
-      ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h + 4); ctx.clip();
+      ctx.beginPath(); ctx.rect(r.x, r.y, r.w, pos.y + SHADOW_RY - r.y); ctx.clip();   // down to the bottom of her shadow
       ctx.beginPath(); o.poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
       ctx.drawImage(ground, 0, 0);
       ctx.restore();

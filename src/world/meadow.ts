@@ -48,10 +48,14 @@ export const SOLIDS: Rect[] = [
 
 export const OCCLUDERS: Occluder[] = [
   // trees: crown and trunk; baseY is the trunk base
-  { poly: [[0, 0], [145, 0], [145, 105], [105, 120], [105, 200], [92, 214], [62, 216], [60, 255], [8, 255], [0, 240]], baseY: 252 },
+  // far left: the rear (upper) tree, then the front (lower) tree, whose crown overlaps it
+  { poly: [[0, 0], [145, 0], [145, 105], [105, 120], [0, 120]], baseY: 125 },
+  { poly: [[0, 78], [60, 72], [100, 92], [105, 120], [105, 200], [92, 214], [62, 216], [60, 255], [8, 255], [0, 240]], baseY: 252 },
   { poly: [[445, 0], [585, 0], [585, 100], [550, 125], [545, 155], [490, 155], [485, 125], [445, 100]], baseY: 155 },
   { poly: [[852, 0], [995, 0], [995, 100], [955, 125], [952, 158], [898, 158], [893, 125], [852, 100]], baseY: 155 },
-  { poly: [[1218, 0], [1376, 0], [1376, 185], [1330, 185], [1330, 166], [1300, 162], [1290, 100], [1218, 40]], baseY: 182 },
+  // far right: the rear (upper) tree, then the front (lower) tree
+  { poly: [[1218, 0], [1376, 0], [1300, 40], [1300, 80], [1262, 80], [1218, 40]], baseY: 80 },
+  { poly: [[1300, 40], [1376, 0], [1376, 185], [1334, 185], [1334, 142], [1310, 136], [1294, 126], [1289, 100], [1293, 60]], baseY: 182 },
   // cottages: roof and front wall; baseY is the wall base. The red cottage's side wing is set back.
   { poly: [[150, 20], [262, 20], [232, 140], [242, 145], [242, 207], [160, 207], [160, 137], [150, 137]], baseY: 207 },
   { poly: [[262, 0], [430, 0], [430, 148], [418, 150], [418, 224], [242, 224], [242, 145], [232, 140]], baseY: 224 },
@@ -92,8 +96,8 @@ const SPECS: Spec[] = [
   ['door', 1110, 187, 50, 60, 1110, 236],
   // roofs
   ['roof', 215, 105, 90, 60, 215, 236],     // red, side wing
-  ['roof', 625, 75, 90, 60, 625, 236],      // blue, left slope
-  ['roof', 1205, 75, 90, 60, 1205, 236],    // yellow, right slope
+  ['roof', 630, 75, 90, 60, 625, 236],      // blue, left slope (kept inside the eave)
+  ['roof', 1193, 75, 90, 60, 1205, 236],    // yellow, right slope (kept inside the eave)
   // fence, pond
   ['fence', 494, 398, 170, 50],
   ['pond', 212, 470, 240, 170],

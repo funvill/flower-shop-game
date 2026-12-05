@@ -14,7 +14,7 @@ test('she can walk up between the cottages', () => {
   for (const [x, y] of [[470, 180], [920, 180]]) expect(blocked(x, y)).toBe(false);
 });
 test('she can stand behind a tree crown', () => {
-  const trees = OCCLUDERS.slice(0, 4);
+  const trees = OCCLUDERS.slice(0, 6);   // the tree entries come before the cottages
   const behind = trees.some(o => {
     const xs = o.poly.map(p => p[0]), ys = o.poly.map(p => p[1]);
     const [x0, x1, y0] = [Math.min(...xs), Math.max(...xs), Math.min(...ys)];
