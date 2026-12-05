@@ -176,6 +176,9 @@ async function start(canvas: HTMLCanvasElement) {
   };
   addEventListener('keydown', firstPress);
   addEventListener('pointerdown', firstPress);
+  // Every later press may wake sound too: a touch is only a gesture on release, and phones suspend audio.
+  addEventListener('keydown', unlock);
+  addEventListener('pointerup', unlock);
 
   if (state.phase === 'evening') game.set(nextMorning(state));       // closed, then the page was left
   if (state.phase === 'arrival' && !fresh) game.set(arrive(state));   // the arrival was already under way

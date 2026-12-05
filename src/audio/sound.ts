@@ -17,6 +17,7 @@ let master: GainNode | null = null;
 let muted = false;
 let ambientWanted = 0;
 let ambientGain: GainNode | null = null;
+let ambientEl: HTMLAudioElement | null = null;
 let ambientStarting = false;
 
 /** One enveloped note, as the spike's tone(). */
@@ -28,7 +29,11 @@ function tone(freq: number, dur: number, type: OscillatorType = 'triangle', vol 
   o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.02);
 }
 
-/** Call on a key or pointer press: makes (or wakes) the audio context. */
+/**
+ * Call on every key or pointer press: makes the audio context on the first,
+ * and wakes it on any later one if the browser left or put it to sleep (a
+ * touch only counts as a gesture on release, and phones suspend audio).
+ */
 export function unlock(): void {
   if (!ac) {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -37,9 +42,10 @@ export function unlock(): void {
     master = ac.createGain();
     master.gain.value = muted ? 0 : 1;
     master.connect(ac.destination);
+    void applyAmbient();
   }
-  if (ac.state === 'suspended') void ac.resume();
-  void applyAmbient();
+  if (ac.state !== 'running') void ac.resume();
+  if (ambientEl?.paused) ambientEl.play().catch(() => {});
 }
 
 /** A villager's blip, at about `pitch` Hz. */
@@ -88,10 +94,11 @@ async function applyAmbient(): Promise<void> {
     if (!listed) return;                                    // stays "starting": never asks again
     const el = new Audio(`audio/${AMBIENT_FILE}`);
     el.loop = true;
+    ambientEl = el;
     ambientGain = ac.createGain();
     ambientGain.gain.value = 0;
     ac.createMediaElementSource(el).connect(ambientGain).connect(master);
-    el.play().catch(() => {});
+    el.play().catch(() => {});                              // refused without a gesture: unlock() tries again
   }
   const g = ambientGain.gain, now = ac.currentTime;
   g.cancelScheduledValues(now);
