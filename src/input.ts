@@ -1,0 +1,39 @@
+/**
+ * Keyboard and pointer input. Arrows and WASD are a held direction; Space,
+ * Enter and E act; a press on the canvas (mouse, pen or touch, through
+ * pointer events only, so one tap is one walk) walks there.
+ */
+import { toGame, type Scene } from './render/loop';
+
+const LEFT = ['arrowleft', 'a'], RIGHT = ['arrowright', 'd'], UP = ['arrowup', 'w'], DOWN = ['arrowdown', 's'];
+const MOVE = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN]);
+const ACT = new Set([' ', 'enter', 'e']);
+
+export function bindInput(canvas: HTMLCanvasElement, current: () => Scene): { held(): { dx: number; dy: number } } {
+  const keys = new Set<string>();
+
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;           // leave browser shortcuts alone
+    const k = e.key.toLowerCase();
+    if (MOVE.has(k) || ACT.has(k)) e.preventDefault();       // no page scrolling
+    if (e.repeat) return;
+    if (ACT.has(k)) current().act();
+    else if (MOVE.has(k)) keys.add(k);
+    // 'm' toggles mute: wired in Task 11.
+  });
+  addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); });
+  addEventListener('blur', () => keys.clear());               // a key released elsewhere must not stick
+
+  canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    e.preventDefault();
+    const p = toGame(canvas, e.clientX, e.clientY);
+    current().walkTo(p.x, p.y);
+  });
+
+  const any = (list: string[]) => list.some(k => keys.has(k));
+  return {
+    held: () => ({ dx: Number(any(RIGHT)) - Number(any(LEFT)), dy: Number(any(DOWN)) - Number(any(UP)) }),
+  };
+}
