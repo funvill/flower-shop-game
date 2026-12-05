@@ -17,6 +17,8 @@
 - Internal resolution 1376x768, letterboxed.
 - Do not use canvas `ctx.filter` anywhere (Safari). Fading uses prepared faded copies.
 - Nothing on screen may be a number, score, counter, meter, hint, or instruction. No text explains the harm. The only words in the game are the title, villagers' lines, flower names in the book, and "There are no more flowers."
+  One exemption: placeholder art carries a short label so missing images are obvious. Placeholders are development scaffolding; the no-words and no-digits checks ignore them, and none may remain when the game is called finished.
+- Development-only URL parameters (`?reset`, `?day=N`, `?debug`, `?fade=`) work only when `import.meta.env.DEV` is true. The built site ignores them: there is no way to bring the flowers back on the live site.
 - Characters are people, not animals.
 - Never give any UI element a coloured bar down one side; borders are even on all sides.
 - The pillars and forbidden list in `docs/00.design_pillars.md` and `docs/00.forbidden_features.md` apply to every task.
@@ -281,7 +283,8 @@ export const SOLIDS: Rect[];           // pond, fence, rocks, cottage fronts, tr
 export const NO_PLANT: Rect[];         // the dirt path, and SOLIDS
 export const DECAY_SPOTS: DecaySpot[]; // exactly 40
 export const OCCLUDERS: Occluder[];
-export const CART_SPOT: { x: number; y: number };          // where the cart parks, beside the path
+export const CART_SPOT: { x: number; y: number };          // base centre of the parked cart, beside the path
+export const CART_SOLID: Rect;                              // the cart's footprint; also the last entry of SOLIDS
 export const START: { x: number; y: number };              // where she stands each morning, beside the cart
 export const ARRIVAL_PATH: [number, number][];             // from off the bottom edge along the path to CART_SPOT
 // placement.ts
@@ -291,9 +294,9 @@ export function blocked(x: number, y: number): boolean;    // feet box 32 wide, 
 export function step(pos: { x: number; y: number }, dx: number, dy: number, dt: number): { x: number; y: number };
 ```
 
-Data: start from the spike's `SOLIDS` and `NO_PLANT` values (same image, same coordinates). The top of the map opens up: `WALK_BOUNDS` y starts at 232, and each cottage front and tree trunk becomes a `SOLIDS` rectangle. Author the rest by looking at `assets/generated/meadow.jpg`. `DECAY_SPOTS` has exactly 40 entries: 8 `window`, 3 `door`, 3 `roof`, 1 `fence`, 1 `pond`, 6 `path`, 18 `grass` (grass spread evenly over open ground, none inside `SOLIDS`). `OCCLUDERS` covers each tree crown and each cottage roof. `CART_SPOT` is on open grass just right of the vertical path near (800, 430); `START` is 70 px to its right.
+Data: start from the spike's `SOLIDS` and `NO_PLANT` values (same image, same coordinates). The top of the map opens up: `WALK_BOUNDS` y starts at 232, and each cottage front and tree trunk becomes a `SOLIDS` rectangle. Author the rest by looking at `assets/generated/meadow.jpg`. `DECAY_SPOTS` has exactly 40 entries: 8 `window`, 3 `door`, 3 `roof`, 1 `fence`, 1 `pond`, 6 `path`, 18 `grass` (grass spread evenly over open ground, none inside `SOLIDS`). `OCCLUDERS` covers each tree crown and each cottage roof. `CART_SPOT` is (830, 440), open grass right of the path (checked against the picture). In the meadow the cart is drawn 150 wide by 135 high with its base centre on `CART_SPOT`; it is solid: `CART_SOLID` is `[765, 410, 895, 446]` and is the last entry of `SOLIDS`. `START` is (940, 446), just right of the cart. `ARRIVAL_PATH` enters at the bottom edge where the path does (about x = 490, y = 800), follows the path up to about (700, 440), then turns right onto the grass to `CART_SPOT`. During the arrival the cart is not yet solid.
 
-Placement algorithm (the tests do not determine it): repeat with the seeded generator; first, for each decay spot not yet within `PATCH_RADIUS - 20` of a placed flower, try up to 200 random points within 150 px of the spot and take the first that is inside `WALK_BOUNDS`, outside every `NO_PLANT` rectangle padded by 28, at least 70 from `START` and from `CART_SPOT`, and at least `FLOWER_SPACING` from every placed flower; then fill the remainder with random valid points until there are `TOTAL`. If fewer than `TOTAL` result, throw. `type` is `index % FLOWER_TYPES`. `main` will call `placeFlowers(5)`.
+Placement algorithm (the tests do not determine it): repeat with the seeded generator; first, for each decay spot not yet within `PATCH_RADIUS - 20` of a placed flower, try up to 200 random points within 150 px of the spot and take the first that is inside `WALK_BOUNDS`, outside every `NO_PLANT` rectangle padded by 28, at least 70 from `START`, outside `CART_SOLID` padded by 40 at the sides and bottom and 90 at the top (so no flower hides behind or under the cart), and at least `FLOWER_SPACING` from every placed flower; then fill the remainder with random valid points until there are `TOTAL`. If fewer than `TOTAL` result, throw. `type` is `index % FLOWER_TYPES`. `main` will call `placeFlowers(5)`.
 
 `step` moves by `PLAYER_SPEED * dt` along the normalised direction, split into sub-steps of at most 8 px, trying x and y separately at each sub-step so she slides along edges and can never cross a `SOLIDS` rectangle however large `dt` is.
 
@@ -314,15 +317,18 @@ test('she starts somewhere she can stand', () => { expect(blocked(START.x, START
 test('the arrival path ends at the cart', () => { expect(ARRIVAL_PATH.at(-1)).toEqual([CART_SPOT.x, CART_SPOT.y]); expect(ARRIVAL_PATH[0][1]).toBeGreaterThan(768); });
 // tests/placement.test.ts
 import { placeFlowers } from '../src/world/placement';
-import { NO_PLANT } from '../src/world/meadow';
+import { NO_PLANT, DECAY_SPOTS, CART_SOLID } from '../src/world/meadow';
+import { blocked } from '../src/world/movement';
 const f = placeFlowers(5);
 test('thirty flowers, five of each type', () => { expect(f).toHaveLength(30); for (let t = 0; t < 6; t++) expect(f.filter(x => x.type === t)).toHaveLength(5); });
 test('deterministic', () => { expect(placeFlowers(5)).toEqual(f); });
 test('none on the path, in water or on blocked ground', () => { for (const x of f) { expect(blocked(x.x, x.y)).toBe(false); expect(NO_PLANT.some(r => x.x > r[0] && x.x < r[2] && x.y > r[1] && x.y < r[3])).toBe(false); } });
 test('none crowd each other', () => { for (const a of f) for (const b of f) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(78); });
+test('none under the cart', () => { for (const x of f) expect(x.x > CART_SOLID[0] - 40 && x.x < CART_SOLID[2] + 40 && x.y > CART_SOLID[1] - 90 && x.y < CART_SOLID[3] + 40).toBe(false); });
 test('every decay spot is within reach of a flower', () => { for (const s of DECAY_SPOTS) expect(f.some(x => Math.hypot(x.x - s.x, x.y - s.y) <= 200)).toBe(true); });
 // tests/movement.test.ts
 import { step } from '../src/world/movement';
+import { SOLIDS, START, WALK_BOUNDS } from '../src/world/meadow';
 test('a huge frame cannot carry her through the pond', () => {
   const pond = SOLIDS[0]; const y = (pond[1] + pond[3]) / 2; let p = { x: pond[2] + 60, y };
   p = step(p, -1, 0, 5);  // five seconds in one frame, heading left into the pond
@@ -418,9 +424,9 @@ export function loadArt(): Promise<Art>;
 
 `resolve`: if `id` is available, use it; else if it has an `interim` that is available, use the interim (`placeholder: false`); else `placeholder: true`. An unknown id throws.
 
-Asset ids. Exist now (cut from the five JPGs): `meadow`, `stall` (backgrounds); `villager-0` … `villager-7`; `seller-front`, `seller-back`, `seller-left`, `seller-right`; `flower-0` … `flower-5`. To generate later, each with its interim: `street` (background, interim `stall`); `cart-travel`, `cart-closed`, `cart-open` (no interim); `villager-worn-0` … `villager-worn-7` (interim `villager-N`); `seller-walk-front-0/1`, `-back-0/1`, `-left-0/1`, `-right-0/1` (interim the matching `seller-*`); `decay-window`, `decay-door`, `decay-roof`, `decay-fence`, `decay-pond`, `decay-path`, `decay-grass` (no interim); `butterfly-0`, `butterfly-1`, `cat-walk-0`, `cat-walk-1`, `cat-sit` (no interim). Drawn sizes: villagers 235 high, seller 108 high in the meadow and 250 at the cart, meadow flowers 56 high and cart flowers 130 high (the loader scales one PNG to the size asked), cart 420x380, decay props sized to their spot's `w`,`h`, butterfly 28x24, cat 90x70.
+Asset ids. Exist now (cut from the five JPGs): `meadow`, `stall` (backgrounds); `villager-0` … `villager-7`; `seller-front`, `seller-back`, `seller-left`, `seller-right`; `flower-0` … `flower-5`. To generate later, each with its interim: `street` (background, interim `stall`); `cart-travel`, `cart-closed`, `cart-open` (no interim); `seller-empty-front`, `-back`, `-left`, `-right` (the seller with an empty basket; interim the matching `seller-*`, whose basket has painted flowers, accepted until the new sheet exists); `villager-worn-0` … `villager-worn-7` (interim `villager-N`); `seller-walk-front-0/1`, `-back-0/1`, `-left-0/1`, `-right-0/1` (also empty basket; interim the matching `seller-*`); `decay-window`, `decay-door`, `decay-roof`, `decay-fence`, `decay-pond`, `decay-path`, `decay-grass` (no interim); `butterfly-0`, `butterfly-1`, `cat-walk-0`, `cat-walk-1`, `cat-sit` (no interim). Drawn sizes: villagers 235 high, seller 108 high in the meadow and 250 at the cart, meadow flowers 56 high and cart flowers 130 high (the loader scales one PNG to the size asked), cart 420x380 on the street and 150x135 in the meadow, decay props sized to their spot's `w`,`h`, butterfly 28x24, cat 90x70.
 
-`loadArt` tries to fetch every asset, treats any load error as "not available", and builds placeholders in code: a rounded rectangle of the asset's size in a muted colour with an even 3 px darker border on all sides and the `label` centred in it. It also builds a faded copy of every image using `fadedPixel` from Task 7. Worn-villager interims are additionally drawn 35% towards their faded copy so worn people are visibly paler even before real art exists.
+`npm run cut` also writes `public/available.json`: the list of asset ids present in `public/art/` and file names present in `public/audio/`. `loadArt` reads that list and requests only what it names, so nothing that is simply not made yet causes a failed request; a listed file that still fails to load (or a missing list) is treated as "not available" too. It builds placeholders in code: a rounded rectangle of the asset's size in a muted colour with an even 3 px darker border on all sides and the `label` centred in it. It also builds a faded copy of every image using `fadedPixel` from Task 7. Worn-villager interims are additionally drawn 35% towards their faded copy so worn people are visibly paler even before real art exists.
 
 `scripts/cut-sprites.mjs`: a port of the `sprites()` function in `spike/index.html` to Node with `sharp`. A table at the top lists each source sheet in `assets/generated/` and the ids it yields, left to right. It keys out magenta with the spike's exact test, splits the row into that many sprites, trims each, and writes `public/art/<id>.png`. Backgrounds are copied to `public/art/<id>.jpg` unchanged. A sheet listed but missing on disk is skipped with a printed note, not an error.
 
@@ -439,7 +445,7 @@ test('an unknown id is a programming error', () => { expect(() => resolve('nope'
 
 - [ ] **Step 2: Run to verify failure.** Run: `npm test -- manifest`. Expected: FAIL.
 - [ ] **Step 3: Implement `src/art/manifest.ts`.** Run: `npm test -- manifest`. Expected: PASS.
-- [ ] **Step 4: Implement `scripts/cut-sprites.mjs` and run it.** Run: `npm run cut`. Expected: `public/art/` contains `meadow.jpg`, `stall.jpg`, 8 `villager-N.png`, 4 `seller-*.png`, 6 `flower-N.png`; open three of the PNGs and confirm transparent backgrounds with no magenta fringe.
+- [ ] **Step 4: Implement `scripts/cut-sprites.mjs` and run it.** Run: `npm run cut`. Expected: `public/art/` contains `meadow.jpg`, `stall.jpg`, 8 `villager-N.png`, 4 `seller-*.png`, 6 `flower-N.png`; open three of the PNGs and confirm transparent backgrounds with no magenta fringe. `public/available.json` lists them.
 - [ ] **Step 5: Implement `src/art/loader.ts`.**
 - [ ] **Step 6: Write the "To generate" section of `assets/generated/prompts.md`.** One entry per missing sheet, in the spec's priority order (decay props, cart, street, worn villagers, critters, seller with empty basket and walk frames). Each entry gives: the output ids left to right, a plain description of what the image must show, and a ready-to-run prompt in the same form as the existing entries, ending with the shared style line. The worn-villagers entry is an edit of `villagers.jpg` and states the tone guard from the spec word for word: tired, pale, thinner, slumped, still smiling; no coughing, sores, collapse or visible pain.
 - [ ] **Step 7: Commit** with message `Add art manifest, sprite cutter and placeholders`.
@@ -474,7 +480,7 @@ export function bindInput(canvas: HTMLCanvasElement, current: () => Scene): { he
 
 `drawFaded` (the masked fade, replacing the spike's filter): draw `colour`; on a reused offscreen canvas, clear, fill with opaque white at alpha `amount`, then for each patch draw a radial gradient (white, alpha `strength` out to 55% of `PATCH_RADIUS`, falling to 0 at the edge); set `globalCompositeOperation = 'source-in'` and draw `faded` over it; draw that canvas onto `ctx`. `amount` is `1 - colourLevel`. `drawSpriteFaded` draws the colour sprite, then the faded sprite at alpha `amount`.
 
-Input: arrow keys and WASD give a held direction; Space, Enter and E call `scene.act()`; a pointer press (mouse or touch) calls `scene.walkTo` with game coordinates from `toGame`. Key repeat is ignored. `M` toggles mute (wired in Task 11).
+Input: arrow keys and WASD give a held direction; Space, Enter and E call `scene.act()`; a pointer press (mouse or touch) calls `scene.walkTo` with game coordinates from `toGame`. Key repeat is ignored. `M` toggles mute (wired in Task 11). Touch: the canvas has `touch-action: none`, the page does not scroll or zoom, and one tap produces exactly one `walkTo` (use pointer events, not both touch and mouse events).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -489,7 +495,7 @@ test('never out of range', () => { for (const v of [0, 255]) for (const c of fad
 - [ ] **Step 2: Run to verify failure.** Run: `npm test -- fade`. Expected: FAIL.
 - [ ] **Step 3: Implement `fade.ts`, `loop.ts` and `input.ts`.** Run: `npm test -- fade`. Expected: PASS.
 - [ ] **Step 4: Add a temporary viewer in `src/main.ts`:** draw the `meadow` background through `drawFaded` with `amount` from the URL parameter `?fade=` (0..1) and one patch at the centre.
-- [ ] **Step 5: Browser check.** Run `npm run dev`. At `?fade=0` the meadow is in full colour with one grey circle in the middle. At `?fade=0.53` and `?fade=1`, compare side by side with `spike/index.html?day=3` and `?day=5`: the overall greyness and darkness match by eye. Resize the window narrow and tall: the picture letterboxes, stays 16:9, and a click logged through `toGame` at the picture's corners reports about (0,0) and (1376,768). `grep -r "\.filter\s*=" src` finds nothing.
+- [ ] **Step 5: Browser check.** Run `npm run dev`. At `?fade=0` the meadow is in full colour with one grey circle in the middle. At `?fade=0.53` and `?fade=1`, compare side by side with `spike/index.html?day=3` and `?day=5`: the overall greyness and darkness match by eye. Resize the window narrow and tall: the picture letterboxes, stays 16:9, and a click logged through `toGame` at the picture's corners reports about (0,0) and (1376,768). In the browser's tablet emulation (landscape, touch), a tap walks once and the page does not scroll. `grep -r "\.filter\s*=" src` finds nothing.
 - [ ] **Step 6: Commit** with message `Add filter-free fade rendering, frame loop and input`.
 
 ---
@@ -517,8 +523,11 @@ export const VILLAGERS: number[];      // [0..7]
 
 `game.set` is the only way state changes; `main` implements it to store the state and (from Task 10) save it. Behaviour, all as in the spike unless stated:
 
-- Draw order: background through `drawFaded` with `amount = 1 - colourLevel(state)` and one patch per picked flower (`strength` rises 0 to 1 over `PATCH_FADE_SECONDS` from the moment of the pick; flowers picked on earlier days are at 1); then decay overlays for every `DECAY_SPOTS` entry where `isRunDown` is true, drawn with `drawSpriteFaded` at the same amount as the ground under them; then y-sorted flowers, cart and seller; then every occluder whose `baseY` is below her feet, redrawn from the background (through the same fade) clipped to its polygon; then the basket contents.
-- Flowers and the seller are never faded. The cart is never faded.
+- Draw order: background through `drawFaded` with `amount = 1 - colourLevel(state)` and one patch per picked flower (`strength` rises 0 to 1 over `PATCH_FADE_SECONDS` from the moment of the pick; flowers picked on earlier days are at 1); then decay overlays for every `DECAY_SPOTS` entry where `isRunDown` is true, drawn with `drawSpriteFaded` at the same amount as the ground under them; then y-sorted flowers, cart and seller; then the basket contents. To hide her behind things: the background plus decay overlays are composed once per change into a cached "ground" canvas; after the seller is drawn, every occluder whose `baseY` is below her feet **and** whose polygon overlaps her sprite's rectangle is redrawn from that ground canvas, clipped to the polygon intersected with her rectangle. Decay on roofs therefore stays visible, and flowers, which are never placed under an occluder (add the occluder polygons' bounding boxes to `NO_PLANT`), are never covered.
+- Flowers and the seller are never faded. The cart is never faded. The cart is `cart-closed` at meadow size on `CART_SPOT`, y-sorted with her and the flowers by its base.
+- The seller uses the `seller-empty-*` and `seller-walk-*` ids.
+- Teaching without text: unpicked flowers sway gently (a few degrees, each on its own rhythm) and the mouse cursor becomes a pointer while over one; elsewhere it is the default arrow. Nothing else hints.
+- In development, `?day=N` (1 to 6) starts from a made-up state in which a seeded choice of flowers was picked on each earlier day; `main` builds it with the real `pick`, `openShop`, `serveNext`, `closeShop` and `nextMorning` functions. Tasks 8 to 10 use it for their later-day checks.
 - Walking uses `step` with the held direction, or towards a `walkTo` target. `act()` picks the nearest unpicked flower within `PICK_RADIUS`. `walkTo` on a flower walks beside it then picks it. Every pick goes through `pick()` and `game.set`.
 - When the state's phase becomes `'return'`, control is removed, she walks to `START`, and `events.onReturned()` fires once.
 - The basket is shown as the heads of the flowers picked today, grouped at the bottom right. No basket graphic with a count, no number.
@@ -528,7 +537,7 @@ export const VILLAGERS: number[];      // [0..7]
 - [ ] **Step 1: Implement `src/content/names.ts` and `src/scenes/meadow.ts`;** point `src/main.ts` at a meadow scene with a new game already past `arrive`, removing the Task 7 viewer.
 - [ ] **Step 2: Add a `?debug` overlay** (URL parameter) that outlines `SOLIDS`, `NO_PLANT`, `OCCLUDERS`, `DECAY_SPOTS` (labelled by kind) and each flower's `PATCH_RADIUS`. Use it to correct the Task 4 map data against the picture; rerun `npm test` after any change.
 - [ ] **Step 3: Browser check.** She walks with keys and by clicking; cannot enter the pond, fence, rocks, cottage walls or tree trunks; walks behind tree crowns and roof edges and is hidden by them; can reach each cottage door. Picking a flower removes it for good and the ground around it greys over about two seconds. The sixth pick takes control away and she walks to the cart on her own. Nothing on screen is a number or a word.
-- [ ] **Step 4: Browser check of disrepair.** Temporarily start from a state on day 3 whose flowers nearest the left cottage were picked on days 1 and 2: the left cottage's windows, door and roof show decay placeholders and the far-right cottage shows none.
+- [ ] **Step 4: Browser check of disrepair.** Pick six flowers near the left cottage on day 1 (finish the day once Task 10 exists; until then use `?day=2` and compare the picked flowers' positions under `?debug`): decay placeholders appear only at spots within reach of flowers picked on earlier days, and spots far from every picked flower show none. Walk behind a decayed roof: the decay stays drawn.
 - [ ] **Step 5: Commit** with message `Add meadow scene with picking, local greying and disrepair`.
 
 ---
@@ -611,8 +620,8 @@ export function playEnding(game: Game): Promise<void>;   // card "There are no m
 
 Flow in `main.ts`:
 
-- Boot: `?reset` clears the save. `restore()`; if null, `newGame(placeFlowers(5))`.
-- `'arrival'` on a fresh game: wait for the first key or pointer press (it also unlocks sound), show the title "The Flower Shop" for 5 s, run `meadow.playArrival`, then `arrive`. A restored `'arrival'` skips straight to `arrive`.
+- Boot: in development only, `?reset` clears the save and `?day=N` replaces it. `restore()`; if null, `newGame(placeFlowers(5))`.
+- `'arrival'` on a fresh game: wait for the first key or pointer press (it also unlocks sound), show the title "The Flower Shop" for 5 s, run `meadow.playArrival`, then `arrive`. A fresh game is saved as soon as that first press happens, so a reload during the arrival counts it as seen: a restored `'arrival'` skips straight to `arrive`.
 - `'morning'`: meadow, she stands at `START`, awning folded (`cart-closed`).
 - `'return'` reached: `dusk(true)`, switch to street, `dusk(false)`.
 - Street closed: `dusk(true)`, `nextMorning`, switch scene, `dusk(false)`. The colour level therefore changes only while dark. A restored `'evening'` runs `nextMorning` immediately.
@@ -652,11 +661,11 @@ export function setAmbient(volume: number): void;    // 0..1, cross-fades over 3
 export function toggleMute(): void;
 ```
 
-Butterflies wander on slow looping curves over the whole scene, flapping between two frames, in both scenes, `butterflyCount(day)` of them. The cat appears only on the street when `catPresent(day)`: it walks along the far edge of the road, sits for 6 to 12 s, walks on, and never crosses the queue. Wildlife is drawn in full colour and is simply absent on later days. The synthesised sounds are ported from the spike. The ambient loop plays `audio/ambient.ogg` if that file exists and is silent if it does not; `setAmbient(ambientVolume(day))` is called each morning. `M` toggles mute.
+Butterflies wander on slow looping curves over the whole scene, flapping between two frames, in both scenes, `butterflyCount(day)` of them. The cat appears only on the street when `catPresent(day)`: it walks along the far edge of the road, sits for 6 to 12 s, walks on, and never crosses the queue. Wildlife is drawn in full colour and is simply absent on later days. The synthesised sounds are ported from the spike. The ambient loop plays `audio/ambient.mp3` (a format every target browser plays) if `available.json` lists it and is silent, with no request made, if it does not; `setAmbient(ambientVolume(day))` is called each morning. `M` toggles mute.
 
 - [ ] **Step 1: Implement both modules and wire them in.**
 - [ ] **Step 2: Browser check.** Day 1: six butterfly placeholders drifting in the meadow and on the street, a cat placeholder that walks and sits. Day 3: two butterflies, cat present. Day 4: neither. Mumbles while lines type, a chime on each sale, `M` silences everything, and the console shows no error for the missing ambient file.
-- [ ] **Step 3: Ask the owner** to approve one CC0 birdsong loop (show source and licence) before downloading it to `public/audio/ambient.ogg`. If not approved today, leave it absent and note it in the hand-off.
+- [ ] **Step 3: Ask the owner** to approve one CC0 birdsong loop (show source and licence) before downloading it to `public/audio/ambient.mp3` (convert if the source is another format), with a `public/audio/ambient.txt` beside it recording the source address, author and licence; rerun `npm run cut` so it is listed. If not approved today, leave it absent and note it in the hand-off.
 - [ ] **Step 4: Commit** with message `Add butterflies, cat and sound`.
 
 ---
@@ -701,11 +710,11 @@ test('lines are short', () => { for (const l of all) expect(l.length).toBeLessTh
 
 - [ ] **Step 1: Update the game design document** where it disagrees with the spec: perspective is top-down, not isometric; the afternoon is a flower cart; two people always go without; disrepair follows the picking; the town's life thins out; the ending has a held last morning and a title card; the book appears only at the end.
 - [ ] **Step 2: Write `CLAUDE.md`** (under 40 lines): what the game is in two sentences, the north-star sentence, "read `docs/00.design_pillars.md` and `docs/00.forbidden_features.md` before changing behaviour or text", the commands (`npm run dev`, `test`, `build`, `cut`), where art comes from (`assets/generated/prompts.md`), and the rule that no on-screen numbers, hints or explanations may be added. Delete `docs/00.system_prompt.md`.
-- [ ] **Step 3: Write `readme.md`:** how to run, test, build and add art; how to reset a save (`?reset`).
+- [ ] **Step 3: Write `readme.md`:** how to run, test, build and add art; the development-only parameters (`?reset`, `?day=N`, `?debug`) and that the built site ignores them.
 - [ ] **Step 4: Add the Pages workflow.** On push to `main`: check out, set up Node 22, `npm ci`, `npm test`, `npm run build:dist`, upload `dist/` as the Pages artifact, deploy. Use GitHub's official `configure-pages`, `upload-pages-artifact` and `deploy-pages` actions at their current major versions (check each action's README; do not guess). Enabling Pages on the repository is the owner's step; say so in the hand-off.
 - [ ] **Step 5: Point `.claude/launch.json` at `npm run dev`** on Vite's port.
-- [ ] **Step 6: Full play-through** from `?reset` to the dark screen in the built site (`npm run build`, then serve `release/` from a sub-folder path to prove relative paths work). Then answer the four questions in section 7 of `docs/00.forbidden_features.md`; all four must be "no". Confirm by searching the page during play that no digit is ever shown.
-- [ ] **Step 7: Delete `spike/`** once the play-through matches it, and remove `?debug`'s default-on state if any (the parameter itself may stay).
+- [ ] **Step 6: Full play-through** from `?reset` to the dark screen in the built site (`npm run build`, then serve `release/` from a sub-folder path to prove relative paths work). Then answer the four questions in section 7 of `docs/00.forbidden_features.md`; all four must be "no". Confirm by searching the page during play that no digit is ever shown (placeholder labels excepted), and that `?reset` and `?day=5` do nothing on the built site. List in the hand-off every asset still showing as a placeholder or interim.
+- [ ] **Step 7: Delete `spike/`** once the play-through matches it, and update `assets/generated/prompts.md` if it refers to the spike.
 - [ ] **Step 8: Commit** with message `Update documents, add Pages workflow, remove spike`.
 
 ---
