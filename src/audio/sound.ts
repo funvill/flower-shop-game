@@ -138,7 +138,6 @@ async function applyAmbient(): Promise<void> {
   }
 }
 
-/** M: silences every sound, or brings them back. */
 /** Whether the player turned the sound off on an earlier visit. */
 function savedMute(): boolean {
   try { return globalThis.localStorage?.getItem(MUTE_KEY) === '1'; } catch { return false; }
@@ -165,4 +164,5 @@ export function setMuted(next: boolean): void {
 /** `hear` is called each time the sound is turned off or on, by the M key or the about panel. */
 export function onMuteChange(hear: (muted: boolean) => void): void { muteHeard.push(hear); }
 
+/** M: silences every sound, or brings them back. */
 export function toggleMute(): void { setMuted(!muted); }
