@@ -62,12 +62,14 @@ export const ASSETS: AssetDef[] = [
   // The gifts left on her cart, named once in src/story/script.ts: each person's small gift, then their treasured thing.
   ...GIFTS.map(({ id, label }) => sprite(`gift-${id}`, 64, 64, label)),
 
-  // At the owned three (src/world/meadow.ts OWNED), drawn at the meadow's size: Margaret's grave stone, Peter's mother's
-  // window box, and Lucy's patch: seeded until her flower blooms, then bare (under it, and after it is picked).
+  // At the owned three (src/world/meadow.ts OWNED), drawn at the meadow's size: Sara's grave stone, the
+  // window box at Mary's, and Lucy's patch: seeded until her flower blooms, then bare (under it, and after it is picked).
   sprite('prop-grave', 34, 44, 'grave'),
   sprite('prop-box', 62, 22, 'window box'),
   sprite('prop-patch-0', 64, 28, 'seeds'),
   sprite('prop-patch-1', 64, 28, 'patch'),
+  // Peter's bee hive, beside where he stands in the meadow (TownMap.hive); its bees are drawn in code.
+  sprite('prop-hive', 44, 50, 'bee hive'),
 
   // The book's botanical plates, one per flower, cut from one 3 by 2 sheet; until then the pixel flowers.
   ...FLOWER_NAMES.map((name, i) => sprite(`plate-${i}`, PLATE_W, PLATE_H, `${name} plate`, `flower-${i}`)),

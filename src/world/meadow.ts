@@ -15,7 +15,7 @@ export type DecayKind = 'window' | 'door' | 'roof' | 'fence' | 'pond' | 'path' |
  */
 export interface DecaySpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; ax: number; ay: number; }
 
-/** A flower whose place belongs to someone: Lucy's patch, Margaret's grave (John's), Peter's mother's window box. */
+/** A flower whose place belongs to someone: Lucy's patch, Sara's grave (John's), the window box at Mary's. */
 export interface OwnedSpot { kind: 'patch' | 'grave' | 'box'; x: number; y: number; person: PersonId; }
 
 /** Where one of the eight spends the morning, and the door they go in by when the grey reaches them. */
@@ -32,6 +32,10 @@ const PLANT_BOUNDS: Rect = [30, 232, 1346, 756];
 const CART_SPOT = { x: 830, y: 440 };
 const CART_SOLID: Rect = [765, 410, 895, 446];
 const START = { x: 940, y: 446 };
+
+/** Peter's bee hive (base centre), right of where he stands, between two flowers and clear of both in every town. */
+const HIVE = { x: 1322, y: 376 };
+const HIVE_SOLID: Rect = [1304, 360, 1340, 376];
 
 const SOLIDS: Rect[] = [
   [95, 395, 328, 548],    // pond (must stay first)
@@ -51,6 +55,7 @@ const SOLIDS: Rect[] = [
   [898, 112, 952, 158],   // trunk, tree between blue and yellow
   [1262, 40, 1300, 80],   // trunk, upper tree far right
   [1330, 140, 1376, 185], // trunk, lower tree far right
+  HIVE_SOLID,             // Peter's bee hive
   CART_SOLID,             // the parked cart (must stay last)
 ];
 
@@ -154,8 +159,8 @@ const POND = { x: 372, y: 470 };
  */
 const OWNED: OwnedSpot[] = [
   { kind: 'patch', x: 1182, y: 250, person: 0 },   // Lucy's, on the grass right of the yellow cottage's door
-  { kind: 'grave', x: 330, y: 660, person: 5 },    // Margaret's, in open grass below the pond, left of the path
-  { kind: 'box', x: 788, y: 236, person: 3 },      // under the blue cottage's right window, at the foot of the wall
+  { kind: 'grave', x: 330, y: 660, person: 5 },    // Sara's, in open grass below the pond, left of the path
+  { kind: 'box', x: 788, y: 236, person: 6 },      // Mary's, under the blue cottage's right window, at the foot of the wall
 ];
 
 /** In front of each cottage's door, just below the wall base (the door decay spots' anchors at y 236 touch the wall). */
@@ -170,10 +175,10 @@ const POSTS: Post[] = [
   { person: 0, x: 1220, y: 256, door: DOOR.yellow },   // Lucy, kneeling at her patch
   { person: 1, x: 368, y: 478, door: DOOR.blue },      // Rose, at her easel, facing the pond
   { person: 2, x: 300, y: 250, door: DOOR.red },       // Tom, on the red doorstep with his fiddle
-  { person: 3, x: 1265, y: 370, door: DOOR.blue },     // Peter, among the top-right flowers, near his bees
+  { person: 3, x: 1265, y: 370, door: DOOR.blue },     // Peter, among the top-right flowers, beside his hive
   { person: 4, x: 356, y: 566, door: DOOR.yellow },    // Anne, just below Rose, by the pond (clear of the cart's road in)
   { person: 5, x: 470, y: 250, door: DOOR.red },       // John, at the red cottage's far side, winding his watch
-  { person: 6, x: 555, y: 254, door: DOOR.blue },      // Mary, on the bench towards the blue door, knitting
+  { person: 6, x: 555, y: 254, door: DOOR.blue },      // Mary, on the bench towards the blue door, knitting booties
   { person: 7, x: 368, y: 262, door: DOOR.yellow },    // Sally, beside Tom
 ];
 
@@ -183,5 +188,5 @@ export const TOWN_A: TownMap = {
   walkBounds: WALK_BOUNDS, plantBounds: PLANT_BOUNDS, solids: SOLIDS, noPlant: NO_PLANT,
   decaySpots: DECAY_SPOTS, occluders: OCCLUDERS,
   cartSpot: CART_SPOT, cartSolid: CART_SOLID, start: START,
-  arrivalPath: ARRIVAL_PATH, pond: POND, owned: OWNED, posts: POSTS,
+  arrivalPath: ARRIVAL_PATH, pond: POND, hive: HIVE, owned: OWNED, posts: POSTS,
 };

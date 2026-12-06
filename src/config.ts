@@ -119,6 +119,7 @@ export const PAGE_TURN_VOLUME = 0.05; // a page of the book turning
 export const SOUND_REACH = {          // px from its place at which a layer can no longer be heard; full within a quarter of it
   fiddle: 420, needles: 260, singing: 340, murmur: 300, ticking: 90, bees: 320, water: 380, cat: 360,
 };
+export const BEES_MAX = 6;            // bees drawn round Peter's hive at most (two for each flower still near it)
 export const BEES_NEAR = 250;         // px round Peter's post: the bees stay while any flower but Lucy's stands this near
 export const SINGING_DAYS = 3;        // Lucy sings at her patch on days one to this
 export const BELL_DAYS = 3;           // the far-off bell rings on days one to this

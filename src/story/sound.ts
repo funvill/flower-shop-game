@@ -5,7 +5,7 @@
  * Peter's hives. Pure: src/audio/layers.ts plays what this says.
  */
 import { DAYS, TOTAL, BEES_NEAR, BELL_DAYS, CAT_BEHIND, CART_SOUND, LUCY_FLOWER, SINGING_DAYS, SOUND_REACH } from '../config';
-import type { GameState } from '../state/game';
+import type { Flower, GameState } from '../state/game';
 import { ambientVolume, catCount } from '../state/rules';
 import type { TownMap } from '../world/towns';
 import { bubblesFor, hasTreasure, hush, outToday } from './story';
@@ -67,8 +67,7 @@ export function sourcesFor(s: GameState, map: TownMap): Source[] {
     out.push(at('murmur', { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 }));
   }
 
-  const peter = map.posts.find(p => p.person === PETER);
-  const nearHives = peter ? s.flowers.filter(f => f.id !== LUCY_FLOWER && f.pickedDay === null && Math.hypot(f.x - peter.x, f.y - peter.y) <= BEES_NEAR) : [];
+  const nearHives = beeFlowers(s, map);
   if (nearHives.length) {
     out.push(at('bees', { x: nearHives.reduce((t, f) => t + f.x, 0) / nearHives.length, y: nearHives.reduce((t, f) => t + f.y, 0) / nearHives.length }));
   }
@@ -80,6 +79,16 @@ export function sourcesFor(s: GameState, map: TownMap): Source[] {
 
   if (s.day <= BELL_DAYS) out.push(everywhere('bell'));
   return out;
+}
+
+/**
+ * The flowers Peter's bees still work: every one but Lucy's standing within BEES_NEAR of where he stands, on a day
+ * there are flowers. With none, the bees are gone: no hum, and none drawn round the hive.
+ */
+export function beeFlowers(s: GameState, map: TownMap): Flower[] {
+  const peter = map.posts.find(p => p.person === PETER);
+  if (!peter || s.day < 1 || s.day >= DAYS || hush(s)) return [];
+  return s.flowers.filter(f => f.id !== LUCY_FLOWER && f.pickedDay === null && Math.hypot(f.x - peter.x, f.y - peter.y) <= BEES_NEAR);
 }
 
 /** How loud `source` is for someone at `listener`: 1 within a quarter of its reach, falling evenly to 0 at its reach; 1 everywhere for a source with no place. */

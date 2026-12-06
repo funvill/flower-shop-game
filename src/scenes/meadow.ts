@@ -33,7 +33,8 @@ import { greyCores } from '../world/posts';
 import { drawBubble } from '../ui/bubble';
 import { pluck } from '../audio/sound';
 import { tickLayers } from '../audio/layers';
-import { levelsFor } from '../story/sound';
+import { levelsFor, beeFlowers } from '../story/sound';
+import { drawBees } from '../life/bees';
 import { DEBUG } from '../debug';
 
 export interface Game {
@@ -358,6 +359,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       folk.forEach((p, i) => items.push({ y: p.y, draw: () => drawPerson(ctx, p, i, t, faded) }));
       items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
       butterflies.draw(ctx, game.art);
+      drawBees(ctx, map().hive, beeFlowers(s, map()), t);
       if (mode.kind !== 'arrival') for (const p of folk) if (p.bubble) drawBubble(ctx, p.bubble, p.x, p.y - personSize(p.person).h + 4, p.alpha);
       drawGathered(ctx);
       if (DEBUG) drawDebug(ctx);

@@ -2,13 +2,14 @@ import { townMap, mirrorMap, TOWNS } from '../src/world/towns';
 import { placeFlowers, FLOWER_H, SELLER_H, CART_PAD_SIDES, CART_PAD_TOP } from '../src/world/placement';
 import { blocked, step } from '../src/world/movement';
 import { newGame, nextTown, finish, leave } from '../src/state/game';
-import { W, FLOWER_SEED, FLOWER_SPACING, LUCY_FLOWER, PATCH_RADIUS } from '../src/config';
+import { W, BEES_NEAR, FLOWER_SEED, FLOWER_SPACING, LUCY_FLOWER, PATCH_RADIUS } from '../src/config';
+import { CAST } from '../src/story/script';
 for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   const m = townMap(t), f = placeFlowers(FLOWER_SEED + t, m);
   // The owned three are placed by hand on their own points, which may lie on the coarse no-plant ground; never on blocked ground.
   test('thirty flowers, none blocked, none but the owned three on no-plant ground', () => { expect(f).toHaveLength(30); for (const x of f) { expect(blocked(x.x, x.y, m)).toBe(false); if (x.id >= 3) expect(m.noPlant.some(r => x.x > r[0] && x.x < r[2] && x.y > r[1] && x.y < r[3])).toBe(false); } });
   test('three owned places: Lucy\'s patch, John\'s grave for Margaret, Peter\'s window box', () => {
-    expect(m.owned.map(o => [o.kind, o.person])).toEqual([['patch', 0], ['grave', 5], ['box', 3]]);
+    expect(m.owned.map(o => [o.kind, o.person])).toEqual([['patch', 0], ['grave', 5], ['box', 6]]);
   });
   test('the owned three are flowers 0, 1 and 2, on their points', () => { expect(f.slice(0, 3).map(x => [x.id, x.x, x.y])).toEqual(m.owned.map((o, i) => [i, o.x, o.y])); });
   test('five of each type, types cycling by id', () => { for (let k = 0; k < 6; k++) expect(f.filter(x => x.type === k)).toHaveLength(5); for (const x of f) expect(x.type).toBe(x.id % 6); });
@@ -70,4 +71,16 @@ const TOWN_0_LAYOUT = [
 ];
 test('town 0 keeps its pinned flower layout', () => {
   expect(placeFlowers(FLOWER_SEED, townMap(0))).toEqual(TOWN_0_LAYOUT.map(([x, y], id) => ({ id, x, y, type: id % 6, pickedDay: null, pickedSlot: null })));
+});
+
+for (let t = 0; t < TOWNS; t++) test(`town ${t}: Peter's hive stands on solid ground beside him, on no flower`, () => {
+  const m = townMap(t), peter = m.posts.find(p => p.person === CAST.find(c => c.treasure === 'honey')!.id)!;
+  const foot = m.solids.find(r => m.hive.x > r[0] && m.hive.x < r[2] && m.hive.y >= r[1] && m.hive.y <= r[3]);
+  expect(foot).toBeDefined();
+  expect(Math.hypot(m.hive.x - peter.x, m.hive.y - peter.y)).toBeLessThanOrEqual(BEES_NEAR / 2);
+  expect(blocked(peter.x, peter.y, m)).toBe(false);
+  // No flower stands in the hive or just in front of it (the hive is 44 wide and 50 high, on its base).
+  for (const f of placeFlowers(FLOWER_SEED + t, m)) {
+    expect(Math.abs(f.x - m.hive.x) < 40 && f.y > m.hive.y - 40 && f.y < m.hive.y + 30, `flower ${f.id}`).toBe(false);
+  }
 });

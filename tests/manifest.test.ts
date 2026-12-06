@@ -31,8 +31,8 @@ test('every gift in the script, and every treasured thing, has a picture', () =>
   expect(ASSETS.filter(a => a.id.startsWith('gift-')).map(a => a.id).sort()).toEqual(GIFTS.map(g => `gift-${g.id}`).sort());
 });
 
-test('props for the owned places: a grave stone, a window box, and Lucy\'s patch seeded then bare (no sprout stage)', () => {
+test("props: a grave stone, a window box, Lucy's patch seeded then bare (no sprout stage), and the bee hive", () => {
   expect(ASSETS.filter(a => a.id.startsWith('prop-')).map(a => [a.id, a.label])).toEqual([
-    ['prop-grave', 'grave'], ['prop-box', 'window box'], ['prop-patch-0', 'seeds'], ['prop-patch-1', 'patch'],
+    ['prop-grave', 'grave'], ['prop-box', 'window box'], ['prop-patch-0', 'seeds'], ['prop-patch-1', 'patch'], ['prop-hive', 'bee hive'],
   ]);
 });

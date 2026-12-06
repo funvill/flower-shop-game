@@ -13,6 +13,8 @@ export interface TownMap {
   arrivalPath: [number, number][];
   /** Where the pond's water is heard from: standable ground at its edge. */
   pond: { x: number; y: number };
+  /** Peter's bee hive: the centre of its base. One of `solids` covers its foot. */
+  hive: { x: number; y: number };
   /** Exactly three, in the order patch, grave, box: flowers 0, 1 and 2 stand on these points. */
   owned: OwnedSpot[];
   /** Eight, one per person: where they stand in the morning and the door they go in by. */
@@ -38,6 +40,7 @@ export function mirrorMap(m: TownMap, background: string): TownMap {
     start: flipPoint(m.start),
     arrivalPath: m.arrivalPath.map(([x, y]): [number, number] => [flipX(x), y]),
     pond: flipPoint(m.pond),
+    hive: flipPoint(m.hive),
     owned: m.owned.map(o => ({ ...o, x: flipX(o.x) })),
     posts: m.posts.map(p => ({ ...p, x: flipX(p.x), door: flipPoint(p.door) })),
   };

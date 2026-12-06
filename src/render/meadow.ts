@@ -156,13 +156,14 @@ export function createGround(art: Art): {
   };
 }
 
-/** The grave stone stands behind its flower, the window box in front of its stems; both stay, empty, once it is picked. */
+/** The grave stone stands behind its flower, the window box in front of its stems; both stay, empty, once it is picked. And Peter's hive. */
 export function ownedProps(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, amount: number, ps: Patch[]): Item[] {
   const items: Item[] = [];
   for (const o of m.owned) {
     if (o.kind === 'grave') items.push({ y: o.y - 1, draw: () => drawProp(ctx, art, 'prop-grave', o.x, o.y - 4, amount, ps) });
     if (o.kind === 'box') items.push({ y: o.y + 1, draw: () => drawProp(ctx, art, 'prop-box', o.x, o.y + 4, amount, ps) });
   }
+  items.push({ y: m.hive.y, draw: () => drawProp(ctx, art, 'prop-hive', m.hive.x, m.hive.y, amount, ps) });
   return items;
 }
 
