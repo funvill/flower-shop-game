@@ -18,8 +18,13 @@
   #say { position: absolute; left: 15%; right: 15%; bottom: 3%; min-height: 2.9em; padding: .8em 1.1em;
          background: #fff6e0; border: .18em solid #5a4332; border-radius: .5em; color: #3f3027;
          font-size: min(1.15em, 1.9cqw); font-weight: bold; line-height: 1.4; box-shadow: 0 .25em 0 #0003;
-         opacity: 0; transition: opacity .4s; pointer-events: none; }
+         opacity: 0; transition: opacity .4s; pointer-events: none; display: flex; align-items: center; gap: .9em; }
   #say.on { opacity: 1; }
+  /* The speaker's head, on the left of the box. */
+  #say-face { flex: none; width: 3.4em; height: 3.4em; background: #f1e3c4; border: .14em solid #5a4332;
+              border-radius: .4em; image-rendering: pixelated; }
+  #say-face[hidden] { display: none; }
+  #say-text { flex: 1; }
 
   #dusk { position: absolute; inset: 0; background: #17152a; opacity: 0; transition: opacity 2.4s; pointer-events: none; }
   #dusk.on { opacity: 1; pointer-events: auto; }
@@ -104,7 +109,7 @@
 <body>
 <div id="stage">
   <canvas id="cv" width="1376" height="768"></canvas>
-  <div id="say"></div>
+  <div id="say"><canvas id="say-face" width="96" height="96" hidden></canvas><span id="say-text"></span></div>
   <div id="dusk"></div>
   <div id="card"></div>
   <div id="book"></div>

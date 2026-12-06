@@ -114,19 +114,21 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       if (!alive()) return;
 
       const selling = s.basket.length > 0;
+      // The speaker's head goes in the dialogue box: the villager as they look today, or her.
+      const face = game.art.get(isWorn(p.v, s.day) ? `villager-worn-${p.v}` : `villager-${p.v}`);
       if (selling) {
-        await say(thanks[i % thanks.length], PITCH[p.v]);
+        await say(thanks[i % thanks.length], PITCH[p.v], face);
       } else {
         // Nothing changes in the state until after the villager's answer, so a reload replays all of this.
         const j = Math.max(0, i - PER_DAY);
         speaking = true;
-        await say(apologies[j % apologies.length], SELLER_PITCH);
+        await say(apologies[j % apologies.length], SELLER_PITCH, game.art.get('seller-concerned-front'));
         speaking = false;
         if (!alive()) return;
         p.sad = HAPPY_SECONDS;
         await wait(SAD_BEAT);
         if (!alive()) return;
-        await say(noneLeft[j % noneLeft.length], PITCH[p.v]);
+        await say(noneLeft[j % noneLeft.length], PITCH[p.v], face);
       }
       if (!alive()) return;
 
