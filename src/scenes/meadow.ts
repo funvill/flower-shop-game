@@ -11,7 +11,8 @@ import { pick, type GameState, type Flower } from '../state/game';
 import { butterflyCount, colourLevel, isRunDown, isWorn } from '../state/rules';
 import type { Rect } from '../world/meadow';
 import { townMap, type TownMap } from '../world/towns';
-import { blocked, step, FEET_HALF_WIDTH, FEET_DEPTH } from '../world/movement';
+import { step, FEET_HALF_WIDTH, FEET_DEPTH } from '../world/movement';
+import { findPath, besideFlower } from '../world/path';
 import type { Art } from '../art/loader';
 import { drawFaded, drawSpriteFaded, type Patch } from '../render/fade';
 import { toGame, type Scene } from '../render/loop';
@@ -42,7 +43,6 @@ const SELLER_H = 108, FLOWER_H = 56, CART_W = 150, CART_H = 135;
 const WALK_FPS = 7, BOB = 5, SHADOW_RX = 26, SHADOW_RY = 8;
 const SWAY_RADIANS = 3 * Math.PI / 180;
 const HIT_HALF_WIDTH = 30, HIT_ABOVE = 62, HIT_BELOW = 12;   // a flower's clickable box around its base
-const BESIDE_FLOWER = { dx: 26, dy: 8 };
 const STUCK_SECONDS = 0.4, STUCK_SHARE = 0.3;
 const RETURN_PAUSE = 0.5, RETURN_GIVE_UP = 20;   // she also waits for the last flower to land
 const ARRIVAL_TRAVEL = 10, ARRIVAL_PARKED = 10.6, ARRIVAL_UNFOLD = 11.3, ARRIVAL_TOTAL = 12.3;   // parked, awning unfolded, she steps away
@@ -56,7 +56,6 @@ const GATHERED_SLOTS: Point[] = [              // base centres
   { x: 1213, y: 92 }, { x: 1247, y: 92 }, { x: 1281, y: 92 },
 ];
 const FLIGHT_SECONDS = 0.6, FLIGHT_ARC = 0.18;  // a pick's flight up to its place; the arc's rise, as a share of the distance
-const PATH_CELL = 12;
 const BUTTERFLY_SEED = 301;                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, below the dialogue box
 const STROLLER_H = 100, STROLLER_BOB = 3;    // drawn small: she is 108
@@ -84,68 +83,6 @@ function groundFadeAt(x: number, y: number, amount: number, patches: Patch[]): n
     clear *= 1 - Math.min(1, Math.max(0, p.strength)) * falloff;
   }
   return 1 - clear;
-}
-
-const segmentClear = (a: Point, b: Point, m: TownMap) => {
-  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4));
-  for (let i = 1; i <= n; i++) if (blocked(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, m)) return false;
-  return true;
-};
-
-const cols = Math.ceil(W / PATH_CELL), rows = Math.ceil(H / PATH_CELL);
-const centre = (i: number): Point => ({ x: (i % cols) * PATH_CELL + PATH_CELL / 2, y: Math.floor(i / cols) * PATH_CELL + PATH_CELL / 2 });
-const openCellsOf = new Map<TownMap, Uint8Array>();   // per town: which grid cells she can stand in; a map never changes
-
-/**
- * A walkable route from `from` towards `to` around everything solid (grid search, then
- * straightened). When `to` is blocked (a click on the pond), it ends at the nearest open ground.
- */
-function findPath(from: Point, to: Point, m: TownMap): Point[] {
-  if (!blocked(to.x, to.y, m) && segmentClear(from, to, m)) return [to];
-  let open = openCellsOf.get(m);
-  if (!open) {
-    open = new Uint8Array(cols * rows);
-    for (let i = 0; i < open.length; i++) { const c = centre(i); open[i] = blocked(c.x, c.y, m) ? 0 : 1; }
-    openCellsOf.set(m, open);
-  }
-  const nearestOpen = (p: Point) => {
-    let best = -1, bestD = Infinity;
-    for (let i = 0; i < open.length; i++) if (open[i]) { const c = centre(i), d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bestD) { bestD = d; best = i; } }
-    return best;
-  };
-  const start = nearestOpen(from), goal = nearestOpen(to);
-  if (start < 0 || goal < 0) return [to];
-  const end = blocked(to.x, to.y, m) ? centre(goal) : to;
-  const prev = new Int32Array(open.length).fill(-1);
-  prev[start] = start;
-  const queue = [start];
-  for (let q = 0; q < queue.length && prev[goal] < 0; q++) {
-    const i = queue[q], c = i % cols, r = Math.floor(i / cols);
-    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-      if (!dr && !dc) continue;
-      const nc = c + dc, nr = r + dr;
-      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
-      const j = nr * cols + nc;
-      if (!open[j] || prev[j] >= 0) continue;
-      if (dr && dc && (!open[r * cols + nc] || !open[nr * cols + c])) continue;   // no cutting corners
-      prev[j] = i;
-      queue.push(j);
-    }
-  }
-  if (prev[goal] < 0) return [end];
-  const cells: Point[] = [];
-  for (let i = goal; i !== start; i = prev[i]) cells.unshift(centre(i));
-  cells.push(end);
-  const route: Point[] = [];
-  let at = from;
-  for (let i = 0; i < cells.length;) {
-    let j = cells.length - 1;
-    while (j > i && !segmentClear(at, cells[j], m)) j--;
-    route.push(cells[j]);
-    at = cells[j];
-    i = j + 1;
-  }
-  return route;
 }
 
 /** Point `distance` along a polyline. */
@@ -518,7 +455,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     walkTo(x, y) {
       if (!interactive()) return;
       const f = flowerAt(x, y);
-      const goal = f ? { x: f.x + BESIDE_FLOWER.dx, y: f.y + BESIDE_FLOWER.dy } : { x, y };
+      const goal = f ? besideFlower(f) : { x, y };
       target = { path: findPath(pos, goal, map()), stuck: 0, flower: f ? f.id : null };
     },
 
