@@ -73,7 +73,7 @@ export function sourcesFor(s: GameState, map: TownMap): Source[] {
   }
 
   out.push(at('water', map.pond));
-  if (frogOut(s.day)) out.push(at('frog', map.pond));
+  if (frogOut(s.day)) out.push(at('frog', map.frog));
 
   const red = map.posts.find(p => CAST[p.person].home === 'red');
   if (red && catCount(s.day) > 0) out.push(at('cat', { x: red.door.x, y: red.door.y - CAT_BEHIND }));

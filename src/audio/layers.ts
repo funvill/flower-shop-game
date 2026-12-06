@@ -1,8 +1,8 @@
 /**
  * The town's sound, played as layers that each cross-fade to the level they
  * are given (src/story/sound.ts says which are alive and how near she is).
- * The wind, the far-off bell, the ticking watch, the bees and the frog are
- * made here in code. The birdsong and the six recorded layers play from files,
+ * The wind, the far-off bell, the ticking watch, the bees (a drone and a
+ * "bzz bzz" over it) and the frog are made here in code. The birdsong and the six recorded layers play from files,
  * and only from files that `available.json` lists: a missing one is never
  * asked for. The birdsong without its file stays silent; each of the six
  * without its file is made here instead, by a stand-in in code (the pond, the
@@ -17,10 +17,12 @@
  * is wanted and the context is running (it sleeps while the page is hidden),
  * and never the next before the last has finished and rested, so none ever
  * pile up. One already playing when its layer goes quiet plays out into the
- * faded gain.
+ * faded gain. A layer marked `prompt` (the fiddle, the frog) makes its first
+ * sound as she comes near enough to hear it well, instead of whenever its
+ * rest happens to end: walk up to the frog and it croaks.
  */
 import { availableAudio } from '../art/loader';
-import { BELL_MAX, BELL_MIN, FIDDLE_RESTART, LAYER_FADE, LAYER_LEVEL, SOUND_REST, SOUND_TICK, STAND_IN_LEVEL } from '../config';
+import { BELL_MAX, BELL_MIN, FIDDLE_AGAIN, LAYER_FADE, LAYER_LEVEL, SOUND_PROMPT_GAP, SOUND_PROMPT_LEVEL, SOUND_REST, SOUND_TICK, STAND_IN_LEVEL } from '../config';
 import type { LayerId } from '../story/sound';
 import { onAudioReady } from './sound';
 import { DEBUG } from '../debug';
@@ -44,10 +46,15 @@ const applied = new Map<LayerId, number>();
 let nextBell = Infinity;
 let clock = SOUND_TICK;    // the first tick sets the layers at once
 
-/** A layer's sound that comes now and then: `play` schedules one from `t` and says how many seconds it lasts; `rest` is the quiet after it. */
-interface Occasional { play: (context: AudioContext, into: GainNode, t: number) => number; rest: () => number }
+/**
+ * A layer's sound that comes now and then: `play` schedules one from `t` and says how many seconds it lasts; `rest` is the
+ * quiet after it. With `prompt` its first sound comes as soon as the layer is heard at SOUND_PROMPT_LEVEL or more.
+ */
+interface Occasional { play: (context: AudioContext, into: GainNode, t: number) => number; rest: () => number; prompt?: boolean }
 const occasional: [LayerId, Occasional][] = [];
 const due = new Map<LayerId, number>();          // when each layer's next sound may start
+const armed = new Set<LayerId>();                // prompt layers gone quiet: their next sound comes as she nears them
+const free = new Map<LayerId, number>();         // a prompt layer's sound never starts before this, so stepping in and out cannot rattle it
 const standInLevel = new Map<LayerId, number>(); // the layers played by a stand-in, at their STAND_IN_LEVEL
 const LEAD = 0.05;                               // seconds ahead a sound is scheduled, so its start is never late
 let logged: Partial<Record<LayerId, number>> = {};
@@ -118,13 +125,21 @@ function apply(): void {
     nextBell = now + bellGap();
   }
   for (const [id, o] of occasional) {
-    const into = gains.get(id), next = due.get(id) ?? 0;
-    if ((wanted.get(id) ?? 0) <= 0 || !into) {
+    const into = gains.get(id), next = due.get(id) ?? 0, level = wanted.get(id) ?? 0;
+    if (level <= 0 || !into) {
+      if (o.prompt) armed.add(id);
       if (next < now) due.set(id, now + o.rest());   // while it is quiet its next sound keeps moving on
-    } else if (ac.state === 'running' && now >= next) {
+      continue;
+    }
+    if (ac.state !== 'running') continue;
+    const first = armed.has(id);
+    if (first && level < SOUND_PROMPT_LEVEL) continue;             // not near enough yet to be worth its first sound
+    if (first ? now >= (free.get(id) ?? 0) : now >= next) {
       let lasts = 0;
       try { lasts = o.play(ac, into, now + LEAD); } catch { /* not this time */ }
+      armed.delete(id);
       due.set(id, now + LEAD + lasts + o.rest());
+      free.set(id, now + LEAD + lasts + SOUND_PROMPT_GAP);
     }
   }
 }
@@ -137,6 +152,7 @@ const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 function addOccasional(context: AudioContext, id: LayerId, o: Occasional): void {
   occasional.push([id, o]);
   due.set(id, context.currentTime + o.rest());
+  if (o.prompt) armed.add(id);
 }
 
 /** Every layer's gain, silent, into the master; then the made layers, then the recorded ones as their files arrive. */
@@ -189,14 +205,18 @@ function makeWind(context: AudioContext): void {
   src.start();
 }
 
-/** The bees: two saws a little apart through a band-pass that wanders, softened, very quiet. */
+/**
+ * The bees, as a cartoon has them: a soft drone underneath (two saws a little
+ * apart through a band that wanders), and over it, every moment or two, a
+ * "bzz bzz" (see `buzz`).
+ */
 function makeBees(context: AudioContext): void {
   const band = context.createBiquadFilter(), soft = context.createBiquadFilter(), hum = context.createGain();
   band.type = 'bandpass'; band.frequency.value = 380; band.Q.value = 3;
   soft.type = 'lowpass'; soft.frequency.value = 900;
-  hum.gain.value = 0.8;
+  hum.gain.value = 0.3;
   wobble(context, band.frequency, 0.37, 70);
-  wobble(context, hum.gain, 0.21, 0.2);
+  wobble(context, hum.gain, 0.21, 0.1);
   for (const hz of [196, 199.5]) {
     const o = context.createOscillator();
     o.type = 'sawtooth'; o.frequency.value = hz;
@@ -204,6 +224,46 @@ function makeBees(context: AudioContext): void {
     o.start();
   }
   band.connect(soft).connect(hum).connect(gains.get('bees')!);
+  addOccasional(context, 'bees', { play: buzz, rest: () => between(SOUND_REST.bees) });
+}
+
+/**
+ * "Bzz bzz": two short buzzes (now and then three, or one long one as a bee
+ * goes by), each a nasal saw whose pitch swoops up and back, fluttered fast
+ * as wings are, with a bright zizz on top.
+ */
+function buzz(context: AudioContext, into: GainNode, t: number): number {
+  const kind = Math.random();
+  const lens = kind < 0.15 ? [0.55 + Math.random() * 0.35] : kind < 0.35 ? [0.17, 0.17, 0.24] : [0.2, 0.28];
+  const base = 215 * (0.9 + Math.random() * 0.3);
+  let end = t;
+  for (const len of lens) end += len * (0.85 + Math.random() * 0.3) + 0.1;
+  end += 0.05;
+  const o = voice(context, 'sawtooth', t, end), flutter = voice(context, 'square', t, end);
+  const shake = context.createGain(), depth = context.createGain(), g = context.createGain();
+  flutter.frequency.value = 36 + Math.random() * 8;
+  shake.gain.value = 0.7; depth.gain.value = 0.3;          // the wings: the buzz flickers between 0.4 and 1
+  flutter.connect(depth).connect(shake.gain);
+  g.gain.setValueAtTime(0, t);
+  let at = t;
+  for (const len0 of lens) {
+    const len = len0 * (0.85 + Math.random() * 0.3), top = base * (1.12 + Math.random() * 0.1);
+    o.frequency.setValueAtTime(base * 0.95, at);
+    o.frequency.linearRampToValueAtTime(top, at + len * 0.45);
+    o.frequency.linearRampToValueAtTime(base, at + len);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(1, at + 0.025);
+    g.gain.setValueAtTime(1, at + len - 0.04);
+    g.gain.linearRampToValueAtTime(0, at + len);
+    at += len + 0.1;
+  }
+  const nose = filter(context, 'bandpass', 520, 1.2), zizz = filter(context, 'bandpass', 2600, 2), bright = context.createGain();
+  bright.gain.value = 0.5;
+  o.connect(shake);
+  shake.connect(nose).connect(g);
+  shake.connect(zizz).connect(bright).connect(g);
+  g.connect(into);
+  return end - t;
 }
 
 /** The watch: one second with a soft tick and a softer tock in it, made once and looped. */
@@ -280,7 +340,7 @@ function standIn(context: AudioContext, id: Recorded): void {
       water: { play: drip, rest: () => between(SOUND_REST.water) },
       needles: { play: stitches, rest: () => between(SOUND_REST.needles) },
       murmur: { play: sentence, rest: () => between(SOUND_REST.murmur) },
-      fiddle: { play: practise, rest: () => between(fiddler.stopped ? FIDDLE_RESTART : SOUND_REST.fiddle) },
+      fiddle: { play: practise, rest: () => between(SOUND_REST.fiddle), prompt: true },
       singing: { play: hum, rest: () => between(SOUND_REST.singing) },
       cat: { play: meow, rest: () => between(SOUND_REST.cat) },
     };
@@ -370,40 +430,56 @@ function stitches(context: AudioContext, into: GainNode, t: number): number {
   return at - t;
 }
 
-/** The two far-off voices, low and higher, taking turns. */
-const TALKERS = [{ hz: 125, vowels: [450, 650, 900] }, { hz: 205, vowels: [550, 800, 1100] }];
+/** The two far-off voices, low and higher, taking turns: each a pitch and how far its mouth shifts the vowels. */
+const TALKERS = [{ hz: 118, mouth: 1 }, { hz: 198, mouth: 1.17 }];
+/** Vowels as the two bands a mouth makes of a voice: ah, eh, ee, oh, oo, uh. */
+const VOWELS: [number, number][] = [[720, 1150], [520, 1750], [310, 2150], [460, 880], [340, 780], [600, 1250]];
 let talker = 0;
 
 /**
- * One of them says something, far off and wordless: a buzz through a vowel-ish
- * band and a muffling low-pass, in syllables of uneven length that fall in
- * pitch towards the end, with a short gap now and then between words.
+ * One of them says something, far off and wordless: a buzz through the two
+ * bands of a vowel, which slide from one vowel to the next as a mouth does,
+ * in syllables of uneven length. The pitch drifts down through the sentence
+ * and leans on a syllable here and there; now and then it is a question, and
+ * ends going up, or a short laugh. The last syllable is drawn out. The other
+ * one answers next.
  */
 function sentence(context: AudioContext, into: GainNode, t: number): number {
   const who = TALKERS[talker];
   talker = 1 - talker;
-  const syllables = 3 + Math.floor(Math.random() * 7);
-  const band = filter(context, 'bandpass', who.vowels[0], 1.5), muffle = filter(context, 'lowpass', 1000, 0), g = context.createGain();
-  g.gain.setValueAtTime(0, t);
+  const laugh = Math.random() < 0.12, asks = !laugh && Math.random() < 0.3;
+  const syllables = laugh ? 3 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 7);
   const plan: [number, number][] = [];
   let at = t;
   for (let i = 0; i < syllables; i++) {
-    const len = 0.08 + Math.random() * 0.14;
+    const len = laugh ? 0.09 : (0.09 + Math.random() * 0.13) * (i === syllables - 1 ? 1.5 : 1);
     plan.push([at, len]);
-    at += len + 0.03 + Math.random() * 0.09 + (Math.random() < 0.2 ? 0.15 : 0);
+    at += len + (laugh ? 0.07 : 0.025 + Math.random() * 0.06 + (Math.random() < 0.2 ? 0.16 : 0));
   }
-  const o = voice(context, 'sawtooth', t, at + 0.05);
+  const end = at + 0.05, o = voice(context, 'sawtooth', t, end), g = context.createGain();
+  vibrato(context, o, 4.5 + Math.random(), 14, t, end);
+  const low = filter(context, 'bandpass', VOWELS[0][0] * who.mouth, 4), high = filter(context, 'bandpass', VOWELS[0][1] * who.mouth, 6);
+  const thin = context.createGain(), muffle = filter(context, 'lowpass', 2200, 0);
+  thin.gain.value = 0.5;
+  g.gain.setValueAtTime(0, t);
+  const laughVowel = pick(VOWELS);
   plan.forEach(([s, len], i) => {
-    const fall = 1 - 0.25 * i / syllables, vol = 0.6 + Math.random() * 0.4;
-    o.frequency.setValueAtTime(who.hz * fall * (0.92 + Math.random() * 0.16), s);
-    o.frequency.linearRampToValueAtTime(who.hz * fall * (0.9 + Math.random() * 0.15), s + len);
-    band.frequency.setValueAtTime(pick(who.vowels), s);
+    const along = i / Math.max(1, syllables - 1), last = i === syllables - 1;
+    const lean = Math.random() < 0.25 ? 1.12 : 1, vol = (0.55 + Math.random() * 0.35) * (lean > 1 ? 1.15 : 1);
+    const hz = who.hz * (laugh ? 1.35 - 0.3 * along : 1.08 - 0.2 * along) * lean * (0.96 + Math.random() * 0.08);
+    o.frequency.setValueAtTime(hz, s);
+    o.frequency.linearRampToValueAtTime(hz * (last && asks ? 1.3 : 0.93), s + len);
+    const [f1, f2] = laugh ? laughVowel : pick(VOWELS);
+    low.frequency.setTargetAtTime(f1 * who.mouth, s, 0.02);
+    high.frequency.setTargetAtTime(f2 * who.mouth, s, 0.02);
     g.gain.setValueAtTime(0, s);
-    g.gain.linearRampToValueAtTime(vol, s + 0.025);
-    g.gain.linearRampToValueAtTime(vol * 0.6, s + len - 0.02);
+    g.gain.linearRampToValueAtTime(vol, s + 0.03);
+    g.gain.linearRampToValueAtTime(vol * 0.7, s + len - 0.035);
     g.gain.linearRampToValueAtTime(0, s + len);
   });
-  o.connect(band).connect(muffle).connect(g).connect(into);
+  o.connect(low).connect(muffle);
+  o.connect(high).connect(thin).connect(muffle);
+  muffle.connect(g).connect(into);
   return at - t;
 }
 
@@ -415,43 +491,65 @@ const TUNES: [number, number][][] = [
   [[D4, 0.5], [E4, 0.5], [FS4, 1], [G4, 1], [B4, 1], [A4, 2]],
   [[D5, 1], [CS5, 0.5], [B4, 0.5], [A4, 1], [FS4, 1], [E4, 1], [D4, 2]],
 ];
-const FIDDLE_BEAT = 0.5;      // seconds: he plays slowly
-const fiddler = { tune: 0, stopped: false };
+const FIDDLE_BEAT = 0.46;     // seconds: he plays slowly
+const fiddler = { tune: 0 };
 
 /**
- * Tom practising his father's fiddle: a bowed tone (a saw, thinned and
- * softened, with a little vibrato) playing one of his tunes slowly. He
- * hesitates before a note now and then, slides up into each note, plays the
- * odd one a little flat, and sometimes stops partway, to start the same tune
- * again from the top a moment later.
+ * Tom practising his father's fiddle, and heard to be practising: a bowed
+ * tone (two saws a hair apart, a reedy body, a little vibrato once a note has
+ * settled) playing one of his tunes slowly. He slides up into each note and
+ * plays the odd one flat. About half the time he fumbles: a wrong note,
+ * cut short, a pause, then back a couple of notes to try that bit again,
+ * slower. He keeps at the same tune more often than he moves to another.
  */
 function practise(context: AudioContext, into: GainNode, t: number): number {
-  if (!fiddler.stopped) fiddler.tune = Math.floor(Math.random() * TUNES.length);
+  if (Math.random() >= FIDDLE_AGAIN) fiddler.tune = Math.floor(Math.random() * TUNES.length);
   const tune = TUNES[fiddler.tune];
-  const upTo = Math.random() < 0.35 ? 2 + Math.floor(Math.random() * (tune.length - 2)) : tune.length;
-  fiddler.stopped = upTo < tune.length;
-  const plan: [number, number, number][] = [];
+  const plan: [number, number, number][] = [];          // start, seconds, Hz
   let at = t;
-  for (let i = 0; i < upTo; i++) {
-    if (i > 0 && Math.random() < 0.2) at += 0.2 + Math.random() * 0.35;              // a hesitation
-    const [hz, beats] = tune[i], len = beats * FIDDLE_BEAT * (0.9 + Math.random() * 0.25);
-    const flat = Math.random() < 0.15 ? Math.pow(2, -(30 + Math.random() * 25) / 1200) : 1;   // 30 to 55 cents flat
-    plan.push([at, len, hz * flat]);
-    at += len;
+  const play = (from: number, to: number, slow: number) => {
+    for (let i = from; i < to; i++) {
+      if (i > from && Math.random() < 0.12) at += 0.15 + Math.random() * 0.25;            // a hesitation
+      const [hz, beats] = tune[i], len = beats * FIDDLE_BEAT * slow * (0.92 + Math.random() * 0.2);
+      const flat = Math.random() < 0.12 ? Math.pow(2, -(30 + Math.random() * 25) / 1200) : 1;   // 30 to 55 cents flat
+      plan.push([at, len, hz * flat]);
+      at += len;
+    }
+  };
+  if (Math.random() < 0.5) {
+    const slip = 2 + Math.floor(Math.random() * (tune.length - 3));                        // the note he gets wrong
+    play(0, slip, 1);
+    plan.push([at, 0.2, tune[slip][0] * Math.pow(2, (Math.random() < 0.5 ? 1 : -1) / 12)]);   // the wrong one, a semitone out
+    at += 0.2 + 0.45 + Math.random() * 0.4;                                                // he stops, and thinks
+    play(Math.max(0, slip - 2), tune.length, 1.15);                                        // that bit again, carefully
+  } else {
+    play(0, tune.length, 1);
   }
-  const end = at + 0.05, o = voice(context, 'sawtooth', t, end), g = context.createGain();
-  vibrato(context, o, 5.2, 12, t, end);
+  const end = at + 0.05, g = context.createGain();
+  const strings = [0, 7].map(cents => {
+    const o = voice(context, 'sawtooth', t, end);
+    o.detune.value = cents;
+    vibrato(context, o, 5.4, 14, t, end);
+    return o;
+  });
   g.gain.setValueAtTime(0, t);
   for (const [s, len, hz] of plan) {
-    const vol = 0.7 + Math.random() * 0.2;
-    o.frequency.setValueAtTime(hz * 0.985, s);
-    o.frequency.exponentialRampToValueAtTime(hz, s + 0.09);    // finding the note
+    const vol = 0.75 + Math.random() * 0.2;
+    for (const o of strings) {
+      o.frequency.setValueAtTime(hz * 0.975, s);
+      o.frequency.exponentialRampToValueAtTime(hz, s + 0.08);    // finding the note
+    }
     g.gain.setValueAtTime(0, s);
-    g.gain.linearRampToValueAtTime(vol, s + 0.07);
-    g.gain.linearRampToValueAtTime(vol * 0.8, s + len - 0.06);
-    g.gain.linearRampToValueAtTime(0, s + len - 0.01);
+    g.gain.linearRampToValueAtTime(vol, s + 0.05);               // the bow bites
+    g.gain.linearRampToValueAtTime(vol * 0.75, s + len - 0.05);
+    g.gain.linearRampToValueAtTime(0, s + len - 0.008);
   }
-  o.connect(filter(context, 'highpass', 180, 0)).connect(filter(context, 'lowpass', 1500, 0)).connect(g).connect(into);
+  const body = filter(context, 'highpass', 240, 0), reed = filter(context, 'peaking', 2400, 1.2), top = filter(context, 'lowpass', 3600, 0);
+  reed.gain.value = 9;                                             // the nasal edge that makes it a fiddle and not a flute
+  const mix = context.createGain();
+  mix.gain.value = 0.5;
+  for (const o of strings) o.connect(mix);
+  mix.connect(body).connect(reed).connect(top).connect(g).connect(into);
   return at - t;
 }
 
@@ -508,37 +606,44 @@ function meow(context: AudioContext, into: GainNode, t: number): number {
   return dur;
 }
 
-/** The frog on the pond: made in code, it croaks now and then while its layer is wanted. */
+/** The frog on the pond: made in code, it croaks as she comes near, and now and then while she stays. */
 function makeFrog(context: AudioContext): void {
-  addOccasional(context, 'frog', { play: croak, rest: () => between(SOUND_REST.frog) });
+  addOccasional(context, 'frog', { play: croak, rest: () => between(SOUND_REST.frog), prompt: true });
 }
 
 /**
- * A croak, "rib-bit": two short low pulses of a rattling buzz (a saw shaken
- * by a fast tremolo) through a throaty band, the second longer and dropping
- * in pitch. Now and then the frog says it twice.
+ * A croak, "rib-bit", as a cartoon frog says it: a low rattling "rib" that
+ * climbs, then a shorter, higher "bit" that jumps up, each through a mouth
+ * that opens as it goes. Now and then the frog says it twice.
  */
 function croak(context: AudioContext, into: GainNode, t: number): number {
-  const times = Math.random() < 0.3 ? 2 : 1, end = t + times * 0.45;
+  const times = Math.random() < 0.3 ? 2 : 1, each = 0.55, end = t + times * each;
   const o = voice(context, 'sawtooth', t, end), rattle = voice(context, 'sine', t, end);
   const shake = context.createGain(), depth = context.createGain(), g = context.createGain();
-  rattle.frequency.value = 30;
-  shake.gain.value = 0.5; depth.gain.value = 0.5;         // the tremolo swings the buzz between 0 and 1
+  const mouth = filter(context, 'bandpass', 600, 2.5);
+  rattle.frequency.value = 42;
+  shake.gain.value = 0.55; depth.gain.value = 0.45;       // the rattle swings the buzz between 0.1 and 1
   rattle.connect(depth).connect(shake.gain);
   g.gain.setValueAtTime(0, t);
   for (let k = 0; k < times; k++) {
-    const at = t + k * 0.45, pitch = 0.95 + Math.random() * 0.1;
-    const pulses: [number, number, number, number][] = [[at, 0.08, 105, 120], [at + 0.14, 0.13, 125, 85]];   // start, seconds, Hz from, Hz to
-    for (const [s, len, from, to] of pulses) {
+    const at = t + k * each, pitch = 0.92 + Math.random() * 0.16;
+    // start, seconds, Hz from and to, mouth from and to, loudness
+    const pulses: [number, number, number, number, number, number, number][] = [
+      [at, 0.15, 95, 135, 550, 950, 0.8],                  // rib
+      [at + 0.2, 0.11, 165, 250, 1000, 1700, 1],           // bit
+    ];
+    for (const [s, len, from, to, open0, open1, vol] of pulses) {
       o.frequency.setValueAtTime(from * pitch, s);
-      o.frequency.linearRampToValueAtTime(to * pitch, s + len);
+      o.frequency.exponentialRampToValueAtTime(to * pitch, s + len);
+      mouth.frequency.setValueAtTime(open0, s);
+      mouth.frequency.exponentialRampToValueAtTime(open1, s + len);
       g.gain.setValueAtTime(0, s);
-      g.gain.linearRampToValueAtTime(1, s + 0.01);
-      g.gain.linearRampToValueAtTime(0.7, s + len - 0.02);
+      g.gain.linearRampToValueAtTime(vol, s + 0.012);
+      g.gain.setValueAtTime(vol, s + len - 0.025);
       g.gain.linearRampToValueAtTime(0, s + len);
     }
   }
-  o.connect(shake).connect(filter(context, 'bandpass', 380, 2)).connect(filter(context, 'lowpass', 900, 0)).connect(g).connect(into);
+  o.connect(shake).connect(mouth).connect(filter(context, 'lowpass', 2600, 0)).connect(g).connect(into);
   return end - t;
 }
 

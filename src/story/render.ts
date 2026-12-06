@@ -56,7 +56,7 @@ function withoutSentences(): string {
 
 function queueSection(): string[] {
   if (SCRIPT.length !== DAYS) throw new Error(`the script has ${SCRIPT.length} days, not ${DAYS}`);
-  const out = ['## Who is served each day', '', DOC.queue, '',
+  const out = ['## Who is served each day', '', DOC.queue, DOC.more, '',
     '| Day | Served, in order | Go without | Treasured things given |', '|---|---|---|---|'];
   SCRIPT.forEach((d, i) => {
     const people = d.queue.map((t) => name(t.person));
@@ -83,6 +83,7 @@ function turnLines(t: Turn, place: number): string[] {
       `${n} ${who} (none left)${t.stage ? `, ${t.stage}` : ''}.`,
       `   *Seller:* "${t.apology}"`,
       ...(t.line !== null ? [`   ${who}: "${t.line}"`] : []),
+      ...(t.more ? [`   *Seller:* "${t.more.seller}"`, `   ${who}: "${t.more.reply}"`] : []),
     ];
   }
   if (t.line === null) return [`${n} ${who}: nods.`];

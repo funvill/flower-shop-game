@@ -48,7 +48,7 @@ npm run typecheck
 
 ## Changing the words
 
-Every villager's line, the seller's apologies, the speech bubbles in the meadow and the reasons under the book's plates are in one file, `src/story/script.ts`.
+Every villager's line, the seller's apologies and what she says after them, the speech bubbles in the meadow and the reasons under the book's plates are in one file, `src/story/script.ts`.
 
 1. Edit the words in `src/story/script.ts`.
 2. Run `npm run script`. It rewrites the generated part of `docs/01.script.md` from that file.
@@ -110,8 +110,8 @@ Interims (an existing image shown instead):
 
 Sound:
 
-- `public/audio/ambient.mp3` is a 45-second birdsong loop that thins out day by day, cut from a public-domain dawn chorus recording on Wikimedia Commons; `public/audio/ambient.txt` beside it records its source and licence. Nobody has yet listened to it in the game. Run `npm run cut` after replacing it so `public/available.json` lists it.
-- The town's sound is in layers that live at places in the meadow and drop out as its life goes (`src/story/sound.ts`). The wind, the far-off bell, John's watch ticking and Peter's bees are made in code; nobody has yet listened to them in the game. The frog's croak (day one, at the pond) is made in code too. Six layers wait on recordings; until a layer's file is in `public/audio/` and listed in `public/available.json` (run `npm run cut`) a stand-in made in code plays in its place (`src/audio/layers.ts`, levels in `STAND_IN_LEVEL` in `src/config.ts`), and nobody has yet listened to those either. Each must be public domain or CC0, approved by the owner before it is downloaded, and have a `.txt` beside it recording its source and licence, as `ambient.txt` does:
+- `public/audio/ambient.mp3` is a 45-second birdsong loop that thins out day by day, cut from a public-domain dawn chorus recording on Wikimedia Commons; `public/audio/ambient.txt` beside it records its source and licence, and the three knocks on the microphone that were taken out of it (they came round every loop). Run `npm run cut` after replacing it so `public/available.json` lists it.
+- The town's sound is in layers that live at places in the meadow and drop out as its life goes (`src/story/sound.ts`). The wind, the far-off bell, John's watch ticking and Peter's bees are made in code; nobody has yet listened to them in the game. The bees are a soft drone with a cartoon "bzz bzz" over it. The frog's "rib-bit" (day one, at its lily pad) is made in code too, and it croaks as she walks up to it; Tom's fiddle likewise starts as she comes near (`SOUND_PROMPT_LEVEL`). Six layers wait on recordings; until a layer's file is in `public/audio/` and listed in `public/available.json` (run `npm run cut`) a stand-in made in code plays in its place (`src/audio/layers.ts`, levels in `STAND_IN_LEVEL` in `src/config.ts`), and nobody has yet listened to those either. Each must be public domain or CC0, approved by the owner before it is downloaded, and have a `.txt` beside it recording its source and licence, as `ambient.txt` does:
   - `fiddle.mp3`: Tom practising a simple tune on his fiddle, outdoors, with mistakes; at his doorstep until he gives the fiddle away.
   - `needles.mp3`: knitting needles clicking softly; Mary on her bench until she gives her booties away.
   - `singing.mp3`: a small girl singing to herself, wordless or nearly; Lucy at her patch on days one to three.

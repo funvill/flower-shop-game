@@ -1,7 +1,8 @@
 /**
  * The book at the end (`#book` in index.html): every flower pressed in the
  * order it was picked, six to a page, some faded nearly away, then one empty
- * spread, then a last spread with one line: "There are no more flowers.".
+ * spread, on which it closes. (The line "There are no more flowers." is shown
+ * in the dark before the book opens: src/scenes/ending.ts.)
  * It turns its own pages. Ported from the spike's ending().
  *
  * Each flower is laid out as a plate from an old natural-history book: a
@@ -14,7 +15,7 @@
  * deliberate.
  */
 import {
-  BOOK_FIRST_SPREAD_MS, BOOK_FLIP_MS, BOOK_FLIP_SETTLE_MS, BOOK_READ_MS, BOOK_EMPTY_MS, BOOK_LINE_MS, BOOK_LOOK_SEED, PRESSED_SEED, PRESSED_TILT,
+  BOOK_FIRST_SPREAD_MS, BOOK_FLIP_MS, BOOK_FLIP_SETTLE_MS, BOOK_READ_MS, BOOK_EMPTY_MS, BOOK_LOOK_SEED, PRESSED_SEED, PRESSED_TILT,
 } from '../config';
 import { imageSize, type Art } from '../art/loader';
 import { FLOWER_NAMES, BOTANICAL_NAMES } from '../content/names';
@@ -27,7 +28,6 @@ import { sleep } from './sleep';
 
 const PER_PAGE = 6, PER_SPREAD = 2 * PER_PAGE;
 const FLIP = `transform ${BOOK_FLIP_MS}ms ease-in-out`;
-const LAST_LINE = 'There are no more flowers.';
 
 /** One page of the book's plates: a flower, the reason it was wanted, and the treasured thing pressed with it, if any. */
 export interface Plate { type: number; reason: string; pressed: string | null }
@@ -72,7 +72,7 @@ const plate = (art: string, caption: string, captionStyle: string, after = '') =
   `<div class="plate"><div class="plate-art">${art}</div>` +
   `<div class="plate-caption" style="${captionStyle}">${caption}</div>${after}</div>`;
 
-/** The pages as HTML, a page per entry: the plates, padded to a whole spread, then an empty spread, then the last line's spread. */
+/** The pages as HTML, a page per entry: the plates, padded to a whole spread, then an empty spread. */
 function pagesOf(entries: Plate[], art: Art, box: { w: number; h: number }): string[] {
   const random = rng(BOOK_LOOK_SEED), turn = rng(PRESSED_SEED);
   const types = [...new Set(entries.map(e => e.type))];
@@ -115,11 +115,10 @@ function pagesOf(entries: Plate[], art: Art, box: { w: number; h: number }): str
   for (let i = 0; i < PER_SPREAD; i++) slots.push(null);
   const pages: string[] = [];
   for (let i = 0; i < slots.length; i += PER_PAGE) pages.push(slots.slice(i, i + PER_PAGE).map(pressed).join(''));
-  pages.push('', `<p class="last-line">${LAST_LINE}</p>`);
   return pages;
 }
 
-/** Opens the book, turns every page through the empty spread to its last line, and closes it into the dark. */
+/** Opens the book, turns every page to the empty spread, and closes it into the dark. */
 export async function playBook(entries: Plate[], art: Art): Promise<void> {
   const book = document.getElementById('book');
   if (!book) return;
@@ -152,8 +151,8 @@ export async function playBook(entries: Plate[], art: Art): Promise<void> {
     await sleep(BOOK_FLIP_MS + BOOK_FLIP_SETTLE_MS);
     left.innerHTML = pages[p];
     leaf.style.display = 'none';
-    const last = p + 2 >= pages.length, empty = p + 4 === pages.length;   // the line's spread, the empty one before it
-    await sleep(last ? BOOK_LINE_MS : empty ? BOOK_EMPTY_MS : BOOK_READ_MS);
+    const empty = p + 2 >= pages.length;                                  // the last spread: nothing on it
+    await sleep(empty ? BOOK_EMPTY_MS : BOOK_READ_MS);
   }
   book.classList.remove('on');
 }

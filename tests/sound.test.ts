@@ -98,7 +98,7 @@ describe('which layers are alive', () => {
       const day = [...Array(DAYS).keys()].map(d => d + 1).find(frogOut);
       if (day === undefined) continue;
       const frog = sourcesFor(morning(day, town), townMap(town)).find(x => x.id === 'frog')!;
-      expect([frog.x, frog.y, frog.reach]).toEqual([townMap(town).pond.x, townMap(town).pond.y, SOUND_REACH.frog]);
+      expect([frog.x, frog.y, frog.reach]).toEqual([townMap(town).frog.x, townMap(town).frog.y, SOUND_REACH.frog]);
     }
   });
 

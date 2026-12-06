@@ -69,6 +69,7 @@ export const BUBBLE_WRAP = 28;        // characters a row in a speech bubble
 export const VILLAGER_SPEED = 330;    // px a second: the queue walking in, shuffling up and leaving
 export const TURN_FIRST_BEAT = 0.4;   // the one at the front stands this long before speaking
 export const TURN_SAD_BEAT = 0.7;     // after her apology, before the one going without answers
+export const TURN_MORE_BEAT = 0.5;    // after their answer, before she says a little more to them
 export const TURN_GONE_BEAT = 0.35;   // a sale: the flower leaves the shelf this long before it is in their hand
 export const TURN_HEART_SECONDS = 1.5;   // the heart (or, for one going without, the sad face) rises for this long
 export const TURN_HEART_BEAT = 0.6;   // after the heart appears, before a gift rises from their hands
@@ -111,8 +112,9 @@ export const BOOK_FIRST_SPREAD_MS = 7500;   // the first spread, open, before th
 export const BOOK_FLIP_MS = 2200;     // a page turning over
 export const BOOK_FLIP_SETTLE_MS = 100;     // after a turn, before the next spread's reading time starts
 export const BOOK_READ_MS = 6000;     // each spread of plates
-export const BOOK_EMPTY_MS = 4500;    // the empty spread before the last line
-export const BOOK_LINE_MS = 7000;     // the book's last spread, "There are no more flowers.", before it closes
+export const BOOK_EMPTY_MS = 4500;    // the empty spread the book closes on
+export const END_LINE_FADE_MS = 1800; // "There are no more flowers." fading in, and out, in the dark before the book
+export const END_LINE_MS = 4500;      // the line held, fully shown, before it fades and the book opens
 export const BOOK_LOOK_SEED = 21;     // the same fading, blur and tilt of each plate every time
 export const PRESSED_SEED = 22;       // the same slight turn of each pressed gift every time
 export const PRESSED_TILT = 24;       // degrees: a treasured thing pressed in the book lies turned up to half this either way
@@ -132,7 +134,7 @@ export const PAGE_TURN_VOLUME = 0.05; // a page of the book turning
 
 // ---- Sound: the town, in layers that live at places in the meadow (src/story/sound.ts, src/audio/layers.ts) ----
 export const SOUND_REACH = {          // px from its place at which a layer can no longer be heard; full within a quarter of it
-  fiddle: 420, needles: 260, singing: 340, murmur: 300, ticking: 90, bees: 320, water: 380, cat: 360, frog: 300,
+  fiddle: 460, needles: 260, singing: 340, murmur: 300, ticking: 90, bees: 320, water: 380, cat: 360, frog: 190,
 };
 export const BEES_MAX = 6;            // bees drawn round Peter's hive at most (two for each flower still near it)
 export const BEES_NEAR = 250;         // px round Peter's post: the bees stay while any flower but Lucy's stands this near
@@ -143,18 +145,20 @@ export const CART_SOUND = 0.5;        // at the cart every alive layer plays at 
 export const SOUND_TICK = 0.1;        // seconds between one setting of the layers and the next (10 Hz)
 export const LAYER_FADE = 1.5;        // seconds a layer takes to cross-fade to a new level
 export const LAYER_LEVEL = {          // each layer's loudness at level 1, under the master gain; all well under the voices
-  birds: 0.4, wind: 0.05, bell: 0.035, ticking: 0.025, bees: 0.012,
+  birds: 0.4, wind: 0.05, bell: 0.035, ticking: 0.025, bees: 0.03,
   fiddle: 0.3, needles: 0.25, singing: 0.3, murmur: 0.25, water: 0.25, cat: 0.2,   // these six from their recordings
-  frog: 0.035,
+  frog: 0.09,
 };
 export const STAND_IN_LEVEL = {       // the same six made in code while their recordings are missing, in place of the levels above
-  fiddle: 0.015, needles: 0.02, singing: 0.015, murmur: 0.04, water: 0.04, cat: 0.03,
+  fiddle: 0.06, needles: 0.02, singing: 0.015, murmur: 0.04, water: 0.04, cat: 0.03,
 };
 export const BELL_MIN = 40, BELL_MAX = 70;   // seconds between one far-off bell and the next
-export const SOUND_REST = {           // seconds of quiet, at least and at most, after a phrase, a run of stitches, a sentence, a drip, a meow, a croak
-  fiddle: [6, 16], needles: [0.8, 4], singing: [3, 9], murmur: [0.4, 2.5], water: [0.3, 2.5], cat: [30, 80], frog: [5, 15],
+export const SOUND_REST = {           // seconds of quiet, at least and at most, after a phrase, a run of stitches, a sentence, a drip, a meow, a croak, a "bzz bzz"
+  fiddle: [2, 5], needles: [0.8, 4], singing: [3, 9], murmur: [0.4, 2.5], water: [0.3, 2.5], cat: [30, 80], frog: [6, 14], bees: [0.5, 2.2],
 } as const;
-export const FIDDLE_RESTART = [1, 2.5] as const;   // seconds before Tom starts a tune again from the top, when he has stopped partway
+export const FIDDLE_AGAIN = 0.65;     // how often Tom goes at the same tune again, 0 to 1, and not on to another
+export const SOUND_PROMPT_LEVEL = 0.4;   // the fiddle and the frog make their first sound once she hears them this well (0 to 1), so it meets her as she comes near
+export const SOUND_PROMPT_GAP = 3;    // seconds after such a sound before stepping away and back can set off another
 
 // ---- The saved game ----
 export const SAVE_VERSION = 5;        // bump whenever the saved game's shape changes

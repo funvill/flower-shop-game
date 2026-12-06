@@ -24,6 +24,7 @@ function allSpoken(): string[] {
     for (const t of d.queue) {
       if (t.line !== null) out.push(t.line);
       if (t.apology !== null) out.push(t.apology);
+      if (t.more) out.push(t.more.seller, t.more.reply);
     }
     for (const b of d.bubbles) out.push(b.line);
   }
@@ -50,6 +51,16 @@ describe('the story as data', () => {
         expect(turn.gift).toBeNull();
       }
     }
+  });
+
+  it('has her say a little more only to those who go without, and to every one of the eight at least once', () => {
+    const told = new Set<PersonId>();
+    for (const { turn } of everyTurn()) {
+      if (!turn.more) continue;
+      expect(turn.apology).not.toBeNull();
+      told.add(turn.person);
+    }
+    expect([...told].sort()).toEqual([...ids].sort());
   });
 
   it('has everyone go without at least once', () => {
@@ -101,7 +112,7 @@ describe('the story as data', () => {
       expect(s, s).not.toMatch(/because|your fault|flowers are gone|no flowers left in|you caused|if only you|you should(n't| not| have (left|known|stopped))|you failed|this is wrong/i);
     }
     for (const d of SCRIPT) {
-      for (const t of d.queue) for (const s of [t.line, t.apology]) if (s !== null) expect(s.length, s).toBeLessThanOrEqual(LINE_MAX);
+      for (const t of d.queue) for (const s of [t.line, t.apology, t.more?.seller ?? null, t.more?.reply ?? null]) if (s !== null) expect(s.length, s).toBeLessThanOrEqual(LINE_MAX);
       for (const b of d.bubbles) expect(b.line.length, b.line).toBeLessThanOrEqual(BUBBLE_MAX);
     }
     for (const p of CAST) expect(p.reason.length, p.reason).toBeLessThanOrEqual(REASON_MAX);

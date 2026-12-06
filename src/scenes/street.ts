@@ -11,7 +11,7 @@
  */
 import {
   W, H, PER_DAY, PEOPLE_FADE, VILLAGER_SPEED, LIT_WINDOWS,
-  TURN_FIRST_BEAT, TURN_SAD_BEAT, TURN_GONE_BEAT, TURN_HEART_SECONDS, TURN_HEART_BEAT, TURN_AFTER_SALE, TURN_AFTER_NONE,
+  TURN_FIRST_BEAT, TURN_SAD_BEAT, TURN_MORE_BEAT, TURN_GONE_BEAT, TURN_HEART_SECONDS, TURN_HEART_BEAT, TURN_AFTER_SALE, TURN_AFTER_NONE,
   TURN_AFTER_GIFT, TURN_LEAVE_BEAT, GIFT_FLIGHT_SECONDS, GIFT_FLIGHT_ARC, GIFT_SHOW_IN, GIFT_SHOW_HOLD, GIFT_SHOW_FADE, GIFT_SHOW_PX, NOD_SECONDS, OFFER_SECONDS, PASS_GAP, PASS_SECONDS,
   TURN_AFTER_PASS, DUSK_CLOSE_BEAT, WINDOWS_LIGHT_UP, WINDOWS_LIT_HOLD,
   HOP_MIN, HOP_MAX, HOP_PX, HOP_SECONDS, OTHER_MIN, OTHER_MAX, TOE_PX, TOE_SECONDS, LEAN_PX, LEAN_SECONDS, CHILD_RATE,
@@ -163,6 +163,16 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
         await wait(TURN_SAD_BEAT);
         if (!alive()) return;
         if (turn.line !== null) await say(turn.line, BEARING[p.v].pitch, face, name);
+        if (turn.more) {                                         // a little more between them, before they go
+          if (!alive()) return;
+          await wait(TURN_MORE_BEAT);
+          if (!alive()) return;
+          speaking = true;
+          await say(turn.more.seller, SELLER_PITCH, game.art.get('seller-front'));
+          speaking = false;
+          if (!alive()) return;
+          await say(turn.more.reply, BEARING[p.v].pitch, face, name);
+        }
       }
       if (!alive()) return;
 

@@ -116,9 +116,10 @@
                   font-family: 'Segoe Script', 'Bradley Hand', 'Snell Roundhand', 'Brush Script MT', cursive; }
   /* A treasured thing pressed flat in the plate's top corner. */
   .plate .pressed { position: absolute; top: .3em; right: .3em; width: 26%; height: auto; opacity: .4; pointer-events: none; }
-  /* The book's last page: one line, centred on the right-hand page. */
-  .last-line { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; justify-self: center; margin: 0;
-               font-size: 1.05em; letter-spacing: .04em; color: #5a4634; }
+  /* The one line in the dark before the book opens. */
+  .end-line { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; pointer-events: none;
+              font-size: 1.5em; letter-spacing: .04em; color: #fff6e0; opacity: 0; transition: opacity var(--end-line-fade); }
+  .end-line.on { opacity: 1; }
 </style>
 </head>
 <body>

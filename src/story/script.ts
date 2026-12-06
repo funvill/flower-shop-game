@@ -94,6 +94,8 @@ export interface Turn {
   gift: string | null;
   /** The seller's apology; set only for the two who go without. */
   apology: string | null;
+  /** After their answer, something more she says to one who goes without, and what they tell her. */
+  more?: { seller: string; reply: string };
   /** Someone further back in the queue they hand their flower to; skipped if that person is not still waiting. */
   passesTo?: PersonId;
   /** A stage direction for the script document only; never shown in the game. */
@@ -120,8 +122,8 @@ export interface DayScript {
 
 const T = (person: PersonId, line: string | null, gift: string | null, stage?: string): Turn =>
   ({ person, line, gift, apology: null, ...(stage ? { stage } : {}) });
-const W = (person: PersonId, apology: string, line: string, stage?: string): Turn =>
-  ({ person, line, gift: null, apology, ...(stage ? { stage } : {}) });
+const W = (person: PersonId, apology: string, line: string, more: [seller: string, reply: string] | null = null, stage?: string): Turn =>
+  ({ person, line, gift: null, apology, ...(more ? { more: { seller: more[0], reply: more[1] } } : {}), ...(stage ? { stage } : {}) });
 const B = (person: PersonId, to: PersonId | null, line: string, near = false, how?: string): Bubble =>
   ({ person, to, line, near, ...(how ? { how } : {}) });
 
@@ -139,8 +141,10 @@ export const SCRIPT: DayScript[] = [
       T(5, 'Sara loved the red ones. Fifty summers we had together. Here, an apple from the tree she planted when we moved here.', 'apple'),
       T(6, "My daughter Sally is getting married! One for the table. Take these mittens. I'm making booties for someone special.", 'mittens'),
       T(4, 'One for the schoolroom. Every flower in this town is in my book. I want the children to see a real one.', null),
-      W(3, "I'm so sorry. That was the last one.", "That's okay. The bees can wait a day. They're patient."),
-      W(1, "I'm sorry. I'm all out today.", "Then I'll paint your cart instead. It's the prettiest thing on the street."),
+      W(3, "I'm so sorry. That was the last one.", "That's okay. The bees can wait a day. They're patient.",
+        ['Do you keep many bees?', 'Four hives. Our dad kept them before me. Tom got his fiddle, I got his bees.']),
+      W(1, "I'm sorry. I'm all out today.", "Then I'll paint your cart instead. It's the prettiest thing on the street.",
+        ['Have you painted here long?', 'Three summers. I came out from the city for a week and never went back.']),
     ],
     bubbles: [
       B(0, null, "I planted these myself! Mom got me a kite too. I'm still learning how to make it fly.", true, 'by her patch, when the seller comes near'),
@@ -163,8 +167,10 @@ export const SCRIPT: DayScript[] = [
       T(3, "I set it by the hives so they don't have to fly so far. Not as many flowers as there used to be. Here, a candle from their wax.", 'candle'),
       T(0, "Mine aren't up yet. Here's some of my extra seeds. Mom's been sad. I hope this flower cheers her up.", 'seeds'),
       T(7, "One for my hair. I'm trying it with the veil. There used to be so many flowers by the road.", null),
-      W(6, "I'm sorry, Mary. They're all gone.", "That's all right, hon. Save me one for the wedding."),
-      W(2, "I'm sorry, Tom. Not one left.", "That's okay. I'll play her something instead. I'm terrible at it, but hopefully she'll laugh."),
+      W(6, "I'm sorry, Mary. They're all gone.", "That's all right, hon. Save me one for the wedding.",
+        ['You must be so proud of her.', "I am. She'll wear my lace ribbon in her hair. I wore it at my own wedding."]),
+      W(2, "I'm sorry, Tom. Not one left.", "That's okay. I'll play her something instead. I'm terrible at it, but hopefully she'll laugh.",
+        ['Was that your fiddle I heard this morning?', "My dad's. He played at every wedding in this town. I want to play at mine."]),
     ],
     bubbles: [
       B(0, null, 'Grow. Grow. Please grow.', false, 'at her patch'),
@@ -185,8 +191,10 @@ export const SCRIPT: DayScript[] = [
       T(0, "My flower bloomed! It's going to be so pretty. But my mom still likes yours the best.", null),
       T(7, "Is that Tom's fiddle? He never said a word. Two more days. I just want it perfect for him.", null),
       T(3, "That's Dad's fiddle. Tom gave it up? The bees come back lighter every day. I promised them honey for the cake.", null),
-      W(5, "I'm so sorry, John.", "I promised her she'd never be without flowers. She'll understand. She always did."),
-      W(4, "I'm sorry. I wish I had one.", "It's kind of you to wish it. I'll teach the kids about flowers from the pictures today."),
+      W(5, "I'm so sorry, John.", "I promised her she'd never be without flowers. She'll understand. She always did.",
+        ['Tell me about her.', 'She planted half this meadow. She said a town should have more flowers than people.']),
+      W(4, "I'm sorry. I wish I had one.", "It's kind of you to wish it. I'll teach the kids about flowers from the pictures today.",
+        ['How many children do you teach?', "Eleven this year. Lucy's the youngest, and she knows every name in the book."]),
     ],
     bubbles: [
       B(0, null, 'Look! Look! It bloomed!', true, 'standing by her flower'),
@@ -202,8 +210,10 @@ export const SCRIPT: DayScript[] = [
       T(1, "I'm not sure what I'm doing here anymore. It doesn't feel as good as it used to. I think I'm going to move back to the city.", null, 'she holds out empty hands'),
       T(2, "Tomorrow's the day! I've got nothing left to trade. I just want it to be perfect for her.", null, 'he holds out empty hands'),
       T(6, 'Bless you, hon. The town used to be so bright with flowers in the summer. It\'s going to be so hard for the kids.', null, "she pats the seller's hand"),
-      W(0, "I'm sorry, Lucy.", "That's okay. Mom doesn't come outside much now. I'll show her mine."),
-      W(3, "I'm sorry.", "It's so quiet at the hives. They've got nowhere to go. Never mind."),
+      W(0, "I'm sorry, Lucy.", "That's okay. Mom doesn't come outside much now. I'll show her mine.",
+        ['Is your mom all right?', "She's just tired. She used to fly the kite with me. Now she watches from the window."]),
+      W(3, "I'm sorry.", "It's so quiet at the hives. They've got nowhere to go. Never mind.",
+        ['Will they come back?', "Bees go where the flowers are. I can't be angry at them for that."]),
     ],
     bubbles: [],
     out: [0, 4, 3],
@@ -218,7 +228,8 @@ export const SCRIPT: DayScript[] = [
       { person: 2, line: 'For Sally.', gift: null, apology: null, passesTo: 7, stage: 'he gives his flower to Sally in the queue' },
       // Lucy is the last one served in the town, and the flower kept for her is the one she grew (saleOrder).
       T(0, 'Somebody took my flower. I looked everywhere. I need a flower to cheer up my mom. You can have my kite.', 'kite', 'the last flower on the cart is her own'),
-      W(7, "I'm sorry.", 'One is plenty. He gave me his.', "holding Tom's flower"),
+      W(7, "I'm sorry.", 'One is plenty. He gave me his.',
+        ['I hope it is a lovely day.', "It will be. No music and no cake, but he'll be there. That's the part I wanted."], "holding Tom's flower"),
       W(5, "I'm sorry, John.", "Thank you for all of them. She would have liked you. I'll just sit with her today."),
     ],
     bubbles: [],
@@ -229,6 +240,7 @@ export const SCRIPT: DayScript[] = [
 /** Prose for the script document only (docs/01.script.md); none of it is shown in the game. */
 export const DOC = {
   queue: 'The queue is in this order every day it is played. The last two go without.',
+  more: 'When someone goes without, she says a little more to them, and they tell her something of themselves. John, the last of all, is left to go.',
   afterQueue: [
     // Said first, from the queues above: who goes without, and who more than once (src/story/render.ts).
     'Sally, the bride, goes without on her wedding day. John goes without on the last day there are flowers.',

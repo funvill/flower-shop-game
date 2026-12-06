@@ -938,3 +938,45 @@ above, this wins. The agent's own calls are marked.
 - Revision 7: day five's order at the cart.
 - The words on screen gain two: a name beside the pointer, and the line
   under a gift held up at the cart.
+
+## Revision 9: the owner's changes of 2026-12-06 (more said, more heard)
+
+The owner played Revision 8 and asked for seven things. Where this
+revision and an earlier one disagree, this one wins.
+
+### Decided by the owner
+
+- **More is said when the flowers run out.** After the seller's apology
+  and the answer, she says a little more to the one going without, and
+  they tell her something of themselves (`more` on a `Turn` in
+  `src/story/script.ts`; the wait before it is `TURN_MORE_BEAT`). All
+  eight are told this way at least once in a town. John, the last of
+  all on day five, is left to go (agent's call). Every one of these
+  lines is the agent's draft for the owner to edit.
+- **The line comes before the book.** "There are no more flowers." is
+  shown alone in the dark, fading in and out by itself
+  (`END_LINE_MS`, `END_LINE_FADE_MS`), and then the book opens. The
+  book no longer carries the line; it closes on its empty spread
+  (agent's reading: the line is shown once, not twice).
+- **Tom is heard practising.** The fiddle's stand-in is louder and
+  brighter, he fumbles a note, stops and tries that bit again, keeps at
+  one tune (`FIDDLE_AGAIN`), and rests less between tries.
+- **The frog says "rib-bit" as she walks up to it.** The croak lives at
+  the frog, not the pond's middle, is louder, and the first comes as
+  she nears it (`SOUND_PROMPT_LEVEL`, `SOUND_PROMPT_GAP`); the fiddle
+  starts the same way.
+- **The bees buzz as a cartoon's do.** A "bzz bzz" every moment or two
+  over a softer drone.
+- **The far-off talk is more like talk.** Two vowel bands that slide as
+  a mouth does, questions that end going up, a laugh now and then.
+- **The click in the birdsong.** The loop's join was measured clean;
+  the click was three knocks on the microphone inside the recording,
+  coming round every loop. They are turned down in the file
+  (`public/audio/ambient.txt`). No new recording was fetched.
+
+None of the sound has been listened to by the agent, which cannot hear.
+
+### What this revision overrides
+
+- Revision 5: the line was the book's last page.
+- The words on screen gain what the seller says after her apology.

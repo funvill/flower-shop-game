@@ -3,13 +3,13 @@
  * and the `.ask` layers that hold the game's two buttons. Their fades, and
  * the book's, are timed in config and set on the stage by `setFades`.
  */
-import { ASK_FADE_MS, BOOK_FADE_MS, DUSK_FADE_MS, DUSK_SETTLE_MS } from '../config';
+import { ASK_FADE_MS, BOOK_FADE_MS, DUSK_FADE_MS, DUSK_SETTLE_MS, END_LINE_FADE_MS } from '../config';
 import { sleep } from './sleep';
 
 const el = (id: string): HTMLElement | null => document.getElementById(id);
 
 /**
- * Gives index.html's three CSS fades (#dusk, .ask, #book) their durations from config, as custom
+ * Gives index.html's four CSS fades (#dusk, .ask, #book, .end-line) their durations from config, as custom
  * properties on the stage, so the waits here and the fades on screen never drift apart. Call once at start-up.
  */
 export function setFades(): void {
@@ -18,6 +18,7 @@ export function setFades(): void {
   stage.style.setProperty('--dusk-fade', `${DUSK_FADE_MS}ms`);
   stage.style.setProperty('--ask-fade', `${ASK_FADE_MS}ms`);
   stage.style.setProperty('--book-fade', `${BOOK_FADE_MS}ms`);
+  stage.style.setProperty('--end-line-fade', `${END_LINE_FADE_MS}ms`);
 }
 
 /** Fades the whole stage to dark (or back from it); resolves when the fade is over. */

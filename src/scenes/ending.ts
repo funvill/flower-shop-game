@@ -1,16 +1,17 @@
 /**
- * The end of a town: in the dark, the book of every flower turning its own
- * pages to its last line, then one button in the dark: "Move on to the
- * next town".
+ * The end of a town: in the dark, one line, "There are no more flowers.";
+ * then the book of every flower turning its own pages to an empty spread;
+ * then one button in the dark: "Move on to the next town".
  */
 import type { Scene } from '../render/loop';
 import { darkNow, ask } from '../ui/overlays';
 import { clearBook, playBook, plates } from '../ui/book';
 import { sleep } from '../ui/sleep';
 import type { Game } from './meadow';
-import { BOOK_BEFORE_MS, BOOK_FADE_MS } from '../config';
+import { BOOK_BEFORE_MS, BOOK_FADE_MS, END_LINE_FADE_MS, END_LINE_MS } from '../config';
 
 const NEXT_TOWN = 'Move on to the next town';
+const NO_MORE = 'There are no more flowers.';
 const DARK = '#17152a';                     // the same as #dusk
 
 /** What the canvas shows while a town's ending plays: only the dark. */
@@ -29,9 +30,30 @@ export function createDark(): Scene {
   };
 }
 
-/** The book, then "Move on to the next town"; resolves when that is pressed, with the stage still dark. */
+/** Shows the line alone in the dark: it fades in, is held, and fades away. Nothing is pressed. */
+async function showLine(text: string): Promise<void> {
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+  const line = document.createElement('p');
+  line.className = 'end-line';
+  line.textContent = text;
+  stage.append(line);
+  try {
+    void line.offsetWidth;                  // commit the hidden start so it fades in
+    line.classList.add('on');
+    await sleep(END_LINE_FADE_MS + END_LINE_MS);
+    line.classList.remove('on');
+    await sleep(END_LINE_FADE_MS);
+  } finally {
+    line.remove();
+  }
+}
+
+/** The line, the book, then "Move on to the next town"; resolves when that is pressed, with the stage still dark. */
 export async function playEnding(game: Game): Promise<void> {
   darkNow();                                // already dark after the last morning; at once on a reload
+  await sleep(BOOK_BEFORE_MS);
+  await showLine(NO_MORE);
   await sleep(BOOK_BEFORE_MS);
   await playBook(plates(game.state.flowers), game.art);
   await sleep(BOOK_FADE_MS);               // #book's fade, so the button comes once the book has gone
