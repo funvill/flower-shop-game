@@ -200,6 +200,21 @@ export function personSize(person: PersonId): { w: number; h: number } {
   return { w: Math.round(def.w * PERSON_SCALE), h: Math.round(def.h * PERSON_SCALE) };
 }
 
+/** Where one of the eight holds their treasured thing: its centre, beside them on the side they face. */
+export function handOf(p: Figure): Point {
+  const { w, h } = personSize(p.person), side = p.flip ? -1 : 1;
+  return { x: p.x + side * (w / 2 + TREASURE_PX / 3), y: p.y - h * TREASURE_HEIGHT };
+}
+
+/** A treasured thing out of its owner's hand in the meadow (Lucy's kite in the air): centred on `at`, turned `tilt` radians. */
+export function drawTreasureAt(ctx: CanvasRenderingContext2D, art: Art, treasure: string, at: Point, tilt: number, alpha: number): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(at.x, at.y); ctx.rotate(tilt);
+  drawGift(ctx, art, treasure, 0, 0, TREASURE_PX);
+  ctx.restore();
+}
+
 /** One of the eight as a scene places them: feet at (x, y), `flip` mirrored to face left, `alpha` how far in view. */
 export interface Figure { person: PersonId; x: number; y: number; flip: boolean; alpha: number }
 
@@ -213,7 +228,7 @@ export function drawPerson(
   look: { worn: boolean; amount: number; bob: number; lean?: number; treasure?: string | null },
 ): void {
   const id = look.worn ? `villager-worn-${p.person}` : `villager-${p.person}`;
-  const { w, h } = personSize(p.person), side = p.flip ? -1 : 1;
+  const { w, h } = personSize(p.person);
   const r = { x: Math.round(p.x - w / 2), y: Math.round(p.y - h + 4 - look.bob), w, h };
   ctx.save();
   ctx.globalAlpha = p.alpha;
@@ -225,7 +240,8 @@ export function drawPerson(
   ctx.restore();
   if (look.treasure) {
     ctx.globalAlpha = p.alpha;
-    drawGift(ctx, art, look.treasure, p.x + side * (w / 2 + TREASURE_PX / 3), p.y - h * TREASURE_HEIGHT - look.bob, TREASURE_PX);
+    const hand = handOf(p);
+    drawGift(ctx, art, look.treasure, hand.x, hand.y - look.bob, TREASURE_PX);
     ctx.globalAlpha = 1;
   }
   drawOccludersOver(ctx, ground, m, { x: r.x - TREASURE_PX, y: r.y, w: r.w + 2 * TREASURE_PX, h: r.h }, p.y);

@@ -43,12 +43,18 @@ export const RETURN_GIVE_UP = 20;      // seconds after which she is put at the 
 export const LAST_MORNING_HOLD = 6;    // the grey last morning, her at the cart, held this long before the dusk
 
 // ---- The eight in the meadow each morning (src/life/people.ts, src/world/posts.ts) ----
+export const KITE_SEED = 601;         // her tries are timed with KITE_SEED + day
 export const PEOPLE_SEED = 401;       // a morning's talk is timed with PEOPLE_SEED + day
 export const GREY_AVOID_RADIUS = 110; // people keep out of this circle round every picked flower: the patch's solid core
 export const STAND_SEARCH = 160;      // px along the line from a post to its door searched for clear ground
 export const PERSON_SPEED = 40;       // px a second: they walk slowly
 export const GO_IN_FADE = 120;        // someone going indoors fades out once this near their door, over the time it takes to walk this far
 export const TALK_GAP_MIN = 12, TALK_GAP_MAX = 20;   // seconds between one exchange and the next
+// Lucy trying to fly her kite at her post (src/life/kite.ts), while she still has it. Seconds: it stays in her hand
+// KITE_REST_MIN to KITE_REST_MAX between tries, climbs for KITE_CLIMB, hangs for KITE_HANG, flutters down for KITE_FALL,
+// lies on the grass for KITE_ON_GRASS and is gathered up over KITE_GATHER.
+export const KITE_REST_MIN = 3, KITE_REST_MAX = 7, KITE_CLIMB = 1.6, KITE_HANG = 1.3, KITE_FALL = 1.8, KITE_ON_GRASS = 1.2, KITE_GATHER = 0.6;
+export const KITE_HEIGHT = 80, KITE_DRIFT = 64;   // px above her hand and away from her at the top of her best try
 // Speech bubbles (src/ui/bubble.ts, src/life/people.ts).
 export const BUBBLE_READ = 2, BUBBLE_READ_PER_CHAR = 0.06, BUBBLE_BEAT = 0.6;   // a bubble shows for 2 s + 0.06 s a letter; a beat before the reply
 export const NEAR_BUBBLE = 150;       // a bubble said only when the seller is this close

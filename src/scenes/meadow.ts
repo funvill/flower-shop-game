@@ -9,7 +9,7 @@
  * where the day's flowers gather, and leaves a hole where it stood.
  */
 import {
-  W, H, DAYS, QUEUE, FLOWER_TYPES, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, LUCY_FLOWER,
+  W, H, DAYS, QUEUE, FLOWER_TYPES, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, KITE_SEED, LUCY_FLOWER,
   ARRIVAL_TOTAL, PICK_FLIGHT_SECONDS, PICK_FLIGHT_ARC, RETURN_PAUSE, RETURN_GIVE_UP, LAST_MORNING_HOLD,
 } from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
@@ -25,7 +25,7 @@ import type { Patch } from '../render/fade';
 import { toGame, type Scene } from '../render/loop';
 import {
   WALK_FPS, arrivalPose, createGround, drawCart as drawMeadowCart, drawPerson as drawFigure, drawSeller as drawHer,
-  facing, ownedProps, patchesOf, personSize, scaledTo, type Dir, type Item, type Point,
+  drawTreasureAt, facing, handOf, ownedProps, patchesOf, personSize, scaledTo, type Dir, type Item, type Point,
 } from '../render/meadow';
 import { createButterflies, type Wildlife } from '../life/wildlife';
 import { createPeople, type Villager } from '../life/people';
@@ -35,6 +35,8 @@ import { pluck } from '../audio/sound';
 import { tickLayers } from '../audio/layers';
 import { levelsFor, beeFlowers } from '../story/sound';
 import { drawBees } from '../life/bees';
+import { createKite } from '../life/kite';
+import { CAST } from '../story/script';
 import { DEBUG } from '../debug';
 
 export interface Game {
@@ -65,6 +67,8 @@ const GATHERED_SLOTS: Point[] = [              // base centres
 const BUTTERFLY_SEED = 301;                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, clear of the screen's edges and below the gathered flowers
 const PERSON_BOB = 3;
+const KITE_OWNER = CAST.find(c => c.treasure === 'kite')!.id;
+const KITE_STRING = 'rgba(70, 55, 40, 0.75)';
 
 export function createMeadow(game: Game, events: { onReturned(): void }): Scene & {
   playArrival(done: () => void): void;
@@ -91,6 +95,12 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   const stays = (type: number) => kindLeft(game.state, type) && !hush(game.state);
   let wildKey = '', butterflies: Wildlife = createButterflies(0, 0);
   let people = createPeople(0, 0, map(), 0);
+  // Lucy's kite: she flies it away from her own door, so it never crosses her cottage.
+  const kiteHand = (-handOf({ person: KITE_OWNER, x: 0, y: 0, flip: false, alpha: 1 }).y);
+  let kite = createKite(0, kiteHand);
+  const kiteAway = () => { const post = map().posts.find(p => p.person === KITE_OWNER)!; return post.x >= post.door.x ? 1 : -1; };
+  /** Lucy as she is drawn: standing, she faces the way her kite goes. */
+  const facingKite = (p: Villager): Villager => (p.person === KITE_OWNER && !p.walking && !p.bubble ? { ...p, flip: kiteAway() < 0 } : p);
   const wildlifeForToday = () => {
     const { day, town, served } = game.state, key = `${town}|${day}`;
     if (key === wildKey) return;
@@ -98,6 +108,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     const types = Array.from({ length: FLOWER_TYPES }, (_, t) => t).filter(stays);
     butterflies = createButterflies(types.length, BUTTERFLY_SEED + day, BUTTERFLY_AREA, greyCircles, { types, left: stays });
     people = createPeople(day, served, map(), PEOPLE_SEED + day);
+    kite = createKite(KITE_SEED + day, kiteHand);
   };
   wildlifeForToday();
 
@@ -199,7 +210,24 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   /** One of the eight, faded and worn as the villagers fade, with their treasured thing beside them in full colour; then whatever they are behind. */
   const drawPerson = (ctx: CanvasRenderingContext2D, p: Villager, i: number, t: number, amount: number) => {
     const bob = p.walking ? (Math.floor(t * WALK_FPS + i * 0.5) % 2) * PERSON_BOB : 0;
-    drawFigure(ctx, game.art, ground.canvas, map(), p, { worn: isWorn(p.person, game.state.day), amount, bob, treasure: p.treasure });
+    const inHand = p.person === KITE_OWNER && kite.pose().aloft ? null : p.treasure;   // her kite is in the air, not her hand
+    drawFigure(ctx, game.art, ground.canvas, map(), facingKite(p), { worn: isWorn(p.person, game.state.day), amount, bob, treasure: inHand });
+  };
+
+  /** Lucy's kite in the air or on the grass, on its string from her hand. */
+  const drawKite = (ctx: CanvasRenderingContext2D, folk: Villager[]) => {
+    const lucy = folk.find(p => p.person === KITE_OWNER), pose = kite.pose();
+    if (!lucy || !pose.aloft || lucy.treasure === null) return;
+    const hand = handOf(facingKite(lucy)), away = kiteAway();
+    const at = { x: hand.x + away * pose.dx, y: hand.y - pose.dy };
+    ctx.save();
+    ctx.globalAlpha = lucy.alpha;
+    ctx.strokeStyle = KITE_STRING; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(hand.x, hand.y);
+    ctx.quadraticCurveTo((hand.x + at.x) / 2, Math.max(hand.y, at.y) + 6, at.x, at.y);   // the string sags a little
+    ctx.stroke();
+    ctx.restore();
+    drawTreasureAt(ctx, game.art, 'kite', at, away * pose.tilt, lucy.alpha);
   };
 
   /** This town's gifts so far: the same as on the street, on the meadow's smaller cart, following it as it rolls in. */
@@ -325,6 +353,8 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       moving = false;
       butterflies.update(dt);
       people.update(mode.kind === 'arrival' ? 0 : dt, greyCores(game.state), pos);   // standing still, saying nothing, while the cart rolls in
+      const flier = people.list().find(p => p.person === KITE_OWNER);
+      kite.update(dt, mode.kind !== 'arrival' && !!flier && flier.treasure !== null && !flier.walking && flier.alpha >= 1);
       for (const f of flights) f.t += dt;
       tickLayers(dt, () => levelsFor(game.state, map(), pos));   // the town as heard from where she stands
       if (game.state.phase === 'return' && mode.kind === 'free') {
@@ -360,6 +390,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
       butterflies.draw(ctx, game.art);
       drawBees(ctx, map().hive, beeFlowers(s, map()), t);
+      drawKite(ctx, folk);
       if (mode.kind !== 'arrival') for (const p of folk) if (p.bubble) drawBubble(ctx, p.bubble, p.x, p.y - personSize(p.person).h + 4, p.alpha);
       drawGathered(ctx);
       if (DEBUG) drawDebug(ctx);
