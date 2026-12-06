@@ -72,6 +72,11 @@ export const PASS_GAP = 78;           // px short of the one they pass their flo
 export const PASS_SECONDS = 0.6, TURN_AFTER_PASS = 0.4;   // the flower going hand to hand, and the beat after
 // After the last one leaves: a beat, then the cottage windows light and hold before the dusk.
 export const DUSK_CLOSE_BEAT = 0.6, WINDOWS_LIGHT_UP = 0.8, WINDOWS_LIT_HOLD = 2;
+// Waiting in the queue, at full liveliness: a hop every HOP_MIN to HOP_MAX seconds, and on its own timer
+// (OTHER_MIN to OTHER_MAX) a toe bounce or a lean of the head. Each: px, and how many seconds it lasts.
+export const HOP_MIN = 3, HOP_MAX = 6, HOP_PX = 12, HOP_SECONDS = 0.4;
+export const OTHER_MIN = 4, OTHER_MAX = 8, TOE_PX = 5, TOE_SECONDS = 0.5, LEAN_PX = 3, LEAN_SECONDS = 1.4;
+export const CHILD_RATE = 2;          // a child (BEARING in src/story/script.ts) fidgets this many times as often
 
 // ---- Between scenes: the dark (src/ui/overlays.ts, src/main.ts) ----
 // The three CSS fades below are set on the stage at start-up (src/ui/overlays.ts setFades); index.html has no copy.

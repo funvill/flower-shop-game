@@ -13,6 +13,7 @@ import {
   TURN_FIRST_BEAT, TURN_SAD_BEAT, TURN_GONE_BEAT, TURN_HEART_SECONDS, TURN_HEART_BEAT, TURN_AFTER_SALE, TURN_AFTER_NONE,
   TURN_AFTER_GIFT, TURN_LEAVE_BEAT, GIFT_FLIGHT_SECONDS, GIFT_FLIGHT_ARC, NOD_SECONDS, OFFER_SECONDS, PASS_GAP, PASS_SECONDS,
   TURN_AFTER_PASS, DUSK_CLOSE_BEAT, WINDOWS_LIGHT_UP, WINDOWS_LIT_HOLD,
+  HOP_MIN, HOP_MAX, HOP_PX, HOP_SECONDS, OTHER_MIN, OTHER_MAX, TOE_PX, TOE_SECONDS, LEAN_PX, LEAN_SECONDS, CHILD_RATE,
 } from '../config';
 import { openShop, serveNext, closeShop } from '../state/game';
 import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, streetStage } from '../state/rules';
@@ -55,10 +56,7 @@ const SETTLE_SECONDS = 0.3;                                  // the weight shift
 
 // Idle life at full liveliness.
 const BREATH = 0.025, SHIFT_PX = 5, QUIET = 0.3;             // at liveliness QUIET or less, only breathing; each one's periods: BEARING
-// Fidgets: a hop every HOP_MIN to HOP_MAX seconds, and on its own timer a toe bounce or a lean (the head tipped aside).
-const HOP_MIN = 3, HOP_MAX = 6, HOP_PX = 12, HOP_SECONDS = 0.4;
-const OTHER_MIN = 4, OTHER_MAX = 8, TOE_PX = 5, TOE_SECONDS = 0.5, LEAN_PX = 3, LEAN_SECONDS = 1.4;
-const CHILD_RATE = 2;                                        // a child (BEARING) fidgets this many times as fast
+// Fidgets (a hop, a toe bounce, a lean of the head): how often, how far and how long are in config.
 const BUTTERFLY_SEED = 501;                                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 170, x1: W - 40, y1: 540 };   // over the road, above the dialogue box
 
