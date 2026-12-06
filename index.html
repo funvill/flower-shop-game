@@ -23,10 +23,47 @@
 
   #dusk { position: absolute; inset: 0; background: #17152a; opacity: 0; transition: opacity 2.4s; pointer-events: none; }
   #dusk.on { opacity: 1; pointer-events: auto; }
-  #title, #card { position: absolute; inset: 0; display: grid; place-items: center; color: #d9d4c7; font-size: 1.6em;
+  #card { position: absolute; inset: 0; display: grid; place-items: center; color: #d9d4c7; font-size: 1.6em;
           letter-spacing: .08em; opacity: 0; transition: opacity 3s; pointer-events: none; }
-  #title.on, #card.on { opacity: 1; }
-  #title { font-weight: bold; text-shadow: 0 .06em .25em #000d, 0 0 .8em #0009; }   /* over the bright meadow */
+  #card.on { opacity: 1; }
+
+  /* The welcome and "Move to the next town?": a centred layer with one button (ui/overlays.ts ask()). */
+  .ask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         gap: 1.6em; opacity: 0; transition: opacity 2s; pointer-events: none; }
+  .ask.on { opacity: 1; }
+  .ask.on .choice:enabled { pointer-events: auto; }
+  .ask h1 { margin: 0; color: #fff6e0; font-size: 2.6em; letter-spacing: .08em;
+            text-shadow: 0 .06em .25em #000d, 0 0 .8em #0009; }   /* over the bright meadow */
+  .choice { font: inherit; font-size: 1.2em; font-weight: bold; color: #3f3027; background: #fff6e0;
+            border: .15em solid #5a4332; border-radius: .5em; padding: .6em 1.4em; cursor: pointer;
+            box-shadow: 0 .25em 0 #0003; pointer-events: none; }
+  .choice:hover { background: #fffbf0; }
+  .choice:focus { outline: none; }
+  .choice:focus-visible { outline: .15em solid #fff6e0; outline-offset: .3em; }
+
+  /* The faint "i" (about 4% of the stage's height: 1em is 1/60 of its width) and the about panel (ui/about.ts). */
+  #about-i { position: absolute; top: .7em; right: .7em; z-index: 10; width: 1.6em; height: 1.6em; padding: 0;
+             display: grid; place-items: center; border: .08em solid #fff6e0; border-radius: 50%; background: #0003;
+             color: #fff6e0; font: italic bold .85em/1 Georgia, serif; opacity: .28;
+             cursor: pointer; transition: opacity .3s; }   /* 1.6em of its .85em type is 1.35 stage em */
+  #about-i:hover, #about-i:focus-visible { opacity: .8; }
+  #about-i:focus { outline: none; }
+  #about-i:focus-visible { outline: .1em solid #fff6e0; outline-offset: .15em; }
+  #about { position: absolute; inset: 0; z-index: 11; display: none; place-items: center; background: #0009; }
+  #about.on { display: grid; }
+  .about-panel { position: relative; box-sizing: border-box; width: min(30em, 70%); padding: 1.3em 2em 1.1em;
+                 background: #fff6e0; color: #3f3027; border: .18em solid #5a4332; border-radius: .5em;
+                 box-shadow: 0 .25em 0 #0003; line-height: 1.5; }
+  .about-panel h2 { margin: 0 0 .6em; font-size: 1.4em; letter-spacing: .06em; }
+  .about-panel p { margin: 0 0 .6em; }
+  .about-panel .about-small { margin: 0; font-size: .8em; color: #6b5a44; }
+  .about-panel .about-version { margin-top: 1em; }
+  .about-close { position: absolute; top: .4em; right: .5em; width: 1.6em; height: 1.6em; padding: 0;
+                 font-family: inherit; font-size: 1.2em; font-weight: bold; line-height: 1;
+                 color: #5a4332; background: none; border: .1em solid transparent; border-radius: 50%; cursor: pointer; }
+  .about-close:hover { border-color: #5a4332; }
+  .about-close:focus { outline: none; }
+  .about-close:focus-visible { border-color: #5a4332; outline: .1em solid #5a4332; outline-offset: .1em; }
 
   #book { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity 3s;
           pointer-events: none; perspective: 2400px; }
@@ -50,7 +87,6 @@
   <canvas id="cv" width="1376" height="768"></canvas>
   <div id="say"></div>
   <div id="dusk"></div>
-  <div id="title"></div>
   <div id="card"></div>
   <div id="book"></div>
 </div>

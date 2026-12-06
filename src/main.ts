@@ -7,20 +7,21 @@ import { loadArt } from './art/loader';
 import { startLoop, type Scene } from './render/loop';
 import { bindInput } from './input';
 import { rng, shuffle } from './rng';
-import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, type GameState } from './state/game';
+import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, nextTown, type GameState } from './state/game';
 import { save, restore, reset, safeLocalStorage } from './state/save';
 import { placeFlowers } from './world/placement';
 import { townMap } from './world/towns';
 import { createMeadow, type Game } from './scenes/meadow';
 import { createStreet } from './scenes/street';
 import { createDark, playEnding } from './scenes/ending';
-import { dusk, showTitle } from './ui/overlays';
+import { dusk } from './ui/overlays';
+import { showWelcome } from './ui/welcome';
+import { mountAbout } from './ui/about';
 import { VILLAGERS } from './content/names';
 import { ambientVolume } from './state/rules';
 import { unlock, setAmbient } from './audio/sound';
 
 const FLOWER_SEED = 5, DEV_DAY_SEED = 11;   // a town's flowers use FLOWER_SEED + town
-const TITLE = 'The Flower Shop', TITLE_SECONDS = 5;
 const DARK_PAUSE_MS = 1200;                  // between days, in the dark (from the spike's evening())
 const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served'];
 
@@ -31,13 +32,6 @@ if (cv) void start(cv);
 const flowersFor = (town: number) => placeFlowers(FLOWER_SEED + town, townMap(town));
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-
-/** A press that may start the game: not a browser shortcut (Ctrl+R, F5) or a lone modifier. */
-function startsGame(e: KeyboardEvent | PointerEvent): boolean {
-  if (e instanceof PointerEvent) return e.isPrimary && e.button === 0;
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return false;
-  return !/^(|Unidentified|F\d+|Shift|Control|Alt|Meta|AltGraph|CapsLock|Tab|Escape|OS)$/.test(e.key);
-}
 
 /**
  * DEVELOPMENT ONLY (`?day=N`, 1 to 6): a game in `town` whose earlier days
@@ -111,18 +105,20 @@ async function start(canvas: HTMLCanvasElement) {
   let state: GameState = restored ?? newGame(flowersFor(freshTown), freshTown);
 
   let scene: Scene;
-  let locked = false, busy = false;
-  let clockFrom: number | null = fresh ? null : performance.now();   // still until the first press
+  let locked = false, busy = false, aboutOpen = false;
+  let clockFrom: number | null = fresh ? null : performance.now();   // still until the welcome is pressed
   const ignore: Scene = { enter() {}, update() {}, draw() {}, act() {}, walkTo() {} };
-  const input = bindInput(canvas, () => (locked ? ignore : scene));
+  const noInput = () => locked || aboutOpen;
+  const input = bindInput(canvas, () => (noInput() ? ignore : scene));
+  mountAbout(open => { aboutOpen = open; });          // while it is open the game draws on but hears nothing
 
   const game: Game = {
     get state() { return state; },
     set(next) { if (next === state) return; state = next; save(state, store); },
     art,
-    held: () => (locked ? { dx: 0, dy: 0 } : input.held()),
+    held: () => (noInput() ? { dx: 0, dy: 0 } : input.held()),
     time: () => (clockFrom === null ? 0 : (performance.now() - clockFrom) / 1000),
-    locked: () => locked,
+    locked: noInput,
   };
 
   const dark = createDark();
@@ -165,30 +161,36 @@ async function start(canvas: HTMLCanvasElement) {
     await dusk(true);
     game.set(finish(state));
     scene = dark;
-    await playEnding(game);
+    await ending();
   };
 
-  let awaitingArrival = false;
+  // The card, the book, and "Move to the next town?"; then the arrival in the next town, with no welcome.
+  const ending = async () => {
+    await playEnding(game);
+    game.set(nextTown(state, flowersFor((state.town + 1) % TOWNS)));   // saved: a reload is mid-arrival
+    setAmbient(ambientVolume(state.day));
+    scene = meadow;
+    const arrived = new Promise<void>(done => meadow.playArrival(done));
+    await dusk(false);                       // the dusk lifts on the new meadow as the cart comes in
+    await arrived;
+    game.set(arrive(state));
+  };
+
   const arrival = () => script(async () => {
     save(state, store);                      // from now on a reload counts the arrival as seen
     clockFrom = performance.now();
     scene = meadow;                          // its enter() leaves the arrival be
-    showTitle(TITLE, TITLE_SECONDS);
     await new Promise<void>(done => meadow.playArrival(done));
     game.set(arrive(state));
   });
 
-  // The first real press of the visit: sound may start, and a fresh game begins.
-  const firstPress = (e: KeyboardEvent | PointerEvent) => {
-    if (!startsGame(e)) return;
-    removeEventListener('keydown', firstPress);
-    removeEventListener('pointerdown', firstPress);
-    if (awaitingArrival) { awaitingArrival = false; void arrival(); }   // the game starts first, whatever sound does
+  // A fresh game waits on the welcome; then it starts, and sound may (whatever sound does, the game starts first).
+  const welcome = async () => {
+    await showWelcome();
+    void arrival();
     unlock();                                // browsers allow sound only after a press
   };
-  addEventListener('keydown', firstPress);
-  addEventListener('pointerdown', firstPress);
-  // Every later press may wake sound too: a touch is only a gesture on release, and phones suspend audio.
+  // Every press may wake sound: a touch is only a gesture on release, and phones suspend audio.
   addEventListener('keydown', unlock);
   addEventListener('pointerup', unlock);
 
@@ -198,11 +200,11 @@ async function start(canvas: HTMLCanvasElement) {
   setAmbient(ambientVolume(state.day));       // heard once a press unlocks sound
   switch (state.phase) {
     case 'arrival':
-      // Nothing moves until the first press: the meadow as the arrival begins, drawn and not updated.
+      // Nothing moves until the welcome is pressed: the meadow as the arrival begins, drawn and not updated.
       meadow.playArrival(() => {});
       scene = { ...ignore, draw: ctx => meadow.draw(ctx) };
       locked = true;
-      awaitingArrival = true;
+      void welcome();
       break;
     case 'lastMorning':
       scene = meadow;
@@ -210,7 +212,7 @@ async function start(canvas: HTMLCanvasElement) {
       break;
     case 'ended':
       scene = dark;
-      void script(() => playEnding(game));
+      void script(ending);
       break;
     case 'afternoon':
       scene = street;

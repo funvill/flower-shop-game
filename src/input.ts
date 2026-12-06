@@ -2,6 +2,8 @@
  * Keyboard and pointer input. Arrows and WASD are a held direction; Space,
  * Enter and E act; a press on the canvas (mouse, pen or touch, through
  * pointer events only, so one tap is one walk) walks there. M mutes.
+ * Space and Enter on a focused button (welcome, about, next town) are the
+ * button's, not the game's.
  */
 import { toGame, type Scene } from './render/loop';
 import { toggleMute } from './audio/sound';
@@ -17,6 +19,7 @@ export function bindInput(canvas: HTMLCanvasElement, current: () => Scene): { he
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;           // leave browser shortcuts alone
     const k = e.key.toLowerCase();
+    if (ACT.has(k) && e.target instanceof HTMLButtonElement) return;   // a focused button takes its own Space and Enter
     if (MOVE.has(k) || ACT.has(k)) e.preventDefault();       // no page scrolling
     if (e.repeat) return;
     if (ACT.has(k)) current().act();
