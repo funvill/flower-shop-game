@@ -1,27 +1,42 @@
-import { SAVE_KEY, TOTAL, TOWNS } from '../config';
-import type { GameState, Phase } from './game';
+import { SAVE_KEY, TOTAL, TOWNS, PER_DAY, QUEUE, FLOWER_TYPES } from '../config';
+import type { Flower, GameState, Phase } from './game';
 
 export interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void; }
 
-const PHASES: readonly string[] = ['arrival', 'morning', 'return', 'afternoon', 'evening', 'lastMorning', 'ended'] satisfies Phase[];
+const PHASES: Record<Phase, true> = { arrival: true, morning: true, return: true, afternoon: true, evening: true, lastMorning: true, ended: true };
 
 const isNum = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+const isIntIn = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
 function isUsable(v: unknown): v is GameState {
   if (typeof v !== 'object' || v === null) return false;
   const s = v as Record<string, unknown>;
   if (s.version !== 2) return false;
-  if (!Number.isInteger(s.town) || (s.town as number) < 0 || (s.town as number) >= TOWNS) return false;
-  if (typeof s.phase !== 'string' || !PHASES.includes(s.phase)) return false;
-  if (!Number.isInteger(s.day) || (s.day as number) < 1 || (s.day as number) > 6) return false;
-  if (!isNum(s.served)) return false;
-  if (!Array.isArray(s.basket) || !Array.isArray(s.queue)) return false;
+  if (!isIntIn(s.town, 0, TOWNS - 1)) return false;
+  if (typeof s.phase !== 'string' || !Object.prototype.hasOwnProperty.call(PHASES, s.phase)) return false;
+  if (!isIntIn(s.day, 1, 6)) return false;
+  const day = s.day;
+  if (!Array.isArray(s.basket) || s.basket.length > PER_DAY || !s.basket.every(t => isIntIn(t, 0, FLOWER_TYPES - 1))) return false;
+  if (!Array.isArray(s.queue)) return false;
+  const queue = s.queue;
+  // Empty until the shop opens, then all eight villagers (ids 0 to 7), each once.
+  if (queue.length !== 0 && (queue.length !== QUEUE || !queue.every(id => isIntIn(id, 0, QUEUE - 1)) || new Set(queue).size !== QUEUE)) return false;
+  if (!isIntIn(s.served, 0, queue.length)) return false;
   if (!Array.isArray(s.flowers) || s.flowers.length !== TOTAL) return false;
   return s.flowers.every((f: unknown) => {
     if (typeof f !== 'object' || f === null) return false;
     const o = f as Record<string, unknown>;
-    return isNum(o.x) && isNum(o.y) && isNum(o.type);
+    return isNum(o.x) && isNum(o.y) && isNum(o.type) && (o.pickedDay === null || isIntIn(o.pickedDay, 1, day));
   });
+}
+
+/**
+ * A restored game with every flower's place and type taken from `layout` (the
+ * town's placement as the code makes it now), keeping only which day each was
+ * picked: a save from before a layout change still matches the meadow drawn.
+ */
+export function rehydrate(saved: GameState, layout: Flower[]): GameState {
+  return { ...saved, flowers: layout.map((f, i) => ({ ...f, pickedDay: saved.flowers[i].pickedDay })) };
 }
 
 export function save(s: GameState, store: Store | null): void {

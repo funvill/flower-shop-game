@@ -8,7 +8,7 @@ import { startLoop, type Scene } from './render/loop';
 import { bindInput } from './input';
 import { rng, shuffle } from './rng';
 import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, nextTown, type GameState } from './state/game';
-import { save, restore, reset, safeLocalStorage } from './state/save';
+import { save, restore, reset, rehydrate, safeLocalStorage } from './state/save';
 import { placeFlowers } from './world/placement';
 import { townMap } from './world/towns';
 import { createMeadow, type Game } from './scenes/meadow';
@@ -86,7 +86,8 @@ async function start(canvas: HTMLCanvasElement) {
   const art = await loadArt();
   const store = safeLocalStorage();
 
-  let restored = restore(store), freshTown = 0;
+  const saved = restore(store);
+  let restored = saved && rehydrate(saved, flowersFor(saved.town)), freshTown = 0;   // the flowers stand where this build places them
   if (import.meta.env.DEV) {
     // One-shot: applied, then taken out of the address so a reload resumes the save.
     const params = new URLSearchParams(location.search);

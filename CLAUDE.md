@@ -13,6 +13,7 @@ Read `docs/00.design_pillars.md` and `docs/00.forbidden_features.md` before chan
 - Development-only URL parameters (`?reset`, `?town=N`, `?day=N`, `&phase=afternoon`, `&served=N`, `?debug`; see `readme.md`) must stay behind `import.meta.env.DEV`.
 - Never use canvas `ctx.filter`. Never give a UI element a coloured bar down one side.
 - Characters are people, never animals.
+- Bump `SAVE_KEY` in `src/config.ts` whenever the saved game's shape changes.
 
 ## Commands
 
