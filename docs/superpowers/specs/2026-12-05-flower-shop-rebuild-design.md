@@ -511,12 +511,13 @@ In addition to the six sheets in "Art budget": (7) six botanical plates,
 background for the third town. This is more than one week of image
 quota; the owner ranks the list.
 
-## Revision 5 (proposed, awaiting owner approval): deepening the point (2026-12-05)
+## Revision 5: deepening the point (approved by the owner 2026-12-05)
 
 Everything here was chosen or asked for by the owner in conversation on
-2026-12-05. Nothing in this section is built until the owner approves
-the written revision. Items marked "agent's call" are proposals the
-owner may overrule.
+2026-12-05, and the owner approved this revision and the draft script
+for building. Items marked "agent's call" are still the owner's to
+overrule. Where this revision disagrees with an earlier section, this
+revision wins.
 
 ### Why
 
