@@ -11,6 +11,7 @@ import { toggleMute } from './audio/sound';
 const LEFT = ['arrowleft', 'a'], RIGHT = ['arrowright', 'd'], UP = ['arrowup', 'w'], DOWN = ['arrowdown', 's'];
 const MOVE = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN]);
 const ACT = new Set([' ', 'enter', 'e']);
+const BUTTON_KEYS = new Set([' ', 'enter']);                // a focused button's own keys
 const MUTE = 'm';
 
 export function bindInput(canvas: HTMLCanvasElement, current: () => Scene): { held(): { dx: number; dy: number } } {
@@ -19,7 +20,7 @@ export function bindInput(canvas: HTMLCanvasElement, current: () => Scene): { he
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;           // leave browser shortcuts alone
     const k = e.key.toLowerCase();
-    if (ACT.has(k) && e.target instanceof HTMLButtonElement) return;   // a focused button takes its own Space and Enter
+    if (BUTTON_KEYS.has(k) && e.target instanceof HTMLButtonElement) return;   // a focused button takes its own Space and Enter; E still picks
     if (MOVE.has(k) || ACT.has(k)) e.preventDefault();       // no page scrolling
     if (e.repeat) return;
     if (ACT.has(k)) current().act();

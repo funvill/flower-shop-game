@@ -53,7 +53,7 @@ export function mountAbout(onOpenChange: (open: boolean) => void): void {
     if (open) {
       focusBefore = document.activeElement;
       close.focus({ preventScroll: true });
-    } else if (focusBefore instanceof HTMLElement && focusBefore !== button && focusBefore.isConnected) {
+    } else if (focusBefore instanceof HTMLElement && focusBefore !== button && focusBefore !== document.body && focusBefore.isConnected) {
       focusBefore.focus({ preventScroll: true });   // back to the welcome or next-town button
     } else {
       close.blur();                                  // so Space and Enter go back to the game
