@@ -1,15 +1,14 @@
 /**
- * The full-screen overlays: `#dusk` (the dark between scenes) and `#card`
- * (a few words on the dark) in index.html, and the `.ask` layers that hold
- * the game's two buttons. Timings from the spike.
+ * The full-screen overlays: `#dusk` (the dark between scenes) in index.html,
+ * and the `.ask` layers that hold the game's two buttons. Timings from the
+ * spike.
  */
+import { sleep } from './sleep';
 
 const DUSK_MS = 2500;          // the CSS fade is 2.4 s; the spike waited a touch longer
-const CARD_AFTER_MS = 3600;    // the card's 3 s fade-out, then a breath in the dark
 const ASK_FADE_MS = 2000;      // the CSS fade of .ask
 
 const el = (id: string): HTMLElement | null => document.getElementById(id);
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 /** Fades the whole stage to dark (or back from it); resolves when the fade is over. */
 export async function dusk(dark: boolean): Promise<void> {
@@ -51,13 +50,4 @@ export function ask(label: string, ...parts: HTMLElement[]): { layer: HTMLElemen
 export function dismiss(layer: HTMLElement): void {
   layer.classList.remove('on');
   setTimeout(() => layer.remove(), ASK_FADE_MS);
-}
-
-/** Shows `text` on the card for `seconds`; resolves once it has faded away again. */
-export async function showCard(text: string, seconds: number): Promise<void> {
-  const c = el('card');
-  if (c) { c.textContent = text; c.classList.add('on'); }
-  await sleep(seconds * 1000);
-  c?.classList.remove('on');
-  await sleep(CARD_AFTER_MS);
 }

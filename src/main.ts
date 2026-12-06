@@ -1,6 +1,7 @@
 /**
  * The whole game: five days of mornings in the meadow and afternoons on the
- * street, saved on every change, from the arrival to the book at the end.
+ * street, saved on every change, from the arrival to the book at the end and
+ * the leaving shot; three towns of that, then the final rest.
  */
 import { QUEUE, TOWNS, FLOWER_SEED } from './config';
 import { loadArt } from './art/loader';
@@ -14,7 +15,9 @@ import { townMap } from './world/towns';
 import { createMeadow, type Game } from './scenes/meadow';
 import { createStreet } from './scenes/street';
 import { createDark, playEnding } from './scenes/ending';
-import { dusk } from './ui/overlays';
+import { createLeaving } from './scenes/leaving';
+import { dusk, darkNow } from './ui/overlays';
+import { sleep } from './ui/sleep';
 import { showWelcome } from './ui/welcome';
 import { mountAbout } from './ui/about';
 import { ambientVolume } from './state/rules';
@@ -28,8 +31,6 @@ if (cv) start(cv).catch(console.error);
 
 /** The thirty flowers of a town, the same every time. */
 const flowersFor = (town: number) => placeFlowers(FLOWER_SEED + town, townMap(town));
-
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 /** DEVELOPMENT ONLY (`?town=N`, 0 to TOWNS - 1): the town asked for, or null. */
 function devTown(params: URLSearchParams): number | null {
@@ -99,6 +100,7 @@ async function start(canvas: HTMLCanvasElement) {
   const dark = createDark();
   const street = createStreet(game, { onClosed() { void toNextDay(); } });
   const meadow = createMeadow(game, { onReturned() { void toStreet(); } });
+  const leaving = createLeaving(game);
 
   /** The game is over, or is ending: the player never gets control back. */
   const finished = () => state.phase === 'lastMorning' || state.phase === 'ended' || state.phase === 'leaving' || state.phase === 'rest';
@@ -139,18 +141,34 @@ async function start(canvas: HTMLCanvasElement) {
     await ending();
   };
 
-  // The card, the book, and "Move to the next town?"; then on to the next town.
+  // The book, and "Move to the next town?"; then the leaving shot.
   const ending = async () => {
     await playEnding(game);
-    game.set(leave(state));                  // the leaving shot comes later (Task 6); for now it is passed straight through
+    game.set(leave(state));                  // saved: a reload plays the leaving shot again from the start
+    await leavingShot();
+  };
+
+  // Out of the dark onto the grey town, the eight waving the cart off down the road; into the dark again, and on.
+  const leavingShot = async () => {
+    scene = leaving;
+    const gone = new Promise<void>(done => leaving.play(done));
+    await dusk(false);
+    await gone;
+    await dusk(true);
     await moveOn();
   };
 
-  // Leaving: the arrival in the next town, with no welcome; after the last town, the rest (for now the dark).
+  // The arrival in the next town, with no welcome; after the last town, the final rest.
   const moveOn = async () => {
-    game.set(nextTown(state, flowersFor(nextTownIndex(state))));   // saved: a reload is mid-arrival
+    game.set(nextTown(state, flowersFor(nextTownIndex(state))));   // saved: a reload is mid-arrival, or at rest
     setAmbient(ambientVolume(state.day));
-    if (state.phase === 'rest') { scene = dark; return; }
+    if (state.phase === 'rest') {
+      scene = leaving;                       // the first town again, bare and grey; the eight wave her in, and it stays
+      const parked = new Promise<void>(done => leaving.rest(done));
+      await dusk(false);
+      await parked;
+      return;
+    }
     scene = meadow;
     const arrived = new Promise<void>(done => meadow.playArrival(done));
     await dusk(false);                       // the dusk lifts on the new meadow as the cart comes in
@@ -197,11 +215,13 @@ async function start(canvas: HTMLCanvasElement) {
       void script(ending);
       break;
     case 'leaving':
-      scene = dark;
-      void script(moveOn);
+      darkNow();                             // the shot comes up out of the dark, from its start
+      scene = leaving;
+      void script(leavingShot);
       break;
     case 'rest':
-      scene = dark;
+      leaving.rest();                        // the picture as it stays, without the arrival again
+      scene = leaving;
       locked = true;
       break;
     case 'afternoon':

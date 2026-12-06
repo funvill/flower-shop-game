@@ -17,7 +17,7 @@ Then open http://localhost:5173. A welcome screen over the still meadow shows th
 
 What the player sees, in Revision 4 of the design (`docs/superpowers/specs/2026-12-05-flower-shop-rebuild-design.md`): villagers stroll the meadow in the morning, fewer each day; picked flowers fly to the top right; butterflies keep to the colour that is left; on the street the dialogue box sits at the bottom, cats play by day (`CATS` in `src/config.ts`) and the grass sways less as the town fades; when the cart is empty the seller looks concerned and apologises first, and a small sad face rises over each villager who goes without. After the book, "Move to the next town?" starts a new five days in the next town (`TOWNS` in `src/config.ts`; the second is the first mirrored, the third waits for its own meadow), and after the last it returns to the first.
 
-Progress is saved in the browser's local storage after every pick and every sale; nothing within a town is ever restored. If the page is opened again after a town has ended, it replays the card and the book and offers the next town.
+Progress is saved in the browser's local storage after every pick and every sale; nothing within a town is ever restored. If the page is opened again after a town has ended, it replays the book and offers the next town; during the leaving shot it plays the shot again from the start; at the final rest it shows the same picture without the arrival.
 
 ### Development-only URL parameters
 

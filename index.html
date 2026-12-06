@@ -31,9 +31,6 @@
 
   #dusk { position: absolute; inset: 0; background: #17152a; opacity: 0; transition: opacity 2.4s; pointer-events: none; }
   #dusk.on { opacity: 1; pointer-events: auto; }
-  #card { position: absolute; inset: 0; display: grid; place-items: center; color: #d9d4c7; font-size: 1.6em;
-          letter-spacing: .08em; opacity: 0; transition: opacity 3s; pointer-events: none; }
-  #card.on { opacity: 1; }
 
   /* The welcome and "Move to the next town?": a centred layer with one button (ui/overlays.ts ask()). */
   .ask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -103,9 +100,9 @@
   .leaf .pg { left: 0; width: 100%; backface-visibility: hidden; }
   .leaf .back { transform: rotateY(180deg); }
   /* A plate (ui/book.ts): a thin double rule, even on every side, round the picture and its caption. An empty slot is bare paper. */
-  .plate { display: flex; flex-direction: column; min-height: 0; }
+  .plate { position: relative; display: flex; flex-direction: column; min-height: 0; }
   .plate:not(:empty) { border: max(3px, .2em) double #8a7258; padding: .45em .4em .35em; }
-  .plate-art { flex: 1; min-height: 0; display: grid; place-items: center; }
+  .plate-art { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
   .plate-art img { grid-area: 1 / 1; }
   .plate-art img.pixel { image-rendering: pixelated; }
   .plate-art img.drawn { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
@@ -113,6 +110,14 @@
                    text-align: center; line-height: 1.15; }
   .plate-caption .common { font-variant: small-caps; letter-spacing: .08em; font-size: .62em; }
   .plate-caption .botanical { font-style: italic; font-size: .56em; color: #6b5a44; }
+  /* The reason, in a small hand under the names; legible, not faded with them. */
+  .plate-reason { margin-top: .15em; text-align: center; line-height: 1.1; font-size: .62em; color: #5a4634; opacity: .85;
+                  font-family: 'Segoe Script', 'Bradley Hand', 'Snell Roundhand', 'Brush Script MT', cursive; }
+  /* A treasured thing pressed flat in the plate's top corner. */
+  .plate .pressed { position: absolute; top: .3em; right: .3em; width: 26%; height: auto; opacity: .4; pointer-events: none; }
+  /* The book's last page: one line, centred on the right-hand page. */
+  .last-line { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; justify-self: center; margin: 0;
+               font-size: 1.05em; letter-spacing: .04em; color: #5a4634; }
 </style>
 </head>
 <body>
@@ -120,7 +125,6 @@
   <canvas id="cv" width="1376" height="768"></canvas>
   <div id="say"><canvas id="say-face" width="96" height="96" hidden></canvas><div id="say-words"><span id="say-name" hidden></span><span id="say-text"></span></div></div>
   <div id="dusk"></div>
-  <div id="card"></div>
   <div id="book"></div>
 </div>
 <script type="module" src="/src/main.ts"></script>
