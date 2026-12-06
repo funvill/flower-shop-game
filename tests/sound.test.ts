@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DAYS, FLOWER_SEED, TOTAL, BEES_NEAR } from '../src/config';
+import { DAYS, FLOWER_SEED, TOTAL, BEES_NEAR, LUCY_FLOWER } from '../src/config';
 import { playedUntil, afternoonOf } from '../src/state/dev';
 import { leave, finish, rest, type GameState } from '../src/state/game';
+import { hasTreasure } from '../src/story/story';
 import { placeFlowers } from '../src/world/placement';
 import { townMap } from '../src/world/towns';
 import { sourcesFor, gainAt, levelsFor, type LayerId, type Source } from '../src/story/sound';
@@ -24,10 +25,30 @@ describe('which layers are alive', () => {
     expect(ids(morning(4)).has('fiddle')).toBe(false);
   });
 
-  it("drops the needles after Mary's turn, and she is not out on day three", () => {
+  it("has the needles while Mary is out with her knitting; from day three she is not out, so the out rule takes them", () => {
     expect(ids(morning(2)).has('needles')).toBe(true);
+    expect(ids(afternoonOf(morning(2), 8)).has('needles')).toBe(true);
+    expect(ids(morning(3)).has('needles')).toBe(false);
     expect(ids(afternoonOf(morning(3), 2)).has('needles')).toBe(false);
     expect(ids(morning(4)).has('needles')).toBe(false);
+  });
+
+  it("knows Mary has given her knitting once her turn on day three is served (the rule the needles also follow)", () => {
+    expect(hasTreasure(6, 3, 1)).toBe(true);
+    expect(hasTreasure(6, 3, 2)).toBe(false);
+    expect(hasTreasure(6, 4, 0)).toBe(false);
+  });
+
+  it("ticks at John's post while he has the watch, out or not, and never again once he has given it", () => {
+    expect(ids(morning(1)).has('ticking')).toBe(true);
+    expect(ids(morning(3)).has('ticking')).toBe(true);     // John is not out on day three
+    expect(ids(morning(4)).has('ticking')).toBe(true);
+    expect(ids(afternoonOf(morning(4), 1)).has('ticking')).toBe(true);
+    expect(ids(afternoonOf(morning(4), 2)).has('ticking')).toBe(false);   // his turn is second on day four
+    expect(ids(afternoonOf(morning(4), 8)).has('ticking')).toBe(false);
+    expect(ids(morning(5)).has('ticking')).toBe(false);
+    const tick = sourcesFor(morning(3), townMap(0)).find(x => x.id === 'ticking')!, post = townMap(0).posts.find(p => p.person === 5)!;
+    expect([tick.x, tick.y, tick.reach]).toEqual([post.x, post.y, 90]);
   });
 
   it('stops the singing after day three', () => {
@@ -35,14 +56,20 @@ describe('which layers are alive', () => {
     expect(ids(morning(4)).has('singing')).toBe(false);
   });
 
-  it("stops the bees once no flower stands within reach of Peter's post", () => {
+  it("stops the bees once no flower but Lucy's stands within reach of Peter's post, while hers still stands", () => {
     const s = morning(1), post = townMap(0).posts.find(p => p.person === 3)!;
-    const near = (f: { x: number; y: number }) => Math.hypot(f.x - post.x, f.y - post.y) <= BEES_NEAR;
+    const near = (f: { id: number; x: number; y: number }) => f.id !== LUCY_FLOWER && Math.hypot(f.x - post.x, f.y - post.y) <= BEES_NEAR;
+    const lucy = s.flowers.find(f => f.id === LUCY_FLOWER)!;
+    expect(Math.hypot(lucy.x - post.x, lucy.y - post.y)).toBeLessThanOrEqual(BEES_NEAR);   // hers is near the hives, and does not count
     expect(s.flowers.some(near)).toBe(true);
     const bare: GameState = { ...s, flowers: s.flowers.map((f, i) => (near(f) ? { ...f, pickedDay: 1, pickedSlot: i % 6 } : f)) };
+    expect(bare.flowers.find(f => f.id === LUCY_FLOWER)!.pickedDay).toBeNull();
     expect(bare.flowers.filter(f => f.pickedDay !== null).length).toBeLessThan(TOTAL - 1);
     expect(ids(bare).has('bees')).toBe(false);
     expect(ids(bare).has('water')).toBe(true);
+    const one = bare.flowers.findIndex(f => near(f));
+    const left: GameState = { ...bare, flowers: bare.flowers.map((f, i) => (i === one ? { ...f, pickedDay: null, pickedSlot: null } : f)) };
+    expect(ids(left).has('bees')).toBe(true);   // one other flower near the hives keeps them
   });
 
   it("has no murmur, cat or bell on day five's morning", () => {

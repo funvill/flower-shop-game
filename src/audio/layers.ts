@@ -79,7 +79,8 @@ function apply(): void {
   const now = ac.currentTime;
   for (const id of LAYERS) {
     const gain = gains.get(id), target = (wanted.get(id) ?? 0) * LAYER_LEVEL[id];
-    if (!gain || Math.abs(target - (applied.get(id) ?? 0)) < SETTLE) continue;
+    const was = applied.get(id) ?? 0;
+    if (!gain || (Math.abs(target - was) < SETTLE && !(target === 0 && was > 0))) continue;   // a layer gone is always taken right down to 0
     applied.set(id, target);
     gain.gain.cancelScheduledValues(now);
     gain.gain.setTargetAtTime(target, now, LAYER_FADE / 3);   // smooth from wherever it is: about there in LAYER_FADE

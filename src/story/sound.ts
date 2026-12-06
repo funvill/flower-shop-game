@@ -4,7 +4,7 @@
  * fiddle once Tom has given it away, the bees once no flower stands near
  * Peter's hives. Pure: src/audio/layers.ts plays what this says.
  */
-import { DAYS, TOTAL, BEES_NEAR, CAT_BEHIND, CART_SOUND, SOUND_REACH } from '../config';
+import { DAYS, TOTAL, BEES_NEAR, BELL_DAYS, CAT_BEHIND, CART_SOUND, LUCY_FLOWER, SINGING_DAYS, SOUND_REACH } from '../config';
 import type { GameState } from '../state/game';
 import { ambientVolume, catCount } from '../state/rules';
 import type { TownMap } from '../world/towns';
@@ -19,7 +19,6 @@ export interface Source { id: LayerId; x: number | null; y: number | null /* nul
 type Point = { x: number; y: number };
 
 const TOM: PersonId = 2, JOHN: PersonId = 5, MARY: PersonId = 6, PETER: PersonId = 3;
-const SINGING_DAYS = 3, BELL_DAYS = 3;    // Lucy sings at her patch, and the bell rings, on days one to three
 
 const everywhere = (id: LayerId): Source => ({ id, x: null, y: null, reach: 0 });
 const at = (id: Exclude<LayerId, 'birds' | 'wind' | 'bell'>, p: Point): Source => ({ id, x: p.x, y: p.y, reach: SOUND_REACH[id] });
@@ -30,7 +29,8 @@ const STILL = new Set<GameState['phase']>(['lastMorning', 'ended', 'leaving', 'r
 /**
  * Which layers are alive and where, for the town `s` is in. With the last
  * flower standing alone, and from then on, only the wind. People's sounds sit
- * at their posts while they are out that day, even once they have stepped back.
+ * at their posts while they are out that day, even once they have stepped back;
+ * John's watch is heard from his post until he gives it, out or not.
  */
 export function sourcesFor(s: GameState, map: TownMap): Source[] {
   const picked = s.flowers.filter(f => f.pickedDay !== null).length;
@@ -43,7 +43,7 @@ export function sourcesFor(s: GameState, map: TownMap): Source[] {
   const post = (person: PersonId) => (today.includes(person) ? map.posts.find(p => p.person === person) ?? null : null);
   const keeps = (person: PersonId) => hasTreasure(person, s.day, s.served);
 
-  const tom = post(TOM), mary = post(MARY), john = post(JOHN);
+  const tom = post(TOM), mary = post(MARY), john = map.posts.find(p => p.person === JOHN);
   if (tom && keeps(TOM)) out.push(at('fiddle', tom));
   if (mary && keeps(MARY)) out.push(at('needles', mary));
   if (john && keeps(JOHN)) out.push(at('ticking', john));
@@ -62,7 +62,7 @@ export function sourcesFor(s: GameState, map: TownMap): Source[] {
   }
 
   const peter = map.posts.find(p => p.person === PETER);
-  const nearHives = peter ? s.flowers.filter(f => f.pickedDay === null && Math.hypot(f.x - peter.x, f.y - peter.y) <= BEES_NEAR) : [];
+  const nearHives = peter ? s.flowers.filter(f => f.id !== LUCY_FLOWER && f.pickedDay === null && Math.hypot(f.x - peter.x, f.y - peter.y) <= BEES_NEAR) : [];
   if (nearHives.length) {
     out.push(at('bees', { x: nearHives.reduce((t, f) => t + f.x, 0) / nearHives.length, y: nearHives.reduce((t, f) => t + f.y, 0) / nearHives.length }));
   }

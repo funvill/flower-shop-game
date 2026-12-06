@@ -46,7 +46,9 @@ export const REST_WAVE_ON = 3;        // seconds they keep waving once she has s
 export const SOUND_REACH = {          // px from its place at which a layer can no longer be heard; full within a quarter of it
   fiddle: 420, needles: 260, singing: 340, murmur: 300, ticking: 90, bees: 320, water: 380, cat: 360,
 };
-export const BEES_NEAR = 250;         // px round Peter's post: the bees stay while any flower stands this near
+export const BEES_NEAR = 250;         // px round Peter's post: the bees stay while any flower but Lucy's stands this near
+export const SINGING_DAYS = 3;        // Lucy sings at her patch on days one to this
+export const BELL_DAYS = 3;           // the far-off bell rings on days one to this
 export const CAT_BEHIND = 110;        // px above the red cottage's door: the cat, somewhere behind the cottage
 export const CART_SOUND = 0.5;        // at the cart every alive layer plays at this, wherever it lives
 export const SOUND_TICK = 0.1;        // seconds between one setting of the layers and the next (10 Hz)
