@@ -1,6 +1,6 @@
 # The Flower Shop
 
-A small, quiet browser game. For five days a flower seller picks six flowers each morning from a village meadow and sells them from her cart each afternoon to eight grateful villagers, two of whom always go without. The flowers never grow back, and the town loses its colour, falls into disrepair and grows quiet. About ten minutes from start to finish.
+A small, quiet browser game. For five days a flower seller picks six flowers each morning from a village meadow and sells them from her cart each afternoon to eight grateful villagers, two of whom always go without. The flowers never grow back, and the town loses its colour, falls into disrepair and grows quiet. About ten minutes from start to finish; afterwards the seller may move on to the next town and begin again there.
 
 The design is in `docs/00.game_design_document.md`, `docs/00.design_pillars.md` and `docs/00.forbidden_features.md`.
 
@@ -13,20 +13,23 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173. Click or tap to walk, click or tap a flower to pick it; arrow keys or WASD walk and Space picks or moves the conversation on. `M` mutes.
+Then open http://localhost:5173. A welcome screen over the still meadow shows the title and one button, "Open a flower shop". Click or tap to walk, click or tap a flower to pick it; arrow keys or WASD walk and Space picks or moves the conversation on. `M` mutes. A faint "i" in the top right corner opens the about panel (the game's name, what the project is, the version from `package.json`, credits).
 
-Progress is saved in the browser's local storage. Once the game has ended it stays ended: opening it again replays only the title card and the book.
+What the player sees, in Revision 4 of the design (`docs/superpowers/specs/2026-12-05-flower-shop-rebuild-design.md`): villagers stroll the meadow in the morning, fewer each day; picked flowers fly to the top right; butterflies keep to the colour that is left; on the street the dialogue box sits at the bottom, cats play by day (`CATS` in `src/config.ts`) and the grass sways less as the town fades; when the cart is empty the seller looks concerned and apologises first, and a small sad face rises over each villager who goes without. After the book, "Move to the next town?" starts a new five days in the next town (`TOWNS` in `src/config.ts`; the second is the first mirrored, the third waits for its own meadow), and after the last it returns to the first.
+
+Progress is saved in the browser's local storage after every pick and every sale; nothing within a town is ever restored. If the page is opened again after a town has ended, it replays the card and the book and offers the next town.
 
 ### Development-only URL parameters
 
 These work only under `npm run dev`. The built site ignores them completely (the code is removed from the build).
 
 - `?reset`: forget the saved game and start fresh with the arrival.
+- `?town=N` (counted from 0, up to `TOWNS` - 1): forget the saved game and start fresh in town N; with `?day=N` it picks the town for that game.
 - `?day=N` (1 to 6): start on morning N, the earlier days already played with a fixed choice of flowers. `?day=6` is the held last morning before the ending.
 - `?day=N&phase=afternoon`: the same, but the morning's flowers already picked and the cart open; add `&served=N` (0 to 8) to start part-way down the queue.
 - `?debug`: draw the hand-authored map data over the scene (in the meadow the walk bounds, solid ground, occluders and decay spots; on the street the decay spots and queue places).
 
-`reset`, `day`, `phase` and `served` are applied once and then removed from the address, so a reload resumes the save; `debug` stays until you remove it.
+`reset`, `town`, `day`, `phase` and `served` are applied once and then removed from the address, so a reload resumes the save; `debug` stays until you remove it.
 
 ## Test
 
@@ -59,27 +62,30 @@ All art is generated with the Antigravity (Gemini) CLI; `assets/generated/prompt
 
 1. Run the image's prompt from `assets/generated/prompts.md`.
 2. Save the JPG in `assets/generated/` under the file name given there.
-3. If it is a new sheet, add it to the table in `scripts/cut-sprites.mjs`.
-4. Run `npm run cut`. It keys out the magenta, cuts the row into transparent PNGs in `public/art/`, and writes `public/available.json`, the list of art and sound the game loads.
+3. If it is a new sheet, add it to the table in `scripts/cut-sprites.mjs`. A sheet that is not on magenta (the botanical plates) says `{ grid: [cols, rows], inset }` there and is sliced into equal cells instead.
+4. Run `npm run cut`. It keys out the magenta and cuts each row into transparent PNGs in `public/art/` (or slices a grid sheet into cells), copies the backgrounds, and writes `public/available.json`, the list of art and sound the game loads.
 5. Look at it in the game and have the owner approve the look before keeping it.
 
 No source code changes are needed: the game picks up any art listed in `public/available.json`.
 
 ## Waiting on art
 
-These still show as placeholders or interims. The prompts for all of them are under "To generate" in `assets/generated/prompts.md`.
+These still show as placeholders or interims. The prompts for all of them are under "To generate" in `assets/generated/prompts.md`, where the owner ranks them: there are nine images and about six a week of quota.
 
 Placeholders (a labelled shape of the right size, drawn in code):
 
 - `decay.jpg`: `decay-window`, `decay-door`, `decay-roof`, `decay-fence`, `decay-pond`, `decay-path`, `decay-grass`, the run-down overlays in the meadow and on the street.
 - `cart.jpg`: `cart-travel`, `cart-closed`, `cart-open`, the flower cart in the meadow and on the street.
-- `critters.jpg`: `butterfly-0`, `butterfly-1`, `cat-walk-0`, `cat-walk-1`, `cat-sit`.
+- `critters.jpg`: `butterfly-0`, `butterfly-1`, `cat-walk-0`, `cat-walk-1`, `cat-sit`, the butterflies and the cats.
 
 Interims (an existing image shown instead):
 
 - `street.jpg`: `street` shows `stall` for now, so the old painted market stall shows behind the cart.
 - `villagers-worn.jpg`: `villager-worn-0` to `villager-worn-7` show the matching `villager-N`, drawn a little paler.
 - `seller-empty.jpg`: `seller-empty-front`, `-back`, `-left`, `-right` show the seller from `player.jpg`, whose basket is painted full; `seller-walk-<direction>-0` and `-1` show her standing sprite, so she has no walk frames yet.
+- `plates.jpg`: `plate-0` to `plate-5`, the book's botanical plates, show the matching pixel flower `flower-N`, unsmoothed at a whole-number scale, on the plate layout.
+- `seller-concerned.jpg`: `seller-concerned-front`, the seller once the cart is empty, shows `seller-empty-front` (so for now her ordinary front sprite), drawn a little lower.
+- `meadow-c.jpg`: `meadow-c`, the third town's meadow, shows `meadow`, so the third town plays in the first town's meadow and map until its picture exists and its map is authored.
 
 Sound:
 

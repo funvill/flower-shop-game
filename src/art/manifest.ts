@@ -24,6 +24,8 @@ const DIRS = ['front', 'back', 'left', 'right'] as const;
 // Flowers: 130 high at the cart; the meadow draws them at 56.
 const FLOWER_W = [71, 71, 68, 69, 56, 74];
 const FLOWER_NAMES = ['daisy', 'poppy', 'cornflower', 'buttercup', 'tulip', 'iris'];
+// Plates: one cell of a 3 by 2 sheet of 1376x768, less the cutter's inset. The book scales them to its frames.
+const PLATE_W = 434, PLATE_H = 360;
 // Decay props, sized to their spots in src/world/meadow.ts.
 const DECAY: [kind: string, w: number, h: number, label: string][] = [
   ['window', 40, 36, 'boarded window'], ['door', 50, 60, 'boarded door'], ['roof', 90, 60, 'missing tiles'],
@@ -55,6 +57,9 @@ export const ASSETS: AssetDef[] = [
   sprite('seller-concerned-front', SELLER_W.front, 250, 'seller concerned', 'seller-empty-front'),
   ...DIRS.flatMap(d => [0, 1].map(f => sprite(`seller-walk-${d}-${f}`, SELLER_W[d], 250, `seller walk ${d} ${f}`, `seller-${d}`))),
 
+  // The book's botanical plates, one per flower, cut from one 3 by 2 sheet; until then the pixel flowers.
+  ...FLOWER_NAMES.map((name, i) => sprite(`plate-${i}`, PLATE_W, PLATE_H, `${name} plate`, `flower-${i}`)),
+
   // The other towns' meadows: the second is the first mirrored; the third waits for its own picture.
   { ...bg('meadow-b', 'meadow mirrored'), mirrorOf: 'meadow' },
   bg('meadow-c', 'third meadow', 'meadow'),
@@ -68,9 +73,14 @@ export function assetDef(id: string): AssetDef {
   return def;
 }
 
-/** Which image to show for `id`, given the ids whose files exist: its own, else the first interim along the chain that exists. */
+/**
+ * Which image to show for `id`, given the ids whose files exist: its own, else
+ * the first interim along the chain that exists. A chain that loops back on
+ * itself is followed no further than there are assets, so it cannot hang.
+ */
 export function resolve(id: string, available: ReadonlySet<string>): { use: string; placeholder: boolean } {
-  for (let at: string | undefined = id; at; at = assetDef(at).interim) {
+  let at: string | undefined = id;
+  for (let step = 0; at && step < ASSETS.length; step++, at = assetDef(at).interim) {
     if (available.has(at)) return { use: at, placeholder: false };
   }
   return { use: id, placeholder: true };

@@ -22,9 +22,16 @@ const BACKGROUNDS = [
   ['meadow.jpg', 'meadow'],
   ['stall.jpg', 'stall'],
   ['street.jpg', 'street'],
+  ['meadow-c.jpg', 'meadow-c'],
 ];
 
-/** Sprite sheets: source file -> the ids it yields, left to right. */
+/**
+ * Sprite sheets: source file -> the ids it yields, left to right. A sheet on
+ * magenta is keyed and split into one row. A sheet that is not magenta-keyed
+ * says `{ grid: [cols, rows], inset }`: it is sliced into equal cells, read
+ * left to right then top to bottom, each trimmed by `inset` source pixels on
+ * every side, with no keying and no rim peel.
+ */
 const SHEETS = [
   ['villagers.jpg', range('villager-', 8)],
   ['player.jpg', ['seller-front', 'seller-back', 'seller-left', 'seller-right']],
@@ -35,7 +42,20 @@ const SHEETS = [
   ['critters.jpg', ['butterfly-0', 'butterfly-1', 'cat-walk-0', 'cat-walk-1', 'cat-sit']],
   ['seller-empty.jpg', ['front', 'back', 'left', 'right']
     .flatMap(d => [`seller-empty-${d}`, `seller-walk-${d}-0`, `seller-walk-${d}-1`])],
+  ['plates.jpg', range('plate-', 6), { grid: [3, 2], inset: 12 }],
+  ['seller-concerned.jpg', ['seller-concerned-front']],
 ];
+
+/** Slice a sheet into `cols` x `rows` equal cells, each less `inset` pixels on every side. Cell edges round down, so the cells cover the sheet with no pixel lost. */
+function grid(width, height, [cols, rows], inset = 0) {
+  const cells = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x0 = Math.floor(c * width / cols), x1 = Math.floor((c + 1) * width / cols);
+    const y0 = Math.floor(r * height / rows), y1 = Math.floor((r + 1) * height / rows);
+    cells.push({ left: x0 + inset, top: y0 + inset, width: x1 - x0 - 2 * inset, height: y1 - y0 - 2 * inset });
+  }
+  return cells;
+}
 
 /** The spike's magenta test, exactly. */
 const isMagenta = (r, g, b) => (r > 170 && b > 170 && g < 120) || (r > 140 && b > 140 && r - g > 70 && b - g > 70);
@@ -138,9 +158,16 @@ for (const [file, id] of BACKGROUNDS) {
   console.log(`${file} -> ${id}.jpg`);
 }
 
-for (const [file, ids] of SHEETS) {
+for (const [file, ids, options] of SHEETS) {
   const src = join(SRC, file);
   if (!existsSync(src)) { console.log(`skip ${file}: not made yet`); continue; }
+  if (options?.grid) {
+    const { width, height } = await sharp(src).metadata();
+    const cells = grid(width, height, options.grid, options.inset);
+    for (let i = 0; i < ids.length; i++) await sharp(src).extract(cells[i]).png().toFile(join(ART, `${ids[i]}.png`));
+    console.log(`${file} -> ${ids.map((id, i) => `${id} ${cells[i].width}x${cells[i].height}`).join(', ')}`);
+    continue;
+  }
   const { data, info } = await sharp(src).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const parts = cut(data, info.width, info.height, ids.length);
   for (let i = 0; i < ids.length; i++) {

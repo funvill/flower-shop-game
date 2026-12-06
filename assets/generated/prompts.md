@@ -88,12 +88,27 @@ look at the cut sprites in `public/art/`. No code changes are needed; the
 ids and the order left to right are fixed by `scripts/cut-sprites.mjs`
 and `src/art/manifest.ts`.
 
-The list is in the spec's priority order and is exactly one week's quota
-(six images). Every sprite sheet is a single evenly spaced horizontal row
-on flat pure magenta (#FF00FF), because the tool always returns one 16:9
-1376x768 JPG and the cutter splits the row. Leave clear magenta between
-neighbours so the cutter can find the gaps. People are always people,
-never animals.
+There are now nine images against a quota of about six a week, so the
+list no longer fits in one week. Images 1 to 6 are in the spec's priority
+order; 7 to 9 came with the owner's Revision 4. The owner ranks them:
+renumber this list, top first, and make them in that order.
+
+1. `decay.jpg`, decay props
+2. `cart.jpg`, the flower cart
+3. `street.jpg`, the selling street without the stall
+4. `villagers-worn.jpg`, worn villagers
+5. `critters.jpg`, butterflies and the cat
+6. `seller-empty.jpg`, the seller with an empty basket, and walk frames
+7. `plates.jpg`, botanical plates for the book
+8. `seller-concerned.jpg`, the seller looking concerned
+9. `meadow-c.jpg`, the third town's meadow
+
+The tool always returns one 16:9 1376x768 JPG. Every sprite sheet except
+the plates is a single evenly spaced horizontal row on flat pure magenta
+(#FF00FF), and the cutter keys out the magenta and splits the row: leave
+clear magenta between neighbours so it can find the gaps. The plates are
+a 3 by 2 grid on cream paper that the cutter slices into equal cells
+without keying. People are always people, never animals.
 
 ### 1. decay.jpg (decay props)
 
@@ -319,3 +334,117 @@ directory):
     pixel art, SNES-era top-down RPG look, warm pastel palette, dark
     brown pixel outlines, crisp hard-edged pixels, no anti-aliasing, no
     text, no watermark, no border."
+
+### 7. plates.jpg (botanical plates for the book)
+
+Ids, in reading order (left to right, top row then bottom row):
+`plate-0` daisy, `plate-1` poppy, `plate-2` cornflower, `plate-3`
+buttercup, `plate-4` tulip, `plate-5` iris (until each exists the book
+shows the matching pixel flower `flower-N`, unsmoothed, on the same page
+layout).
+
+Must show: six separate plates from an old natural-history book, one
+image, laid out as a 3 by 2 grid. Each plate is a detailed hand-coloured
+engraving of one flower, the whole plant with its stem, leaves and a bud,
+in fine ink line and watercolour wash, in the manner of an
+eighteenth-century florilegium. Plain cream paper between and around
+them, each flower centred in its own sixth of the image. No text, no
+names, no borders or frames (the book draws its own), no magenta. The
+cutter slices the sheet into six equal cells with a 12 pixel inset and no
+keying, so nothing may cross from one cell into the next. The book lays
+the paper over its own with multiply, so cream or white paper both work.
+This sheet uses its own style line, not the pixel-art one.
+
+Prompt:
+
+    agy.exe --print-timeout 280s -p "Use your image generation tool to
+    create exactly one image named plates. Do not end your turn until
+    generation has finished. Do not run shell commands or create other
+    files; just reply with the path of the generated image. Image
+    description: Six separate botanical plates on plain cream paper,
+    arranged in a grid of three columns and two rows, each flower centred
+    in its own equal sixth of the image with plain paper all around it
+    and nothing crossing into its neighbours. Top row, left to right: a
+    white daisy, a red poppy, a blue cornflower. Bottom row, left to
+    right: a yellow buttercup, a pink tulip, a purple iris. Each is the
+    whole plant, upright, with its stem, leaves and one bud. Style: a
+    detailed hand-coloured copperplate engraving in the manner of an
+    eighteenth-century florilegium, fine black ink line with delicate
+    watercolour wash, soft natural colours, plain cream paper. No text,
+    no labels, no numbers, no borders, no frames, no watermark, no
+    magenta."
+
+### 8. seller-concerned.jpg (the seller looking concerned)
+
+Id: `seller-concerned-front` (until it exists the game shows
+`seller-empty-front`, and until that exists `seller-front`, with the
+coded droop).
+
+Must show: the same young woman flower seller as `player.jpg`, front
+view, the same character and the same size as her standing front sprite,
+her wicker basket EMPTY. Brows drawn together, mouth small, shoulders a
+little dropped: worried and sorry, not crying. She is shown from the
+moment the cart is empty, drawn 250 high at the cart. One figure on its
+own; the cutter trims it. Made with `player.jpg` as the input image so
+she stays the same person.
+
+Prompt (run from this folder so `player.jpg` is in the current
+directory):
+
+    agy.exe --print-timeout 280s -p "Use your image generation tool to
+    create exactly one image named seller-concerned. Use the file
+    player.jpg in the current directory as the input image for the
+    character's look. Do not end your turn until generation has
+    finished. Do not run shell commands or create other files; just
+    reply with the path of the generated image. Image description: A
+    single character sprite of the same ONE young woman flower seller as
+    the first figure in the input image, facing the camera, brown braid,
+    straw hat, cream apron over a soft yellow dress, holding a small
+    wicker basket that is completely EMPTY, no flowers in it. Same size
+    and outfit as in the input image. Chibi proportions (big head, small
+    body), full body. Her brows are drawn together, her mouth is small
+    and her shoulders are a little dropped: she looks worried and sorry,
+    but she is not crying. Shown once, in the centre. Flat solid pure
+    magenta (#FF00FF) background, no ground, no shadows. Style: cozy
+    16-bit farming-sim video game pixel art, SNES-era top-down RPG look,
+    warm pastel palette, dark brown pixel outlines, crisp hard-edged
+    pixels, no anti-aliasing, no text, no watermark, no border."
+
+### 9. meadow-c.jpg (the third town's meadow)
+
+Id: `meadow-c` (background, 1376x768; until it exists the third town
+plays in `meadow`, the first town's meadow).
+
+Must show: the same style, size and elements as `meadow.jpg`, in a
+different arrangement: three small cottages with coloured roofs and a
+few round trees, a pond, a short wooden fence, a few rocks, and a forked
+dirt path that leaves by the bottom edge, where the cart comes in. The
+cottages are still along the top, large, about a quarter of the image
+height, with open sunny meadow below. No flowers, no people, no animals.
+Once it is made, the third town's map (walk bounds, solid ground, tree
+crowns, decay spots, stroll routes) is authored afresh in
+`src/world/towns.ts` to match it.
+
+Prompt (run from this folder so `meadow.jpg` is in the current
+directory):
+
+    agy.exe --print-timeout 280s -p "Use your image generation tool to
+    create exactly one image named meadow-c. Use the file meadow.jpg in
+    the current directory as the input image for its style and scale
+    only. Do not end your turn until generation has finished. Do not run
+    shell commands or create other files; just reply with the path of
+    the generated image. Image description: A game map background, wide
+    16:9, seen from a high top-down three-quarter view: the edge of a
+    different small gentle village in summer, in exactly the same style,
+    colours and scale as the input image but arranged differently. Along
+    the top edge: three small cottages with coloured roofs and a few
+    round trees, the cottages large, about one quarter of the image
+    height. Below them a large open sunny grass meadow with a pond on the
+    right side, a short wooden fence, a few rocks, and a dirt footpath
+    that forks to reach the cottages and leaves the picture by the
+    bottom edge. Lush saturated greens. Absolutely NO flowers anywhere,
+    NO people, NO animals. Fills the whole frame edge to edge. Style:
+    cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG
+    look, warm pastel palette, dark brown pixel outlines, crisp
+    hard-edged pixels, no anti-aliasing, no text, no watermark, no
+    border."
