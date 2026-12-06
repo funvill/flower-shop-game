@@ -2,7 +2,7 @@
  * The whole game: five days of mornings in the meadow and afternoons on the
  * street, saved on every change, from the arrival to the book at the end.
  */
-import { PER_DAY, QUEUE, TOWNS } from './config';
+import { PER_DAY, QUEUE, TOWNS, FLOWER_SEED } from './config';
 import { loadArt } from './art/loader';
 import { startLoop, type Scene } from './render/loop';
 import { bindInput } from './input';
@@ -21,7 +21,7 @@ import { VILLAGERS } from './content/names';
 import { ambientVolume } from './state/rules';
 import { unlock, setAmbient } from './audio/sound';
 
-const FLOWER_SEED = 5, DEV_DAY_SEED = 11;   // a town's flowers use FLOWER_SEED + town
+const DEV_DAY_SEED = 11;
 const DARK_PAUSE_MS = 1200;                  // between days, in the dark (from the spike's evening())
 const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served'];
 

@@ -6,7 +6,7 @@
  * paths, butterflies keep to the colour, and each picked flower flies up to
  * the top right, where the day's flowers gather.
  */
-import { W, H, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE } from '../config';
+import { W, H, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, STROLLER_SEED } from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
 import { butterflyCount, colourLevel, isRunDown, isWorn } from '../state/rules';
 import type { Rect } from '../world/meadow';
@@ -59,7 +59,6 @@ const FLIGHT_SECONDS = 0.6, FLIGHT_ARC = 0.18;  // a pick's flight up to its pla
 const PATH_CELL = 12;
 const BUTTERFLY_SEED = 301;                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, below the dialogue box
-const STROLLER_SEED = 401;                   // plus the day
 const STROLLER_H = 100, STROLLER_BOB = 3;    // drawn small: she is 108
 
 const DEBUG = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');

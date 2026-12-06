@@ -1,7 +1,7 @@
 import { createStrollers } from '../src/life/strollers';
 import { townMap } from '../src/world/towns';
 import { blocked } from '../src/world/movement';
-import { TOWNS } from '../src/config';
+import { TOWNS, STROLLER_SEED } from '../src/config';
 
 for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   const m = townMap(t);
@@ -31,7 +31,7 @@ for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   });
   test('two minutes of strolling never stands anyone on blocked ground', () => {
     for (let day = 1; day <= 5; day++) {
-      const s = createStrollers(day, m, 400 + day);
+      const s = createStrollers(day, m, STROLLER_SEED + day);
       for (let i = 0; i < 1200; i++) { s.update(0.1); for (const p of s.list()) expect(blocked(p.x, p.y, m)).toBe(false); }
     }
   });
