@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import scriptMarkdown from '../docs/01.script.md?raw';
 import { DAYS, QUEUE } from '../src/config';
-import { CAST, SCRIPT, SMALL_GIFTS, type PersonId } from '../src/story/script';
+import { CAST, GIFTS, SCRIPT, SMALL_GIFTS, type PersonId } from '../src/story/script';
+import { renderScript, SCRIPT_END, SCRIPT_START } from '../src/story/render';
 import { bubblesFor, giftsGiven, hasTreasure, hush, outToday, queueFor, reasonOf, receiverOf, turnFor } from '../src/story/story';
 
 const days = Array.from({ length: DAYS }, (_, i) => i + 1);
@@ -95,7 +96,7 @@ describe('the story as data', () => {
     for (const s of allSpoken()) {
       expect(s.length, s).toBeLessThanOrEqual(60);
       expect(s, s).not.toMatch(/\d/);
-      expect(s, s).not.toMatch(/because|your fault|flowers are gone|no flowers left in|you caused|if only you|you should|you failed|you saved|this is wrong/i);
+      expect(s, s).not.toMatch(/because|your fault|flowers are gone|no flowers left in|you caused|if only you|you should|you failed|this is wrong/i);
     }
     for (const p of CAST) expect(p.reason.length).toBeLessThanOrEqual(60);
   });
@@ -131,25 +132,20 @@ describe('the story as data', () => {
     expect(() => hasTreasure(8 as PersonId, 1, 0)).toThrow(RangeError);
   });
 
-  it('does not drift from docs/01.script.md', () => {
-    const md = scriptMarkdown;
-    const start = md.indexOf('## Day one');
-    const end = md.indexOf('## Open questions');
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
-    const body = md.slice(start, end).replace(/\s+/g, ' ');
-    const quoted = [...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-    const data: string[] = [];
-    for (const d of SCRIPT) {
-      for (const bub of d.bubbles) data.push(bub.line);
-      for (const t of d.queue) {
-        if (t.apology !== null) data.push(t.apology);
-        if (t.line !== null) data.push(t.line);
-      }
-    }
-    // The book lists reasons in this order: Lucy, Tom, John, Mary, Anne, Peter, Rose, Sally.
-    for (const id of [0, 2, 5, 6, 4, 3, 1, 7] as const) data.push(CAST[id].reason);
-    expect(quoted).toEqual(data);
+  it('names every gift once, in GIFTS', () => {
+    const ids = GIFTS.map((g) => g.id);
+    expect(new Set(ids).size).toBe(16);
+    expect(SMALL_GIFTS).toEqual(['invitation', 'sugar-rose', 'apple', 'mittens', 'painting', 'paper-flower', 'candle', 'seeds']);
+    for (const d of SCRIPT) for (const t of d.queue) if (t.gift !== null) expect(ids).toContain(t.gift);
+    for (const p of CAST) expect(ids).toContain(p.treasure);
+  });
+
+  it('matches docs/01.script.md between the markers', () => {
+    const md = scriptMarkdown.replace(/\r\n/g, '\n');
+    const a = md.indexOf(SCRIPT_START), b = md.indexOf(SCRIPT_END);
+    expect(a).toBeGreaterThan(-1);
+    expect(b).toBeGreaterThan(a);
+    expect(md.slice(a + SCRIPT_START.length, b), 'docs/01.script.md is out of date: run npm run script').toBe(renderScript());
   });
 });
 

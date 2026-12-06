@@ -11,7 +11,8 @@
     "release": "npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "cut": "node scripts/cut-sprites.mjs"
+    "cut": "node scripts/cut-sprites.mjs",
+    "script": "node scripts/script.mjs"
   },
   "devDependencies": {
     "sharp": "^0.33.5",

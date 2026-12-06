@@ -39,6 +39,14 @@ npm test
 npm run typecheck
 ```
 
+## Changing the words
+
+Every villager's line, the seller's apologies, the speech bubbles in the meadow and the reasons under the book's plates are in one file, `src/story/script.ts`.
+
+1. Edit the words in `src/story/script.ts`.
+2. Run `npm run script`. It rewrites the generated part of `docs/01.script.md` from that file.
+3. Run `npm test`. It fails if a line is longer than sixty characters, or if `docs/01.script.md` was not rewritten.
+
 ## Build
 
 ```

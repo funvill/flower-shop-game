@@ -12,8 +12,8 @@ test('a finished town has a plate for every flower', () => {
   expect(plates(finished.flowers)).toHaveLength(TOTAL);
 });
 
-test('the first plate is the first flower sold: Lucy\'s, for her mum', () => {
-  expect(plates(finished.flowers)[0].reason).toBe('for my mum');
+test('the first plate is the first flower sold: Lucy\'s, for her mom', () => {
+  expect(plates(finished.flowers)[0].reason).toBe('for my mom, who needs cheering up');
 });
 
 test('exactly eight plates carry a pressed treasure, each treasure once', () => {

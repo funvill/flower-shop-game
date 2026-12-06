@@ -114,7 +114,7 @@ describe('talk on day one', () => {
   test('each pair takes turns, and only the lines of the day are said', () => {
     const said = seen(FAR);
     for (const id of [2, 7, 5, 6, 1, 4, 3]) expect(said.has(id)).toBe(true);
-    expect([...said.get(2)!]).toEqual(["Listen. I've nearly got the hard part."]);
+    expect([...said.get(2)!]).toEqual(["Listen. I've almost got the hard part."]);
   });
 
   test('Lucy speaks only when the seller comes near', () => {
