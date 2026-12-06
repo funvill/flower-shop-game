@@ -27,15 +27,19 @@ export function startLoop(canvas: HTMLCanvasElement, current: () => Scene): void
     fit();
   }
 
-  let scene: Scene | null = null, last: number | null = null;
+  let scene: Scene | null = null, last: number | null = null, reported = false;
   const frame = (now: number) => {
+    requestAnimationFrame(frame);            // first, so one exception cannot stop the game
     const dt = last === null ? 0 : Math.min(MAX_DT, Math.max(0, (now - last) / 1000));
     last = now;
-    const s = current();
-    if (s !== scene) { scene = s; s.enter(); }
-    s.update(dt);
-    s.draw(ctx);
-    requestAnimationFrame(frame);
+    try {
+      const s = current();
+      if (s !== scene) { scene = s; s.enter(); }
+      s.update(dt);
+      s.draw(ctx);
+    } catch (err) {
+      if (!reported) { reported = true; console.error(err); }   // once, not sixty times a second
+    }
   };
   requestAnimationFrame(frame);
 }

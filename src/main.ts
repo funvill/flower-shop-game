@@ -26,7 +26,7 @@ const DARK_PAUSE_MS = 1200;                  // between days, in the dark (from 
 const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served'];
 
 const cv = document.querySelector<HTMLCanvasElement>('#cv');
-if (cv) void start(cv);
+if (cv) start(cv).catch(console.error);
 
 /** The thirty flowers of a town, the same every time. */
 const flowersFor = (town: number) => placeFlowers(FLOWER_SEED + town, townMap(town));

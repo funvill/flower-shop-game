@@ -59,7 +59,7 @@ export async function availableAudio(): Promise<string[]> {
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise(ok => {
     const img = new Image();
-    img.onload = () => ok(img);
+    img.onload = () => ok(img.naturalWidth > 0 ? img : null);   // a file that decodes to nothing counts as missing
     img.onerror = () => ok(null);
     img.src = src;
   });
@@ -76,7 +76,8 @@ function placeholder(def: AssetDef): HTMLCanvasElement {
   const [c, g] = canvas(def.w, def.h);
   const hue = hueOf(def.id), border = 3, radius = Math.min(12, def.w / 4, def.h / 4);
   g.beginPath();
-  g.roundRect(border / 2, border / 2, def.w - border, def.h - border, radius);
+  if (typeof g.roundRect === 'function') g.roundRect(border / 2, border / 2, def.w - border, def.h - border, radius);
+  else g.rect(border / 2, border / 2, def.w - border, def.h - border);   // older browsers: square corners
   g.fillStyle = `hsl(${hue} 22% 72%)`;
   g.fill();
   g.lineWidth = border;                         // the same 3 px on every side
