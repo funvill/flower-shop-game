@@ -8,7 +8,12 @@
  * with the land; she, the cart, the flowers and the gifts never do. Everything
  * on the cart is drawn from the state, so a reload replays only the unfinished turn.
  */
-import { W, H, PER_DAY, PEOPLE_FADE, VILLAGER_SPEED, LIT_WINDOWS } from '../config';
+import {
+  W, H, PER_DAY, PEOPLE_FADE, VILLAGER_SPEED, LIT_WINDOWS,
+  TURN_FIRST_BEAT, TURN_SAD_BEAT, TURN_GONE_BEAT, TURN_HEART_SECONDS, TURN_HEART_BEAT, TURN_AFTER_SALE, TURN_AFTER_NONE,
+  TURN_AFTER_GIFT, TURN_LEAVE_BEAT, GIFT_FLIGHT_SECONDS, GIFT_FLIGHT_ARC, NOD_SECONDS, OFFER_SECONDS, PASS_GAP, PASS_SECONDS,
+  TURN_AFTER_PASS, DUSK_CLOSE_BEAT, WINDOWS_LIGHT_UP, WINDOWS_LIT_HOLD,
+} from '../config';
 import { openShop, serveNext, closeShop } from '../state/game';
 import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, streetStage } from '../state/rules';
 import { turnFor, giftsGiven, hasTreasure, holdsOutEmptyHands, passesTo } from '../story/story';
@@ -37,21 +42,15 @@ const ENTER_X = 1460;                                        // where a fresh qu
 const EXIT = { x: -160, y: 700 };
 const SELLER_PITCH = 130;                                    // hers, lower than any villager's (theirs: BEARING)
 
-// Timing, from the spike's afternoon().
-const FIRST_BEAT = 0.4, SAD_BEAT = 0.7, GONE_BEAT = 0.35, HAPPY_SECONDS = 1.5, AFTER_SALE = 1.6, AFTER_NONE = 0.3, LEAVE_BEAT = 1.0;
-// After the last one leaves: a beat, then the windows light and hold before the dusk.
-const CLOSE_BEAT = 0.6, LIT_HOLD = 2, LIGHT_UP = 0.8;
+// How long each beat of a turn takes (the gift's flight, a nod, empty hands, a flower passed on, the lit windows) is in config.
 const PANE_W = 0.84, PANE_H = 0.8;                           // the glass, as a share of a window spot (sized to its boards)
 const HOP_HAPPY = 26, WALK_BOB = 6;
 const HELD_DX = 5, HELD_ABOVE_FEET = 20;                     // the flower in hand: its stem's centre from the sprite's left edge
 
-// Gifts: drawn GIFT_PX across, in the hand (a treasured thing) and on the cart. After the heart a gift rises from
-// the giver's hands and arcs to its place in FLIGHT_SECONDS; the turn goes on AFTER_GIFT later.
-const HAND_SHARE = 0.42, HEART_BEAT = 0.6, FLIGHT_SECONDS = 0.9, FLIGHT_ARC = 90, AFTER_GIFT = 0.3;
+// Gifts: drawn GIFT_PX across, in the hand (a treasured thing) and on the cart; held HAND_SHARE of the way up the giver.
+const HAND_SHARE = 0.42;
 // A nod: the head dips, no words. Empty hands (nothing left to give: holdsOutEmptyHands): a lean towards her.
-const NOD_SECONDS = 0.7, NOD_PX = 10, OFFER_SECONDS = 0.6, OFFER_LEAN_PX = 10, OFFER_STEP_PX = 4;
-// A flower passed on in the queue (a turn's passesTo): the giver stops this far short, and it goes from hand to hand.
-const PASS_GAP = 78, PASS_SECONDS = 0.6, AFTER_PASS = 0.4;
+const NOD_PX = 10, OFFER_LEAN_PX = 10, OFFER_STEP_PX = 4;
 const SETTLE_SECONDS = 0.3;                                  // the weight shift eases out and back in over this
 
 // Idle life at full liveliness.
@@ -139,7 +138,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     while (alive() && game.state.served < game.state.queue.length) {
       const s = game.state, i = s.served, turn = turnFor(s.day, i), p = byVillager(turn.person);
       await until(() => atFront(p));
-      await wait(FIRST_BEAT);
+      await wait(TURN_FIRST_BEAT);
       if (!alive()) return;
 
       // The speaker's head goes in the dialogue box, with their name: the villager as they look today. Hers has no name.
@@ -153,8 +152,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
         await say(turn.apology, SELLER_PITCH, game.art.get('seller-concerned-front'));
         speaking = false;
         if (!alive()) return;
-        p.sad = HAPPY_SECONDS;
-        await wait(SAD_BEAT);
+        p.sad = TURN_HEART_SECONDS;
+        await wait(TURN_SAD_BEAT);
         if (!alive()) return;
         if (turn.line !== null) await say(turn.line, BEARING[p.v].pitch, face, name);
       }
@@ -167,29 +166,29 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       game.set(sale.state);
       if (sale.flowerType !== null) {
         leavingFlowers.push({ type: sale.flowerType, place, alpha: 1 });
-        await wait(GONE_BEAT);
+        await wait(TURN_GONE_BEAT);
         p.held = sale.flowerType;
-        p.happy = HAPPY_SECONDS;
+        p.happy = TURN_HEART_SECONDS;
         chime();
-        await wait(HEART_BEAT);
+        await wait(TURN_HEART_BEAT);
         if (!alive()) return;
         if (pending) {
           const from = handOf(p), to = giftPlace(pending.index);
           flight = { gift: pending.gift, x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0 };
           await until(() => flight === null);
           if (!alive()) return;
-          await wait(AFTER_GIFT);
+          await wait(TURN_AFTER_GIFT);
         } else if (holdsOutEmptyHands(s.day, i)) {
           p.offer = OFFER_SECONDS;                              // nothing left to give: empty hands held out
           await wait(OFFER_SECONDS);
           if (!alive()) return;
-          await wait(Math.max(0, AFTER_SALE - HEART_BEAT - OFFER_SECONDS));
+          await wait(Math.max(0, TURN_AFTER_SALE - TURN_HEART_BEAT - OFFER_SECONDS));
         } else {
-          await wait(AFTER_SALE - HEART_BEAT);
+          await wait(TURN_AFTER_SALE - TURN_HEART_BEAT);
         }
       } else {
         pending = null;                                        // no sale, so no gift: never leave one undrawn
-        await wait(AFTER_NONE);
+        await wait(TURN_AFTER_NONE);
       }
       if (!alive()) return;
 
@@ -206,7 +205,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
         if (!alive()) return;
         her.held = passing.type;
         passing = null;
-        await wait(AFTER_PASS);
+        await wait(TURN_AFTER_PASS);
         if (!alive()) return;
       }
 
@@ -214,12 +213,12 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       p.tx = EXIT.x; p.ty = EXIT.y;
       const st = game.state;
       st.queue.slice(st.served).forEach((v, k) => { byVillager(v).tx = slot(k); });
-      await wait(LEAVE_BEAT);
+      await wait(TURN_LEAVE_BEAT);
     }
-    await wait(CLOSE_BEAT);
+    await wait(DUSK_CLOSE_BEAT);
     if (!alive()) return;
     litFrom = clock;                                           // dusk: the windows light, and hold
-    await wait(LIT_HOLD);
+    await wait(WINDOWS_LIT_HOLD);
     if (!alive() || closed) return;
     game.set(closeShop(game.state));
     closed = true;
@@ -333,8 +332,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
 
   const drawInAir = (ctx: CanvasRenderingContext2D) => {
     if (flight) {
-      const u = Math.min(1, flight.t / FLIGHT_SECONDS), e = u * u * (3 - 2 * u);
-      drawGift(ctx, flight.gift, flight.x0 + (flight.x1 - flight.x0) * e, flight.y0 + (flight.y1 - flight.y0) * e - Math.sin(Math.PI * u) * FLIGHT_ARC);
+      const u = Math.min(1, flight.t / GIFT_FLIGHT_SECONDS), e = u * u * (3 - 2 * u);
+      drawGift(ctx, flight.gift, flight.x0 + (flight.x1 - flight.x0) * e, flight.y0 + (flight.y1 - flight.y0) * e - Math.sin(Math.PI * u) * GIFT_FLIGHT_ARC);
     }
     if (passing) {
       // Drawn as a held flower is, from his hand to hers.
@@ -349,7 +348,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
    */
   const drawWindows = (ctx: CanvasRenderingContext2D) => {
     if (litFrom === null) return;
-    const a = Math.min(1, (clock - litFrom) / LIGHT_UP), stage = streetStage(game.state.day);
+    const a = Math.min(1, (clock - litFrom) / WINDOWS_LIGHT_UP), stage = streetStage(game.state.day);
     ctx.save();
     ctx.globalAlpha = a;
     for (const w of STREET_WINDOWS.slice(0, LIT_WINDOWS[game.state.day - 1] ?? 0)) {
@@ -405,11 +404,11 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     if (keeping) drawGift(ctx, treasure, x - w / 2 + HELD_DX, feet - h * HAND_SHARE);
     if (p.happy > 0) {
       ctx.globalAlpha = Math.min(1, p.happy) * p.alpha;
-      drawHeart(ctx, x - 28, feet - h - 60 - (HAPPY_SECONDS - p.happy) * 34);
+      drawHeart(ctx, x - 28, feet - h - 60 - (TURN_HEART_SECONDS - p.happy) * 34);
     }
     if (p.sad > 0) {
       ctx.globalAlpha = Math.min(1, p.sad) * p.alpha;
-      drawSadFace(ctx, x - 28, feet - h - 60 - (HAPPY_SECONDS - p.sad) * 34);
+      drawSadFace(ctx, x - 28, feet - h - 60 - (TURN_HEART_SECONDS - p.sad) * 34);
     }
     ctx.globalAlpha = 1;
   };
@@ -481,7 +480,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       tickLayers(dt, () => levelsFor(game.state, townMap(game.state.town), null));   // at the cart: whatever is alive, from nowhere in particular
       for (const p of people) updatePerson(p, dt);
       for (const f of leavingFlowers) f.alpha = Math.max(0, f.alpha - dt * 2.5);
-      if (flight && (flight.t += dt) >= FLIGHT_SECONDS) { flight = null; pending = null; }   // landed: drawn on the cart from now
+      if (flight && (flight.t += dt) >= GIFT_FLIGHT_SECONDS) { flight = null; pending = null; }   // landed: drawn on the cart from now
       if (passing) passing.t += dt;
       lean += ((speaking ? 1 : 0) - lean) * Math.min(1, dt * SPEAK_EASE);
       const due = waiters.filter(w => w.ready());

@@ -3,7 +3,7 @@
  * street, saved on every change, from the arrival to the book at the end and
  * the leaving shot; then the next town, and the next, for as long as she goes on.
  */
-import { QUEUE, FLOWER_SEED } from './config';
+import { QUEUE, FLOWER_SEED, DARK_PAUSE_MS } from './config';
 import { loadArt } from './art/loader';
 import { startLoop, type Scene } from './render/loop';
 import { bindInput } from './input';
@@ -16,7 +16,7 @@ import { createMeadow, type Game } from './scenes/meadow';
 import { createStreet } from './scenes/street';
 import { createDark, playEnding } from './scenes/ending';
 import { createLeaving } from './scenes/leaving';
-import { dusk, darkNow } from './ui/overlays';
+import { dusk, darkNow, setFades } from './ui/overlays';
 import { sleep } from './ui/sleep';
 import { showWelcome } from './ui/welcome';
 import { mountAbout } from './ui/about';
@@ -24,7 +24,6 @@ import { unlock } from './audio/sound';
 import { setLayers } from './audio/layers';
 import { levelsFor } from './story/sound';
 
-const DARK_PAUSE_MS = 1200;                  // between days, in the dark (from the spike's evening())
 const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served'];
 
 const cv = document.querySelector<HTMLCanvasElement>('#cv');
@@ -51,6 +50,7 @@ function devGame(params: URLSearchParams): GameState | null {
 }
 
 async function start(canvas: HTMLCanvasElement) {
+  setFades();                                // before anything can fade
   const art = await loadArt();
   const store = safeLocalStorage();
 

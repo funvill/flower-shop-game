@@ -1,14 +1,24 @@
+/**
+ * Every number an owner would retune by feel: pacing, distances, speeds,
+ * volumes and counts, grouped by the scene they belong to. Seconds unless the
+ * name ends in _MS (milliseconds); px are on the 1376 x 768 stage. Drawing
+ * geometry, colours, the motion of the code-drawn creatures (butterflies,
+ * cats, grass) and the recipes of synthesised sounds stay beside their code.
+ * No imports and no DOM: the tests read this file in Node.
+ */
+
+// ---- The game's shape ----
 export const W = 1376, H = 768;
 export const DAYS = 5, PER_DAY = 6, QUEUE = 8, TOTAL = DAYS * PER_DAY;
 export const FLOWER_TYPES = 6;
 export const LUCY_FLOWER = 0;      // the flower in Lucy's patch: it can only be picked last
 export const LUCY_BLOOM_DAY = 3;   // the day it is in bloom from
+
+// ---- The town fading, day by day ----
 export const FADE_CURVE = 0.7;
 export const PATCH_RADIUS = 200, PATCH_FADE_SECONDS = 2.5;
 export const FADED = { contrast: 0.82, brightness: 0.8 };
 export const PEOPLE_FADE = 0.6;          // villagers fade at 60% of the land's rate
-export const PLAYER_SPEED = 270, VILLAGER_SPEED = 330, PICK_RADIUS = 62;
-export const FLOWER_SPACING = 78;
 export const WORN_COUNT = [0, 0, 2, 5, 8];
 export const STREET_STAGE = [0, 0, 1, 2, 3];
 export const BUTTERFLIES = [6, 4, 2, 0, 0];
@@ -16,27 +26,91 @@ export const CATS = [2, 1, 1, 0, 0];
 export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
 export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
 export const LIT_WINDOWS = [5, 4, 3, 2, 1];   // cottage windows lit at dusk: all, most, half, two, one
-export const SAVE_KEY = 'flower-shop-save-v4';
-export const FLOWER_SEED = 5;     // a town's flowers are placed with FLOWER_SEED + town
-// The eight in the meadow each morning (src/life/people.ts, src/world/posts.ts).
+
+// ---- The arrival: the cart rolls into a town (src/render/meadow.ts) ----
+// Seconds from the start: the cart travels in until ARRIVAL_TRAVEL, parks (closed) until ARRIVAL_PARKED,
+// unfolds its awning until ARRIVAL_UNFOLD, and she steps away from beside it until ARRIVAL_TOTAL.
+export const ARRIVAL_TRAVEL = 10, ARRIVAL_PARKED = 10.6, ARRIVAL_UNFOLD = 11.3, ARRIVAL_TOTAL = 12.3;
+
+// ---- The meadow in the morning (src/scenes/meadow.ts) ----
+export const PLAYER_SPEED = 270, PICK_RADIUS = 62;
+export const FLOWER_SPACING = 78;
+export const FLOWER_SEED = 5;          // a town's flowers are placed with FLOWER_SEED + town
+export const PICK_FLIGHT_SECONDS = 0.6;   // a picked flower's flight up to the top right
+export const PICK_FLIGHT_ARC = 0.18;      // that flight's rise, as a share of the distance flown
+export const RETURN_PAUSE = 0.5;       // with six picked, she waits this long (and for the last to land) before walking back to the cart
+export const RETURN_GIVE_UP = 20;      // seconds after which she is put at the cart, so the day never hangs
+export const LAST_MORNING_HOLD = 6;    // the grey last morning, her at the cart, held this long before the dusk
+
+// ---- The eight in the meadow each morning (src/life/people.ts, src/world/posts.ts) ----
 export const PEOPLE_SEED = 401;       // a morning's talk is timed with PEOPLE_SEED + day
 export const GREY_AVOID_RADIUS = 110; // people keep out of this circle round every picked flower: the patch's solid core
 export const STAND_SEARCH = 160;      // px along the line from a post to its door searched for clear ground
 export const PERSON_SPEED = 40;       // px a second: they walk slowly
 export const GO_IN_FADE = 120;        // someone going indoors fades out once this near their door, over the time it takes to walk this far
 export const TALK_GAP_MIN = 12, TALK_GAP_MAX = 20;   // seconds between one exchange and the next
+// Speech bubbles (src/ui/bubble.ts, src/life/people.ts).
 export const BUBBLE_READ = 2, BUBBLE_READ_PER_CHAR = 0.06, BUBBLE_BEAT = 0.6;   // a bubble shows for 2 s + 0.06 s a letter; a beat before the reply
 export const NEAR_BUBBLE = 150;       // a bubble said only when the seller is this close
 export const BUBBLE_WRAP = 22;        // characters a row in a speech bubble
-// How a town ends (src/ui/book.ts, src/scenes/leaving.ts, src/world/farewell.ts).
+
+// ---- The cart in the afternoon: one turn in the queue (src/scenes/street.ts) ----
+export const VILLAGER_SPEED = 330;    // px a second: the queue walking in, shuffling up and leaving
+export const TURN_FIRST_BEAT = 0.4;   // the one at the front stands this long before speaking
+export const TURN_SAD_BEAT = 0.7;     // after her apology, before the one going without answers
+export const TURN_GONE_BEAT = 0.35;   // a sale: the flower leaves the shelf this long before it is in their hand
+export const TURN_HEART_SECONDS = 1.5;   // the heart (or, for one going without, the sad face) rises for this long
+export const TURN_HEART_BEAT = 0.6;   // after the heart appears, before a gift rises from their hands
+export const TURN_AFTER_SALE = 1.6;   // a sale with no gift: from the heart to the turn going on
+export const TURN_AFTER_NONE = 0.3;   // no flower left for them: after their words, before they go
+export const TURN_AFTER_GIFT = 0.3;   // after a gift lands on the cart
+export const TURN_LEAVE_BEAT = 1.0;   // after one turns to go, before the next at the front begins
+export const GIFT_FLIGHT_SECONDS = 0.9, GIFT_FLIGHT_ARC = 90;   // a gift's arc from their hands to the cart, and its rise in px
+export const NOD_SECONDS = 0.7;       // a nod instead of words
+export const OFFER_SECONDS = 0.6;     // nothing left to give: empty hands held out to her
+export const PASS_GAP = 78;           // px short of the one they pass their flower to that the giver stops
+export const PASS_SECONDS = 0.6, TURN_AFTER_PASS = 0.4;   // the flower going hand to hand, and the beat after
+// After the last one leaves: a beat, then the cottage windows light and hold before the dusk.
+export const DUSK_CLOSE_BEAT = 0.6, WINDOWS_LIGHT_UP = 0.8, WINDOWS_LIT_HOLD = 2;
+
+// ---- Between scenes: the dark (src/ui/overlays.ts, src/main.ts) ----
+// The three CSS fades below are set on the stage at start-up (src/ui/overlays.ts setFades); index.html has no copy.
+export const DUSK_FADE_MS = 2400;     // the stage fading to dark, or back
+export const DUSK_SETTLE_MS = 100;    // the scene changes this long after the fade is over (the spike waited a touch longer)
+export const ASK_FADE_MS = 2000;      // a button's layer ("Open a flower shop", the next town) fading in or out
+export const DARK_PAUSE_MS = 1200;    // between days, in the dark
+
+// ---- The dialogue box (src/ui/dialogue.ts) ----
+export const TYPE_MS = 30;            // a line types itself out at this many ms a letter
+export const MIN_READ_MS = 350;       // the whole line stays up at least this long before a press moves on (the box fades in over 0.4 s)
+
+// ---- The ending: the book (src/scenes/ending.ts, src/ui/book.ts) ----
+export const BOOK_BEFORE_MS = 800;    // in the dark after the last morning, before the book opens
+export const BOOK_FADE_MS = 3000;     // the book fading in, and out; the button comes once it has gone
+export const BOOK_FIRST_SPREAD_MS = 7500;   // the first spread, open, before the first page turns
+export const BOOK_FLIP_MS = 2200;     // a page turning over
+export const BOOK_FLIP_SETTLE_MS = 100;     // after a turn, before the next spread's reading time starts
+export const BOOK_READ_MS = 6000;     // each spread of plates
+export const BOOK_EMPTY_MS = 4500;    // the empty spread before the last line
 export const BOOK_LINE_MS = 7000;     // the book's last spread, "There are no more flowers.", before it closes
+export const BOOK_LOOK_SEED = 21;     // the same fading, blur and tilt of each plate every time
+export const PRESSED_SEED = 22;       // the same slight turn of each pressed gift every time
 export const PRESSED_TILT = 24;       // degrees: a treasured thing pressed in the book lies turned up to half this either way
+
+// ---- The leaving shot (src/scenes/leaving.ts, src/world/farewell.ts) ----
 export const LEAVE_WAIT = 1.5, LEAVE_TRAVEL = 9, LEAVE_AFTER = 2;   // seconds: the eight wave, the cart rolls out, the road stays empty before the dusk
 export const WAVE_HZ = 1.2, WAVE_BOB = 5, WAVE_LEAN = 0.14;         // a wave: bobs a second, px up at the top, radians of lean either way
 export const WAVE_SIDE_MIN = 20, WAVE_SIDE_MAX = 240, WAVE_SIDE_STEP = 8;   // px out from the road's middle tried for a waving place
 export const WAVE_FIRST = 70, WAVE_STEP = 75;   // px back along the road from the cart's spot to the first place tried, then between places
 export const WAVE_GAP = 40;           // no two of the eight wave from closer than this
-// The town's sound, in layers that live at places in the meadow (src/story/sound.ts, src/audio/layers.ts).
+
+// ---- Sound: the voices and the small sounds (src/audio/sound.ts) ----
+export const MUMBLE_VOLUME = 0.035;   // a villager's blip as their line types
+export const CHIME_VOLUMES = [0.05, 0.04, 0.025];   // a sale's chime: its three notes, low to high
+export const PLUCK_VOLUME = 0.04;     // a flower picked
+export const PAGE_TURN_VOLUME = 0.05; // a page of the book turning
+
+// ---- Sound: the town, in layers that live at places in the meadow (src/story/sound.ts, src/audio/layers.ts) ----
 export const SOUND_REACH = {          // px from its place at which a layer can no longer be heard; full within a quarter of it
   fiddle: 420, needles: 260, singing: 340, murmur: 300, ticking: 90, bees: 320, water: 380, cat: 360,
 };
@@ -52,3 +126,7 @@ export const LAYER_LEVEL = {          // each layer's loudness at level 1, under
   fiddle: 0.3, needles: 0.25, singing: 0.3, murmur: 0.25, water: 0.25, cat: 0.2,
 };
 export const BELL_MIN = 40, BELL_MAX = 70;   // seconds between one far-off bell and the next
+
+// ---- The saved game ----
+export const SAVE_VERSION = 4;        // bump whenever the saved game's shape changes
+export const SAVE_KEY = `flower-shop-save-v${SAVE_VERSION}`;

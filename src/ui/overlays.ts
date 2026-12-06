@@ -1,19 +1,29 @@
 /**
  * The full-screen overlays: `#dusk` (the dark between scenes) in index.html,
- * and the `.ask` layers that hold the game's two buttons. Timings from the
- * spike.
+ * and the `.ask` layers that hold the game's two buttons. Their fades, and
+ * the book's, are timed in config and set on the stage by `setFades`.
  */
+import { ASK_FADE_MS, BOOK_FADE_MS, DUSK_FADE_MS, DUSK_SETTLE_MS } from '../config';
 import { sleep } from './sleep';
 
-const DUSK_MS = 2500;          // the CSS fade is 2.4 s; the spike waited a touch longer
-const ASK_FADE_MS = 2000;      // the CSS fade of .ask
-
 const el = (id: string): HTMLElement | null => document.getElementById(id);
+
+/**
+ * Gives index.html's three CSS fades (#dusk, .ask, #book) their durations from config, as custom
+ * properties on the stage, so the waits here and the fades on screen never drift apart. Call once at start-up.
+ */
+export function setFades(): void {
+  const stage = el('stage');
+  if (!stage) return;
+  stage.style.setProperty('--dusk-fade', `${DUSK_FADE_MS}ms`);
+  stage.style.setProperty('--ask-fade', `${ASK_FADE_MS}ms`);
+  stage.style.setProperty('--book-fade', `${BOOK_FADE_MS}ms`);
+}
 
 /** Fades the whole stage to dark (or back from it); resolves when the fade is over. */
 export async function dusk(dark: boolean): Promise<void> {
   el('dusk')?.classList.toggle('on', dark);
-  await sleep(DUSK_MS);
+  await sleep(DUSK_FADE_MS + DUSK_SETTLE_MS);
 }
 
 /** Puts the stage in the dark at once, with no fade (opening the page after the ending). */

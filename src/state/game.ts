@@ -1,4 +1,4 @@
-import { PER_DAY, DAYS } from '../config';
+import { PER_DAY, DAYS, SAVE_VERSION } from '../config';
 import { TOWNS } from '../world/towns';
 import { queueFor } from '../story/story';
 import { canPick } from './rules';
@@ -10,7 +10,7 @@ export interface Flower {
   pickedSlot: number | null;   // 0 to PER_DAY - 1: the order it was picked in on its day; null exactly when pickedDay is
 }
 export interface GameState {
-  version: 4;
+  version: typeof SAVE_VERSION;
   town: number;            // which town's layout, 0 to TOWNS - 1
   day: number; phase: Phase; flowers: Flower[];
   basket: number[];        // flower types picked today and not yet sold
@@ -19,7 +19,7 @@ export interface GameState {
 }
 
 export function newGame(flowers: Flower[], town = 0): GameState {
-  return { version: 4, town, day: 1, phase: 'arrival', flowers, basket: [], queue: [], served: 0 };
+  return { version: SAVE_VERSION, town, day: 1, phase: 'arrival', flowers, basket: [], queue: [], served: 0 };
 }
 
 export function arrive(s: GameState): GameState {

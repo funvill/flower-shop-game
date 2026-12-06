@@ -29,12 +29,13 @@
   #say-name { font-size: .72em; line-height: 1; font-variant: small-caps; letter-spacing: .08em; margin-bottom: .1em; }
   #say-name[hidden] { display: none; }
 
-  #dusk { position: absolute; inset: 0; background: #17152a; opacity: 0; transition: opacity 2.4s; pointer-events: none; }
+  /* The three fades' durations (--dusk-fade, --ask-fade, --book-fade) come from src/config.ts: ui/overlays.ts setFades(). */
+  #dusk { position: absolute; inset: 0; background: #17152a; opacity: 0; transition: opacity var(--dusk-fade); pointer-events: none; }
   #dusk.on { opacity: 1; pointer-events: auto; }
 
   /* The welcome and "Move on to the next town": a centred layer with one button (ui/overlays.ts ask()). */
   .ask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-         gap: 1.6em; opacity: 0; transition: opacity 2s; pointer-events: none; }
+         gap: 1.6em; opacity: 0; transition: opacity var(--ask-fade); pointer-events: none; }
   .ask.on { opacity: 1; }
   .ask.on .choice:enabled { pointer-events: auto; }
   .ask h1 { margin: 0; color: #fff6e0; font-size: 2.6em; letter-spacing: .08em;
@@ -76,7 +77,7 @@
   .about-close:focus { outline: none; }
   .about-close:focus-visible { border-color: #5a4332; outline: .1em solid #5a4332; outline-offset: .1em; }
 
-  #book { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity 3s;
+  #book { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity var(--book-fade);
           pointer-events: none; perspective: 2400px; }
   #book.on { opacity: 1; }
   .book { position: relative; width: 70%; aspect-ratio: 1.55; transform-style: preserve-3d; filter: drop-shadow(0 1em 2em #000a); }

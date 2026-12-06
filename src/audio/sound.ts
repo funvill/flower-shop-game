@@ -7,6 +7,8 @@
  * Nothing plays until `unlock()`, which browsers require a press for. While
  * the page is hidden the context sleeps, so nothing plays in a tab out of view.
  */
+import { MUMBLE_VOLUME, CHIME_VOLUMES, PLUCK_VOLUME, PAGE_TURN_VOLUME } from '../config';
+
 const MUTE_KEY = 'flower-shop-sound-off';   // the player's choice, kept apart from the saved game
 
 let ac: AudioContext | null = null;
@@ -74,17 +76,18 @@ function followVisibility(): void {
 
 /** A villager's blip, at about `pitch` Hz. */
 export function mumble(pitch: number): void {
-  tone(pitch * (0.9 + Math.random() * 0.3), 0.07, 'triangle', 0.035);
+  tone(pitch * (0.9 + Math.random() * 0.3), 0.07, 'triangle', MUMBLE_VOLUME);
 }
 
 /** A flower changes hands. */
 export function chime(): void {
-  tone(660, 0.7, 'sine', 0.05); tone(880, 0.9, 'sine', 0.04, 0.12); tone(1320, 1.1, 'sine', 0.025, 0.24);
+  const [low, mid, high] = CHIME_VOLUMES;
+  tone(660, 0.7, 'sine', low); tone(880, 0.9, 'sine', mid, 0.12); tone(1320, 1.1, 'sine', high, 0.24);
 }
 
 /** A flower is picked. */
 export function pluck(): void {
-  tone(520 + Math.random() * 120, 0.25, 'sine', 0.04);
+  tone(520 + Math.random() * 120, 0.25, 'sine', PLUCK_VOLUME);
 }
 
 /** A page of the book turning: a soft swish of noise, falling in pitch. */
@@ -99,7 +102,7 @@ export function pageTurn(): void {
   src.buffer = buffer;
   filter.type = 'bandpass'; filter.Q.value = 0.8;
   filter.frequency.setValueAtTime(2400, t); filter.frequency.exponentialRampToValueAtTime(700, t + dur);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(PAGE_TURN_VOLUME, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(filter).connect(g).connect(master);
   src.start(t); src.stop(t + dur);
 }

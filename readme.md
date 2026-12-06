@@ -38,6 +38,14 @@ npm test
 npm run typecheck
 ```
 
+## Changing things
+
+- **The words**: `src/story/script.ts`, then `npm run script`; see "Changing the words" below.
+- **A timing, distance, speed, volume or count**: `src/config.ts`, grouped by scene (the arrival, the meadow, the cart, the dark between scenes, the dialogue box, the book, the leaving shot, sound). The fades of the dark, the buttons and the book are set from there too; `index.html` has no copy. Drawing geometry, colours, the motion of the butterflies, cats and grass, and the recipes of the sounds made in code stay beside their code.
+- **A placeholder swapped for art**: generate the sheet, save it in `assets/generated/`, run `npm run cut`; see "Add art" below. No code changes.
+- **A recording added**: put the file in `public/audio/` under the name "Waiting on art" gives it, with a `.txt` beside it recording its source and licence, then run `npm run cut` so `public/available.json` lists it.
+- **A town layout added**: its meadow picture in `assets/generated/` and in the backgrounds table of `scripts/cut-sprites.mjs`; its asset id in `src/art/manifest.ts`; its map (a `TownMap`, as `TOWN_A` in `src/world/meadow.ts`); and that map added to `TOWN_MAPS` in `src/world/towns.ts`. `TOWNS` follows, and `npm test` checks every town's map.
+
 ## Changing the words
 
 Every villager's line, the seller's apologies, the speech bubbles in the meadow and the reasons under the book's plates are in one file, `src/story/script.ts`.

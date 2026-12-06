@@ -8,7 +8,10 @@
  * with the last of their kind; each picked flower flies up to the top right,
  * where the day's flowers gather, and leaves a hole where it stood.
  */
-import { W, H, DAYS, QUEUE, FLOWER_TYPES, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, LUCY_FLOWER } from '../config';
+import {
+  W, H, DAYS, QUEUE, FLOWER_TYPES, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, LUCY_FLOWER,
+  ARRIVAL_TOTAL, PICK_FLIGHT_SECONDS, PICK_FLIGHT_ARC, RETURN_PAUSE, RETURN_GIVE_UP, LAST_MORNING_HOLD,
+} from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
 import { bloomed, canPick, colourLevel, isRunDown, isWorn, kindLeft } from '../state/rules';
 import { giftsGiven, hush } from '../story/story';
@@ -21,7 +24,7 @@ import type { Art } from '../art/loader';
 import type { Patch } from '../render/fade';
 import { toGame, type Scene } from '../render/loop';
 import {
-  ARRIVAL_TOTAL, WALK_FPS, arrivalPose, createGround, drawCart as drawMeadowCart, drawPerson as drawFigure, drawSeller as drawHer,
+  WALK_FPS, arrivalPose, createGround, drawCart as drawMeadowCart, drawPerson as drawFigure, drawSeller as drawHer,
   facing, ownedProps, patchesOf, personSize, scaledTo, type Dir, type Item, type Point,
 } from '../render/meadow';
 import { createButterflies, type Wildlife } from '../life/wildlife';
@@ -52,15 +55,12 @@ type Mode =
 const SWAY_RADIANS = 3 * Math.PI / 180;
 const HIT_HALF_WIDTH = 30, HIT_ABOVE = 62, HIT_BELOW = 12;   // a flower's clickable box around its base
 const STUCK_SECONDS = 0.4, STUCK_SHARE = 0.3;
-const RETURN_PAUSE = 0.5, RETURN_GIVE_UP = 20;   // she also waits for the last flower to land
-const HOLD_SECONDS = 6;
 // The day's picked flowers gather at the top right, left of the "i" button's corner: a back row, then a front row.
 const GATHERED_H = 40;                         // a gathered flower's height, smaller than one growing (FLOWER_H)
 const GATHERED_SLOTS: Point[] = [              // base centres
   { x: 1196, y: 64 }, { x: 1230, y: 64 }, { x: 1264, y: 64 },
   { x: 1213, y: 92 }, { x: 1247, y: 92 }, { x: 1281, y: 92 },
 ];
-const FLIGHT_SECONDS = 0.6, FLIGHT_ARC = 0.18;  // a pick's flight up to its place; the arc's rise, as a share of the distance
 const BUTTERFLY_SEED = 301;                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, clear of the screen's edges and below the gathered flowers
 const PERSON_BOB = 3;
@@ -100,7 +100,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   /** Today's picks on their way up to the top right: which gathered place, from where, and for how long so far. */
   let flights: { slot: number; type: number; from: Point; t: number }[] = [];
-  const landing = () => flights.some(f => f.t < FLIGHT_SECONDS);
+  const landing = () => flights.some(f => f.t < PICK_FLIGHT_SECONDS);
 
   const interactive = () => mode.kind === 'free' && game.state.phase === 'morning' && !game.locked();
 
@@ -208,11 +208,11 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   const drawGathered = (ctx: CanvasRenderingContext2D) => {
     game.state.basket.slice(0, GATHERED_SLOTS.length).forEach((type, i) => {
       const img = game.art.get(`flower-${type}`), slot = GATHERED_SLOTS[i];
-      const flight = flights.find(f => f.slot === i && f.t < FLIGHT_SECONDS);
+      const flight = flights.find(f => f.slot === i && f.t < PICK_FLIGHT_SECONDS);
       let x = slot.x, y = slot.y, h = GATHERED_H;
       if (flight) {
-        const u = flight.t / FLIGHT_SECONDS, e = u * u * (3 - 2 * u), a = flight.from;   // eased in and out
-        const lift = Math.hypot(slot.x - a.x, slot.y - a.y) * FLIGHT_ARC;
+        const u = flight.t / PICK_FLIGHT_SECONDS, e = u * u * (3 - 2 * u), a = flight.from;   // eased in and out
+        const lift = Math.hypot(slot.x - a.x, slot.y - a.y) * PICK_FLIGHT_ARC;
         const cx = (a.x + slot.x) / 2, cy = (a.y + slot.y) / 2 - lift;                 // the arc's control point, above the straight line
         x = (1 - e) * (1 - e) * a.x + 2 * (1 - e) * e * cx + e * e * slot.x;
         y = (1 - e) * (1 - e) * a.y + 2 * (1 - e) * e * cy + e * e * slot.y;
@@ -333,7 +333,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       else if (mode.kind === 'arrival') updateArrival(mode, dt);
       else if (mode.kind === 'hold') {
         mode.t += dt;
-        if (mode.t >= HOLD_SECONDS) { const done = mode.done; mode = { kind: 'free' }; done(); }
+        if (mode.t >= LAST_MORNING_HOLD) { const done = mode.done; mode = { kind: 'free' }; done(); }
       }
       walking = moving ? walking + dt : 0;
     },

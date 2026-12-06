@@ -5,9 +5,7 @@
  */
 import { mumble } from '../audio/sound';
 import { imageSize } from '../art/loader';
-
-const TYPE_MS = 30;           // per character, as in the spike
-const MIN_READ_MS = 350;      // the whole line stays up at least this long (the box fades in over 0.4 s)
+import { TYPE_MS, MIN_READ_MS } from '../config';
 
 type Line = { text: string; shown: number; full: number | null; timer: number | null; done: () => void };
 

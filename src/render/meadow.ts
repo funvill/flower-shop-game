@@ -5,7 +5,7 @@
  * stood; the grave and the window box; the cart with its gifts; her; and the
  * eight, each with whatever stands in front of them redrawn over them.
  */
-import { W, H, PATCH_RADIUS, LUCY_FLOWER } from '../config';
+import { W, H, PATCH_RADIUS, LUCY_FLOWER, ARRIVAL_TRAVEL, ARRIVAL_PARKED, ARRIVAL_UNFOLD, ARRIVAL_TOTAL } from '../config';
 import type { GameState, Flower } from '../state/game';
 import { bloomed, isRunDown } from '../state/rules';
 import type { TownMap } from '../world/towns';
@@ -76,11 +76,10 @@ export function arrivalRoute(m: TownMap): { points: Point[]; length: number } {
   return route;
 }
 
-/** The arrival: the cart travels in, parks, and unfolds its awning; then she steps away from beside it. Seconds. */
-const ARRIVAL_TRAVEL = 10, ARRIVAL_PARKED = 10.6, ARRIVAL_UNFOLD = 11.3;
-export const ARRIVAL_TOTAL = 12.3;
-
-/** Where the cart (and which picture of it) and she are `t` seconds into the arrival in town `m`. */
+/**
+ * Where the cart (and which picture of it) and she are `t` seconds into the arrival in town `m`: it travels in,
+ * parks, and unfolds its awning; then she steps away from beside it (ARRIVAL_ in config).
+ */
 export function arrivalPose(m: TownMap, t: number): { cart: Point & { id: string }; her: Point; rolling: boolean } {
   if (t >= ARRIVAL_TOTAL) return { cart: { ...m.cartSpot, id: 'cart-open' }, her: { ...m.start }, rolling: false };
   const route = arrivalRoute(m), beside = besideCart(m);

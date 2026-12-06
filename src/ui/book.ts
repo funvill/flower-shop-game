@@ -13,7 +13,9 @@
  * pixel flower, shown unsmoothed at a whole-number scale so it still looks
  * deliberate.
  */
-import { BOOK_LINE_MS, PRESSED_TILT } from '../config';
+import {
+  BOOK_FIRST_SPREAD_MS, BOOK_FLIP_MS, BOOK_FLIP_SETTLE_MS, BOOK_READ_MS, BOOK_EMPTY_MS, BOOK_LINE_MS, BOOK_LOOK_SEED, PRESSED_SEED, PRESSED_TILT,
+} from '../config';
 import { imageSize, type Art } from '../art/loader';
 import { FLOWER_NAMES, BOTANICAL_NAMES } from '../content/names';
 import { rng } from '../rng';
@@ -24,10 +26,7 @@ import type { Flower } from '../state/game';
 import { sleep } from './sleep';
 
 const PER_PAGE = 6, PER_SPREAD = 2 * PER_PAGE;
-const LOOK_SEED = 21;                       // the same fading, blur and tilt every time
-const PRESSED_SEED = 22;                    // the same slight turn of each pressed gift every time
-const FIRST_SPREAD_MS = 7500, FLIP_MS = 2300, READ_MS = 6000, LAST_READ_MS = 4500;
-const FLIP = 'transform 2.2s ease-in-out';
+const FLIP = `transform ${BOOK_FLIP_MS}ms ease-in-out`;
 const LAST_LINE = 'There are no more flowers.';
 
 /** One page of the book's plates: a flower, the reason it was wanted, and the treasured thing pressed with it, if any. */
@@ -74,7 +73,7 @@ const plate = (art: string, caption: string, captionStyle: string, after = '') =
 
 /** The pages as HTML, a page per entry: the plates, padded to a whole spread, then an empty spread, then the last line's spread. */
 function pagesOf(entries: Plate[], art: Art, box: { w: number; h: number }): string[] {
-  const random = rng(LOOK_SEED), turn = rng(PRESSED_SEED);
+  const random = rng(BOOK_LOOK_SEED), turn = rng(PRESSED_SEED);
   const types = [...new Set(entries.map(e => e.type))];
   const isInterim = (type: number) => art.get(`plate-${type}`) === art.get(`flower-${type}`);   // the plate is not drawn yet
   // One scale for every pixel flower, the largest at which the biggest of them fits, so they stay in proportion.
@@ -137,7 +136,7 @@ export async function playBook(entries: Plate[], art: Art): Promise<void> {
   left.innerHTML = pages[0];
   right.innerHTML = pages[1];
   book.classList.add('on');
-  await sleep(FIRST_SPREAD_MS);
+  await sleep(BOOK_FIRST_SPREAD_MS);
   for (let p = 2; p < pages.length; p += 2) {
     front.innerHTML = right.innerHTML;
     back.innerHTML = pages[p];
@@ -149,11 +148,11 @@ export async function playBook(entries: Plate[], art: Art): Promise<void> {
     leaf.style.transition = FLIP;
     leaf.style.transform = 'rotateY(-180deg)';
     pageTurn();
-    await sleep(FLIP_MS);
+    await sleep(BOOK_FLIP_MS + BOOK_FLIP_SETTLE_MS);
     left.innerHTML = pages[p];
     leaf.style.display = 'none';
     const last = p + 2 >= pages.length, empty = p + 4 === pages.length;   // the line's spread, the empty one before it
-    await sleep(last ? BOOK_LINE_MS : empty ? LAST_READ_MS : READ_MS);
+    await sleep(last ? BOOK_LINE_MS : empty ? BOOK_EMPTY_MS : BOOK_READ_MS);
   }
   book.classList.remove('on');
 }

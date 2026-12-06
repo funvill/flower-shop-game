@@ -1,4 +1,4 @@
-import { SAVE_KEY, TOTAL, DAYS, PER_DAY, QUEUE, FLOWER_TYPES } from '../config';
+import { SAVE_KEY, SAVE_VERSION, TOTAL, DAYS, PER_DAY, QUEUE, FLOWER_TYPES } from '../config';
 import { TOWNS } from '../world/towns';
 import { queueFor } from '../story/story';
 import type { Flower, GameState, Phase } from './game';
@@ -13,7 +13,7 @@ const isIntIn = (v: unknown, lo: number, hi: number): v is number => Number.isIn
 function isUsable(v: unknown): v is GameState {
   if (typeof v !== 'object' || v === null) return false;
   const s = v as Record<string, unknown>;
-  if (s.version !== 4) return false;
+  if (s.version !== SAVE_VERSION) return false;
   if (!isIntIn(s.town, 0, TOWNS - 1)) return false;
   if (typeof s.phase !== 'string' || !Object.prototype.hasOwnProperty.call(PHASES, s.phase)) return false;
   if (!isIntIn(s.day, 1, DAYS + 1)) return false;
