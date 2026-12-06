@@ -513,6 +513,9 @@ quota; the owner ranks the list.
 
 ## Revision 5: deepening the point (approved by the owner 2026-12-05)
 
+See "Revision 6" below for what the owner changed on 2026-12-06;
+where the two differ, Revision 6 wins.
+
 Everything here was chosen or asked for by the owner in conversation on
 2026-12-05, and the owner approved this revision and the draft script
 for building. Items marked "agent's call" are still the owner's to
@@ -735,3 +738,51 @@ picture, with no card and no button (agent's call).
    speech bubbles (code only).
 5. The child's flower and owned flowers; sound layers (these wait on
    art and recordings, and run on placeholders until then).
+
+## Revision 6: the owner's changes of 2026-12-06
+
+Decided by the owner on 2026-12-06. Where this revision differs from
+Revision 5 or from any earlier section, this revision wins.
+
+### Decided by the owner
+
+- **Two gifts each.** Each person gives her exactly two things in a
+  town: first one small gift with a purpose, on day one or two, then
+  their treasured thing. The eight small gifts (`GIFTS` in
+  `src/story/script.ts`): Tom's hand-written invitation to the
+  wedding; a sugar rose off the wedding cake Sally is practicing; an
+  apple from the tree Margaret planted, from John; mittens Mary
+  knitted, with nobody to wear them; Rose's small painting of the
+  cart; a paper flower Anne's sister Beth folded in bed; a beeswax
+  candle from Peter's hives; a twist of Lucy's flower seeds.
+- **The dialogue.** Every line is in a North American voice, and each
+  carries why the flower matters to that person or why they give up
+  their gift. Days four and five stay short, and on day five three
+  people only nod. The wording is edited in one place,
+  `src/story/script.ts`; `npm run script` writes the per-day part of
+  `docs/01.script.md` from it.
+- **Sound switch.** The about panel has a sound switch reading "Sound
+  on" or "Sound off".
+- **The next town is only a way to keep going.** It is the same eight
+  people with the same lines, in a slightly different layout, starting
+  a fresh day one each time. Nothing is carried over, and there is no
+  heap of old gifts. After the last layout comes the first again,
+  fresh. The game never ends; there is no final rest. The leaving shot,
+  with all eight waving, is the last picture of every town.
+- **The end button** reads "Move on to the next town".
+
+### What this revision overrides
+
+- Revision 4, "Words on screen" and change 13: the end button's words
+  are now "Move on to the next town", not "Move to the next town?".
+- Revision 5, "Decided by the owner": the game does not end; each town
+  ends on the villagers waving, with no card as its last beat. The
+  source of the lines is `src/story/script.ts`, not
+  `docs/01.script.md`.
+- Revision 5, item 8: the gifts ride out on the cart in the leaving
+  shot but do not travel to the next town.
+- Revision 5, "How a town ends": the button's words, as above.
+- Revision 5, "How the game ends": replaced. There is no return to a
+  grey first town and no final rest.
+- Revision 5, "Suggested order", item 3: there is no return to the
+  first town as an ending.

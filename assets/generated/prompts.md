@@ -80,19 +80,24 @@ frame edge to edge.
 
 ## To generate
 
+Twelve images to make.
+
 Images the game already expects but that do not exist yet. Until each one
 is made the game shows its interim (an existing image) or a labelled
-placeholder of the right size. To make one: run its prompt, save the
-result in this folder under the file name given, run `npm run cut`, and
-look at the cut sprites in `public/art/`. No code changes are needed; the
-ids and the order left to right are fixed by `scripts/cut-sprites.mjs`
-and `src/art/manifest.ts`.
+placeholder of the right size. Every id in `src/art/manifest.ts` that is
+still a placeholder or an interim is in exactly one of these twelve. To
+make one: run its prompt from this folder (`assets/generated/`), copy
+the generated image here under the file name given, run `npm run cut`
+from the repository root, and look at the cut sprites in `public/art/`.
+Each entry ends with that step. No code changes are needed; the ids and
+the order left to right are fixed by `scripts/cut-sprites.mjs` and
+`src/art/manifest.ts`.
 
-There are now twelve images against a quota of about six a week, so the
-list takes two weeks at the least. Images 1 to 6 are in the spec's
-priority order; 7 to 9 came with the owner's Revision 4; 10 to 12 came
-with Revision 5 (the gifts, the heap and the owned places). The owner
-ranks them: renumber this list, top first, and make them in that order.
+Twelve images against a quota of about six a week take two weeks at the
+least. Images 1 to 6 are in the spec's priority order; 7 to 9 came with
+the owner's Revision 4; 10 to 12 came with Revision 5 (the treasured
+things, the small gifts and the owned places). The owner ranks them:
+renumber this list, top first, and make them in that order.
 
 1. `decay.jpg`, decay props
 2. `cart.jpg`, the flower cart
@@ -104,7 +109,7 @@ ranks them: renumber this list, top first, and make them in that order.
 8. `seller-concerned.jpg`, the seller looking concerned
 9. `meadow-c.jpg`, the third town's meadow
 10. `treasures.jpg`, the eight treasured things
-11. `gifts.jpg`, the eight small gifts and the heap of old gifts
+11. `gifts.jpg`, the eight small gifts
 12. `props.jpg`, the grave stone, the window box and Lucy's patch
 
 The tool always returns one 16:9 1376x768 JPG. Every sprite sheet except
@@ -159,6 +164,10 @@ Prompt:
     brown pixel outlines, crisp hard-edged pixels, no anti-aliasing, no
     text, no watermark, no border."
 
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/decay.jpg`, run `npm run cut` from the repository
+root, and check `public/art/decay-*.png` (seven files).
+
 ### 2. cart.jpg (the flower cart)
 
 Ids, left to right: `cart-travel`, `cart-closed`, `cart-open`.
@@ -196,6 +205,10 @@ Prompt:
     outlines, crisp hard-edged pixels, no anti-aliasing, no text, no
     watermark, no border."
 
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/cart.jpg`, run `npm run cut` from the repository root,
+and check `public/art/cart-*.png` (three files).
+
 ### 3. street.jpg (the selling street, no stall)
 
 Id: `street` (background, 1376x768; until it exists the game shows
@@ -226,6 +239,10 @@ directory):
     SNES-era top-down RPG look, warm pastel palette, dark brown pixel
     outlines, crisp hard-edged pixels, no anti-aliasing, no text, no
     watermark, no border."
+
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/street.jpg`, run `npm run cut` from the repository
+root, and check `public/art/street.jpg` (a background, copied as it is).
 
 ### 4. villagers-worn.jpg (worn villagers)
 
@@ -262,6 +279,10 @@ directory):
     warm pastel palette, dark brown pixel outlines, crisp hard-edged
     pixels, no anti-aliasing, no text, no watermark, no border."
 
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/villagers-worn.jpg`, run `npm run cut` from the
+repository root, and check `public/art/villager-worn-0.png` to `-7.png`.
+
 ### 5. critters.jpg (butterflies and the cat)
 
 Ids, left to right: `butterfly-0`, `butterfly-1`, `cat-walk-0`,
@@ -296,6 +317,11 @@ Prompt:
     farming-sim video game pixel art, SNES-era top-down RPG look, warm
     pastel palette, dark brown pixel outlines, crisp hard-edged pixels,
     no anti-aliasing, no text, no watermark, no border."
+
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/critters.jpg`, run `npm run cut` from the repository
+root, and check `public/art/butterfly-*.png` and `cat-*.png` (five
+files).
 
 ### 6. seller-empty.jpg (seller with an empty basket, and walk frames)
 
@@ -339,6 +365,11 @@ directory):
     brown pixel outlines, crisp hard-edged pixels, no anti-aliasing, no
     text, no watermark, no border."
 
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/seller-empty.jpg`, run `npm run cut` from the
+repository root, and check `public/art/seller-empty-*.png` and
+`seller-walk-*.png` (twelve files).
+
 ### 7. plates.jpg (botanical plates for the book)
 
 Ids, in reading order (left to right, top row then bottom row):
@@ -378,6 +409,10 @@ Prompt:
     no labels, no numbers, no borders, no frames, no watermark, no
     magenta."
 
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/plates.jpg`, run `npm run cut` from the repository
+root, and check `public/art/plate-0.png` to `plate-5.png`.
+
 ### 8. seller-concerned.jpg (the seller looking concerned)
 
 Id: `seller-concerned-front` (until it exists the game shows
@@ -413,6 +448,10 @@ directory):
     16-bit farming-sim video game pixel art, SNES-era top-down RPG look,
     warm pastel palette, dark brown pixel outlines, crisp hard-edged
     pixels, no anti-aliasing, no text, no watermark, no border."
+
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/seller-concerned.jpg`, run `npm run cut` from the
+repository root, and check `public/art/seller-concerned-front.png`.
 
 ### 9. meadow-c.jpg (the third town's meadow)
 
@@ -452,6 +491,11 @@ directory):
     look, warm pastel palette, dark brown pixel outlines, crisp
     hard-edged pixels, no anti-aliasing, no text, no watermark, no
     border."
+
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/meadow-c.jpg`, run `npm run cut` from the repository
+root, and check `public/art/meadow-c.jpg` (a background, copied as it
+is); then the third town's map is authored, as above.
 
 ### 10. treasures.jpg (the eight treasured things)
 
@@ -496,12 +540,16 @@ Prompt:
     warm pastel palette, dark brown pixel outlines, crisp hard-edged
     pixels, no anti-aliasing, no text, no watermark, no border."
 
-### 11. gifts.jpg (the eight small gifts and the heap)
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/treasures.jpg`, run `npm run cut` from the repository
+root, and check `public/art/gift-kite.png` and the other seven treasured
+things.
+
+### 11. gifts.jpg (the eight small gifts)
 
 Ids, left to right: `gift-invitation`, `gift-sugar-rose`, `gift-apple`,
 `gift-mittens`, `gift-painting`, `gift-paper-flower`, `gift-candle`,
-`gift-seeds`, `gift-heap` (until each exists the game shows a labelled
-placeholder).
+`gift-seeds` (until each exists the game shows a labelled placeholder).
 
 Must show: the small gift each villager gives once, on day one or two
 (`docs/01.script.md`): Tom's hand-written invitation to the wedding, a
@@ -510,15 +558,13 @@ tree John's wife Margaret planted, mittens Mary knitted, Rose's small
 painting of the flower cart, a paper flower Anne's sister Beth folded in
 bed, a beeswax candle from Peter's hives, and a twist of paper holding
 Lucy's flower seeds. Each is drawn 44x44 game pixels on the cart, so
-each must read at that size and fit a square. Then, ninth, the heap: the
-gifts from the towns already left, piled beside the cart and partly
-covered by a faded cloth, a few shapes showing at the edges (a basket
-rim, a bundle tied with string, a jar); drawn 160x110, wider than tall,
-and a little bigger after two towns. It is a heap of kept things, not
-rubbish. Nothing magenta, hot pink or purple, because the cutter keys
-out magenta: the sugar rose is white with the faintest blush, the paper
-flower pale blue, the painting in soft greens and creams. No people, no
-hands, no writing on the invitation.
+each must read at that size and fit a square. They sit in one row
+spread evenly across the whole width of the sheet, as in
+`treasures.jpg` (the cutter splits a magenta sheet by columns only, so
+it must be one row). Nothing magenta, hot pink or purple, because the
+cutter keys out magenta: the sugar rose is white with the faintest
+blush, the paper flower pale blue, the painting in soft greens and
+creams. No people, no hands, no writing on the invitation.
 
 Prompt:
 
@@ -526,25 +572,27 @@ Prompt:
     create exactly one image named gifts. Do not end your turn until
     generation has finished. Do not run shell commands or create other
     files; just reply with the path of the generated image. Image
-    description: A sprite sheet of exactly nine small homely gift
-    objects, each one on its own and drawn large and simple, arranged
-    evenly spaced in a single horizontal row with clear space between
-    them, left to right: 1) a folded cream card invitation sealed with a
-    little wax seal, no writing; 2) a white sugar rose with the faintest
-    blush, as if lifted off a cake; 3) a shiny red apple with one leaf;
-    4) a pair of knitted mittens in red and cream; 5) a small painting in
-    a plain wooden frame showing a flower cart in a meadow, in soft
-    greens and creams; 6) a folded pale blue paper flower; 7) a short
-    beeswax candle, honey-coloured; 8) a little twist of brown paper with
-    a few seeds spilling out; 9) a wide low heap of old gifts partly
-    covered by a faded blue cloth, a basket rim, a bundle tied with
-    string and a small jar showing at its edges, wider than it is tall.
-    The first eight each fit a square. No people, no hands, no hot pink
-    or purple. Flat solid pure magenta (#FF00FF) background, no ground,
+    description: A sprite sheet of exactly eight small homely gift
+    objects, each one on its own and drawn large and simple, each
+    fitting a square, arranged evenly spaced across the whole width in
+    a single horizontal row with clear space between them, left to
+    right: 1) a folded cream card invitation sealed with a little wax
+    seal, no writing; 2) a white sugar rose with the faintest blush, as
+    if lifted off a cake; 3) a shiny red apple with one leaf; 4) a pair
+    of knitted mittens in red and cream; 5) a small painting in a plain
+    wooden frame showing a flower cart in a meadow, in soft greens and
+    creams; 6) a folded pale blue paper flower; 7) a short beeswax
+    candle, honey-coloured; 8) a little twist of brown paper with a few
+    seeds spilling out. No people, no hands, no hot pink or purple. Flat solid pure magenta (#FF00FF) background, no ground,
     no shadows. Style: cozy 16-bit farming-sim video game pixel art,
     SNES-era top-down RPG look, warm pastel palette, dark brown pixel
     outlines, crisp hard-edged pixels, no anti-aliasing, no text, no
     watermark, no border."
+
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/gifts.jpg`, run `npm run cut` from the repository
+root, and check `public/art/gift-invitation.png` and the other seven
+small gifts.
 
 ### 12. props.jpg (the grave stone, the window box and Lucy's patch)
 
@@ -593,3 +641,7 @@ Prompt:
     look, warm pastel palette, dark brown pixel outlines, crisp
     hard-edged pixels, no anti-aliasing, no text, no watermark, no
     border."
+
+Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
+`assets/generated/props.jpg`, run `npm run cut` from the repository
+root, and check `public/art/prop-*.png` (four files).

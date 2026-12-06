@@ -3,6 +3,8 @@
  * `public/art/<id>.png` (or `.jpg` for a background) in place and running
  * `npm run cut`; until then the game uses its interim, or a labelled placeholder.
  */
+import { GIFTS } from '../story/script';
+
 export interface AssetDef {
   id: string;            // also the file name: public/art/<id>.png, or .jpg for backgrounds
   kind: 'background' | 'sprite';
@@ -32,13 +34,6 @@ const DECAY: [kind: string, w: number, h: number, label: string][] = [
   ['fence', 170, 50, 'broken fence'], ['pond', 240, 170, 'murky pond'], ['path', 80, 50, 'cracked path'],
   ['grass', 70, 50, 'weeds'],
 ];
-// What the villagers give her (src/story/script.ts): each person's one small gift, then their treasured thing.
-const GIFTS: [id: string, label: string][] = [
-  ['invitation', 'invite'], ['sugar-rose', 'sugar rose'], ['apple', 'apple'], ['mittens', 'mittens'],
-  ['painting', 'painting'], ['paper-flower', 'paper flower'], ['candle', 'candle'], ['seeds', 'seeds'],
-  ['kite', 'kite'], ['paintbox', 'paint box'], ['fiddle', 'fiddle'], ['honey', 'honey'], ['book', 'book'],
-  ['watch', 'watch'], ['knitting', 'knitting'], ['ribbon', 'ribbon'],
-];
 
 export const ASSETS: AssetDef[] = [
   // Exist now, cut from the five generated JPGs.
@@ -64,8 +59,8 @@ export const ASSETS: AssetDef[] = [
   sprite('seller-concerned-front', SELLER_W.front, 250, 'seller concerned', 'seller-empty-front'),
   ...DIRS.flatMap(d => [0, 1].map(f => sprite(`seller-walk-${d}-${f}`, SELLER_W[d], 250, `seller walk ${d} ${f}`, `seller-${d}`))),
 
-  // The gifts left on her cart.
-  ...GIFTS.map(([id, label]) => sprite(`gift-${id}`, 64, 64, label)),
+  // The gifts left on her cart, named once in src/story/script.ts: each person's small gift, then their treasured thing.
+  ...GIFTS.map(({ id, label }) => sprite(`gift-${id}`, 64, 64, label)),
 
   // At the owned three (src/world/meadow.ts OWNED), drawn at the meadow's size: Margaret's grave stone, Peter's mother's
   // window box, and Lucy's patch: seeded until her flower blooms, then bare (under it, and after it is picked).
