@@ -16,6 +16,8 @@ const AMBIENT_FADE = 3;             // seconds to cross-fade to a new volume
 const AMBIENT_LOOP_START = 0.5;
 const AMBIENT_LOOP_SECONDS = 45;
 
+const MUTE_KEY = 'flower-shop-sound-off';   // the player's choice, kept apart from the saved game
+
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = savedMute();
@@ -137,8 +139,6 @@ async function applyAmbient(): Promise<void> {
 }
 
 /** M: silences every sound, or brings them back. */
-const MUTE_KEY = 'flower-shop-sound-off';   // the player's choice, kept apart from the saved game
-
 /** Whether the player turned the sound off on an earlier visit. */
 function savedMute(): boolean {
   try { return globalThis.localStorage?.getItem(MUTE_KEY) === '1'; } catch { return false; }
