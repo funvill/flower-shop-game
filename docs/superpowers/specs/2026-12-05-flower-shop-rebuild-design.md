@@ -510,3 +510,122 @@ In addition to the six sheets in "Art budget": (7) six botanical plates,
 (8) the seller looking concerned, front view, (9) a second meadow
 background for the third town. This is more than one week of image
 quota; the owner ranks the list.
+
+## Revision 5 (proposed, awaiting owner approval): deepening the point (2026-12-05)
+
+The owner liked all seven ideas below, the gifts most of all. Nothing in
+this section is built until the owner approves it. Items marked "agent's
+call" are proposals the owner may overrule.
+
+### Why
+
+The game works by one inversion: warmth toward the player rises while
+the world that warmth comes from drains. Each addition sharpens that
+inversion without ever explaining it. No numbers, hints or explanations
+are added.
+
+### The seven additions
+
+1. **The same eight people.** The eight villagers become fixed people,
+   each with one reason for wanting flowers (a grave, a wedding, a sick
+   sister, a child's first bouquet, and so on). Their reasons are heard
+   only through their own lines; no names appear on screen. All eight
+   queue every day. The order turns so that across five days every one
+   of them goes without at least once, and two go without twice
+   (agent's call). Each keeps their own lines, so the person served on
+   day 1 is recognisably the person turned away on day 4.
+
+2. **Gifts for the flowers.** A villager who receives a flower gives
+   something in return. Gifts are personal and made or owned by the
+   giver: a loaf, a jar of honey, a knitted scarf, a child's drawing, a
+   carved bird. As the town fades the gifts grow more precious to the
+   giver, not grander: on the last days a mother's shawl, a wedding
+   ribbon, a child's only toy (agent's call). Each gift floats from the
+   villager to the cart after the heart and stays there. The cart is
+   visibly fuller each day, in the meadow as well as on the street, and
+   the gifts travel with it to the next town. Nobody remarks on them.
+
+3. **Coming back to the first town.** After the third town the cart
+   returns to the first town, and it is exactly as she left it: grey,
+   bare, no flowers. The villagers are still glad to see her. The card
+   "There are no more flowers." is shown and the game rests there, with
+   no further button (agent's call). This replaces Revision 4's "after
+   the third it returns to the first" as a fresh game.
+
+4. **Flowers that belong to someone.** In each town three of the thirty
+   flowers grow somewhere that is plainly someone's: a window box, a
+   grave, a child's patch by a door. They are picked like any other and
+   nobody stops her. The owner of that flower is in the queue as usual
+   and is as warm as ever; the box, grave or patch stays empty behind
+   them for the rest of the game.
+
+5. **Sound by subtraction.** The ambience is layered: birdsong, bees, a
+   distant bell, children's voices, wind. One layer drops out each day
+   until only wind is left on day five. Wind and bell are synthesised
+   in code; birdsong, bees and children need recordings the owner
+   approves before anything is downloaded.
+
+6. **Lit windows at dusk.** The dusk fade holds for two seconds on the
+   town with its windows lit warm. Fewer are lit each evening; one on
+   the last. Drawn in code.
+
+7. **The last of a kind.** Each of the six flower types has butterflies
+   of its colour. When the last flower of a type is picked, those
+   butterflies rise and leave together. This replaces the butterfly
+   counts by day in the meadow. Tinted in code from the existing sprite.
+
+### Open decisions for the owner
+
+- **Fewer than six.** Decided by the owner (2026-12-05): keep six. She
+  picks six every morning; the shop cannot open with fewer.
+- **Who gives a gift.** Everyone served (six a day, thirty in a town),
+  or only some. Thirty needs a large gift sheet; the agent's call is
+  one gift per served villager, drawn from twelve gift pictures that
+  repeat with variation.
+- **The final return.** Whether the game should truly rest after the
+  return to the first town, with no way on.
+
+### What it needs
+
+- Writing: about fifty-six lines (eight people, five thanks and two
+  kind refusals each) replacing the pooled lines, for the owner's
+  wording pass.
+- Art: (10) a sheet of twelve gifts; (11) window box, grave and child's
+  patch, full and empty. Placeholders with short labels until then.
+- Sound: three recordings, each approved by the owner first.
+- Saved games from before this revision are not carried over.
+
+### Suggested order
+
+Same eight people, then gifts, then the return to the first town; these
+three are writing and rules, and each makes the next cut deeper. Then
+lit windows and the last of a kind (code only). Owned flowers and sound
+wait on art and recordings.
+
+### Three more additions chosen by the owner (2026-12-05)
+
+8. **The child's flower.** On day one a child is planting by her door
+   in the meadow. When the seller comes near, the child speaks in a
+   speech bubble about the flowers she has planted (owner's request;
+   this is the first villager line heard in the meadow). She waters the
+   patch each morning. It blooms on day three. It is one of the thirty
+   flowers, so with six picked a day the player must take it by the end
+   (agent's call: it cannot be picked before it blooms). The child is
+   in the queue that afternoon, delighted. The child is one of the
+   eight fixed people.
+
+9. **The leaving shot.** When she moves to the next town the cart rolls
+   out in full colour, heaped with gifts, and all eight villagers wave
+   from the grey town. The seller and her cart never fade at any point
+   in the game. This plays after "Move to the next town?" is pressed
+   and before the new town appears.
+
+10. **The book remembers who.** Under each plate, in small script, is
+    the reason someone gave for wanting that flower ("for my mother",
+    "for the wedding"), taken from the fixed people's reasons. The
+    gifts received are shown pressed between the pages, so the book
+    reads as a record of what was traded for what. No counts or totals.
+
+Extra needs: a seedling, a sprout and a child kneeling or watering
+(placeholder until art); villagers waving can reuse the standing
+sprites with a coded arm-free bob until a wave frame exists.
