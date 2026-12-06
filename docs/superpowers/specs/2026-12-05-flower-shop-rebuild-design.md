@@ -547,6 +547,15 @@ meters, hints or explanations.
 - The villagers have names, and common ones, so every player knows
   someone like them.
 - The game ends on closeness, with no card as the last beat.
+- All dialogue is curated. Every line said in the meadow and at the
+  cart is written in advance for a named person on a given day; nothing
+  is picked at random, and the queue order each day is fixed. Each
+  person has a name, a backstory, someone the flowers are for, and a
+  treasured thing whose giving-up is part of their story. The cast and
+  full script are drafted in `docs/01.script.md` for the owner's
+  wording pass, and that file is the source the game's lines are built
+  from. Where it differs from the lists below (who goes without, when
+  treasured things are given), the script wins.
 
 ### Rules this revision overrides
 
