@@ -118,6 +118,8 @@ function createPlayingCats(): Wildlife {
   let runner = Math.random() < 0.5 ? 0 : 1, dir: Facing = 1;
   let play: Play = { kind: 'chase', t: 0, delay: 0, ahead: true };   // already mid-chase when the scene opens
   const clamp = (x: number) => Math.min(PLAY_X_MAX, Math.max(PLAY_X_MIN, x));
+  /** The chaser sets off once it has watched a moment and the runner is clear ahead (a runner doubling back must pass it first). */
+  const chasing = (p: Play & { kind: 'chase' }) => p.ahead && p.t >= p.delay;
 
   /** The runner heads away from the other cat, unless the lane runs out that way first; then it doubles back past. */
   const setOff = (from: number, away: Facing) => {
@@ -138,10 +140,10 @@ function createPlayingCats(): Wildlife {
       if (play.kind === 'chase') {
         play.t += dt;
         r.x = clamp(r.x + dir * RUN_SPEED * dt); r.runT += dt;
-        if (play.t >= play.delay) { c.x = clamp(c.x + dir * CHASE_SPEED * dt); c.runT += dt; }
         const gap = (r.x - c.x) * dir;
         if (gap > 2 * CATCH_GAP) play.ahead = true;
-        if (play.ahead && play.t >= play.delay && gap <= CATCH_GAP) {
+        if (chasing(play)) { c.x = clamp(c.x + dir * CHASE_SPEED * dt); c.runT += dt; }
+        if (chasing(play) && (r.x - c.x) * dir <= CATCH_GAP) {
           const low = r.x < c.x ? runner : 1 - runner;
           play = { kind: 'tumble', t: 0, mid: clamp((r.x + c.x) / 2), low };
         }
@@ -161,7 +163,7 @@ function createPlayingCats(): Wildlife {
     draw(ctx, art) {
       cats.forEach((cat, i) => {
         if (play.kind === 'rest') return drawCat(ctx, art, 'cat-sit', cat.x, cat.facing);
-        const moving = play.kind === 'tumble' || i === runner || play.t >= play.delay;
+        const moving = play.kind === 'tumble' || i === runner || chasing(play);
         const lift = play.kind === 'tumble' ? Math.sin(Math.PI * play.t / TUMBLE_SECONDS) * TUMBLE_HOP : 0;
         const id = moving ? `cat-walk-${Math.floor(cat.runT * RUN_FPS) % 2}` : 'cat-sit';
         drawCat(ctx, art, id, cat.x, cat.facing, lift);
