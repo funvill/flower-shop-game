@@ -1,4 +1,4 @@
-import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catCount, grassSway, kindLeft, liveliness, ambientVolume, bloomed, canPick } from '../src/state/rules';
+import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catCount, grassSway, kindLeft, liveliness, ambientVolume, bloomed, canPick, frogOut } from '../src/state/rules';
 import { DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY, SAVE_VERSION } from '../src/config';
 const state = (day: number, pickedDays: (number | null)[]) => ({ version: SAVE_VERSION as typeof SAVE_VERSION, town: 0, day, phase: 'morning' as const, basket: [], queue: [], served: 0,
   flowers: Array.from({ length: 30 }, (_, i) => ({ id: i, x: i * 40, y: 400, type: 0, pickedDay: pickedDays[i] ?? null, pickedSlot: null })) });
@@ -49,4 +49,9 @@ test('a kind is left while any flower of that type stands', () => {
   expect([0, 1, 2, 3, 4, 5].map(t => kindLeft(typed(allOfTwo), t))).toEqual([true, true, false, true, true, true]);
   const allButOneOfTwo = allOfTwo.map((d, i) => (i === 26 ? null : d));
   expect(kindLeft(typed(allButOneOfTwo), 2)).toBe(true);
+});
+
+test('the frog is on the pond on the first day only', () => {
+  expect(frogOut(1)).toBe(true);
+  for (const day of [0, 2, 3, 4, 5, 6]) expect(frogOut(day), `day ${day}`).toBe(false);
 });

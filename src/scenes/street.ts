@@ -12,13 +12,13 @@
 import {
   W, H, PER_DAY, PEOPLE_FADE, VILLAGER_SPEED, LIT_WINDOWS,
   TURN_FIRST_BEAT, TURN_SAD_BEAT, TURN_GONE_BEAT, TURN_HEART_SECONDS, TURN_HEART_BEAT, TURN_AFTER_SALE, TURN_AFTER_NONE,
-  TURN_AFTER_GIFT, TURN_LEAVE_BEAT, GIFT_FLIGHT_SECONDS, GIFT_FLIGHT_ARC, GIFT_SHOW_IN, GIFT_SHOW_HOLD, GIFT_SHOW_PX, NOD_SECONDS, OFFER_SECONDS, PASS_GAP, PASS_SECONDS,
+  TURN_AFTER_GIFT, TURN_LEAVE_BEAT, GIFT_FLIGHT_SECONDS, GIFT_FLIGHT_ARC, GIFT_SHOW_IN, GIFT_SHOW_HOLD, GIFT_SHOW_FADE, GIFT_SHOW_PX, NOD_SECONDS, OFFER_SECONDS, PASS_GAP, PASS_SECONDS,
   TURN_AFTER_PASS, DUSK_CLOSE_BEAT, WINDOWS_LIGHT_UP, WINDOWS_LIT_HOLD,
   HOP_MIN, HOP_MAX, HOP_PX, HOP_SECONDS, OTHER_MIN, OTHER_MAX, TOE_PX, TOE_SECONDS, LEAN_PX, LEAN_SECONDS, CHILD_RATE,
 } from '../config';
 import { openShop, serveNext, closeShop } from '../state/game';
 import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, streetStage } from '../state/rules';
-import { turnFor, giftsGiven, giftCaption, hasTreasure, holdsOutEmptyHands, passesTo } from '../story/story';
+import { turnFor, giftsGiven, giftCaption, hasTreasure, holdsOutEmptyHands, passesTo, slotSoldAt } from '../story/story';
 import { BEARING, CAST, type PersonId } from '../story/script';
 import { CART, SELLER, SHELF, QUEUE_Y, STREET_SPOTS, GIFT_SPOTS, STREET_WINDOWS, slot } from '../world/street';
 import { GIFT_PX, giftPlace, drawGift as drawGiftAt, drawCartGifts } from '../render/gifts';
@@ -55,7 +55,7 @@ const HELD_DX = 5, HELD_ABOVE_FEET = 20;                     // the flower in ha
 // Gifts: drawn GIFT_PX across, in the hand (a treasured thing) and on the cart; held HAND_SHARE of the way up the giver.
 const HAND_SHARE = 0.42;
 // A gift held up to be seen, over the cart so whoever gave it stays in view: where its middle is, and the card behind it and its line (cream, an even brown edge all round).
-const SHOW = { x: 300, y: 262 }, SHOW_PAD = 22, SHOW_RADIUS = 14, SHOW_EDGE = 3, SHOW_FADE = 0.25;
+const SHOW = { x: 300, y: 262 }, SHOW_PAD = 22, SHOW_RADIUS = 14, SHOW_EDGE = 3;
 const CAPTION_FONT = '22px Georgia, serif', CAPTION_LINE = 28, CAPTION_WRAP = 30, CAPTION_GAP = 14;
 const CARD_FILL = '#fff6e0', CARD_INK = '#3f3027', CARD_EDGE = '#5a4332';   // as the dialogue box
 // A nod: the head dips, no words. Empty hands (nothing left to give: holdsOutEmptyHands): a lean towards her.
@@ -369,7 +369,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
         const e = ease(t / GIFT_SHOW_IN);
         drawGiftAt(ctx, game.art, flight.gift, flight.x0 + (SHOW.x - flight.x0) * e, flight.y0 + (SHOW.y - flight.y0) * e, GIFT_PX + (GIFT_SHOW_PX - GIFT_PX) * e);
       } else if (down < 0) {
-        drawShown(ctx, flight.gift, Math.min(1, (t - GIFT_SHOW_IN) / SHOW_FADE, -down / SHOW_FADE));
+        drawShown(ctx, flight.gift, Math.min(1, (t - GIFT_SHOW_IN) / GIFT_SHOW_FADE, -down / GIFT_SHOW_FADE));
       } else {
         const u = Math.min(1, down / GIFT_FLIGHT_SECONDS), e = ease(u);
         drawGiftAt(ctx, game.art, flight.gift, SHOW.x + (flight.x1 - SHOW.x) * e, SHOW.y + (flight.y1 - SHOW.y) * e - Math.sin(Math.PI * u) * GIFT_FLIGHT_ARC, GIFT_SHOW_PX + (GIFT_PX - GIFT_SHOW_PX) * e);
@@ -485,7 +485,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
 
   /** A press moves the words on; while a gift is held up, it lets it go down to the cart. */
   const press = () => {
-    if (flight && flight.t >= GIFT_SHOW_IN && flight.t < GIFT_SHOW_IN + GIFT_SHOW_HOLD) flight.t = Math.max(flight.t, GIFT_SHOW_IN + GIFT_SHOW_HOLD - SHOW_FADE);
+    if (flight && flight.t >= GIFT_SHOW_IN && flight.t < GIFT_SHOW_IN + GIFT_SHOW_HOLD) flight.t = Math.max(flight.t, GIFT_SHOW_IN + GIFT_SHOW_HOLD - GIFT_SHOW_FADE);
     else advance();
   };
 
@@ -512,7 +512,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       // A reload after a flower was passed on in the queue: whoever it went to and is still waiting has it.
       for (let place = 0; place < s.served; place++) {
         const to = passesTo(s.day, place), holder = to === null ? undefined : waiting(to);
-        const flower = s.flowers.find(f => f.pickedDay === s.day && f.pickedSlot === place);
+        const flower = s.flowers.find(f => f.pickedDay === s.day && f.pickedSlot === slotSoldAt(s.day, place, s.flowers));   // the one sold at that place, not the one picked then
         if (holder && flower) holder.held = flower.type;
       }
       void serveAll(run);

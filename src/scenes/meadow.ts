@@ -139,7 +139,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   const flowerAt = (x: number, y: number): Flower | null => {
     let best: Flower | null = null, bestD = Infinity;
     for (const f of game.state.flowers) {
-      // Lucy's flower, until it is the last, is not one to click: no pointer, and a click there is a plain walk.
+      // Lucy's flower, before the last day, is not one to click: no pointer, and a click there is a plain walk.
       if (!canPick(game.state, f.id) || Math.abs(f.x - x) >= HIT_HALF_WIDTH || y <= f.y - HIT_ABOVE || y >= f.y + HIT_BELOW) continue;
       const d = Math.hypot(f.x - x, f.y - HIT_ABOVE / 2 - y);
       if (d < bestD) { bestD = d; best = f; }
@@ -433,7 +433,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       if (!interactive()) return;
       let best: Flower | null = null, bestD = PICK_RADIUS;
       for (const f of game.state.flowers) {
-        if (!canPick(game.state, f.id)) continue;   // Lucy's flower, until it is the last, never takes the press from one in reach
+        if (!canPick(game.state, f.id)) continue;   // Lucy's flower, before the last day, never takes the press from one in reach
         const d = Math.hypot(f.x - pos.x, f.y - pos.y);
         if (d <= bestD) { bestD = d; best = f; }
       }

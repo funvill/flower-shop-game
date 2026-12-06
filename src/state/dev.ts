@@ -12,7 +12,7 @@ const DEV_DAY_SEED = 11;
 /**
  * Picks until the basket is full, each time the first flower in a seeded
  * shuffle that can be picked now; one at a time, because Lucy's flower becomes
- * pickable only once the others are gone.
+ * pickable only on the last day, or once the others are gone.
  */
 function pickSeeded(s: GameState, random: () => number): GameState {
   const order = shuffle(s.flowers.map(f => f.id), random);

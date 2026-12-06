@@ -3,7 +3,7 @@ import scriptMarkdown from '../docs/01.script.md?raw';
 import { DAYS, PER_DAY, QUEUE } from '../src/config';
 import { CAST, GIFTS, SCRIPT, type PersonId, type Turn } from '../src/story/script';
 import { renderScript, SCRIPT_END, SCRIPT_START } from '../src/story/render';
-import { giftCaption,
+import { giftCaption, saleOrder, slotSoldAt,
   bubblesFor, giftsGiven, hasTreasure, holdsOutEmptyHands, hush, outToday, passesTo, passTarget, queueFor, reasonOf, receiverOf, turnFor,
 } from '../src/story/story';
 
@@ -211,5 +211,41 @@ describe('the thirtieth flower', () => {
     expect(hush(at(30, 'morning'))).toBe(false);
     expect(hush(at(29, 'return'))).toBe(false);
     expect(hush(at(0, 'morning'))).toBe(false);
+  });
+});
+
+describe('the order flowers are sold in', () => {
+  const lucyPlace = (day: number) => queueFor(day).indexOf(0 as PersonId);
+
+  it('is the order they were picked, except that the flower Lucy grew is kept for her turn', () => {
+    for (let day = 1; day <= DAYS; day++) {
+      expect(saleOrder(day, null)).toEqual([0, 1, 2, 3, 4, 5]);
+      for (let slot = 0; slot < PER_DAY; slot++) {
+        const order = saleOrder(day, slot), place = lucyPlace(day);
+        expect(order.slice().sort()).toEqual([0, 1, 2, 3, 4, 5]);            // every flower sold once
+        if (place >= 0 && place < PER_DAY) expect(order[place], `day ${day}, slot ${slot}`).toBe(slot);
+        else expect(order).toEqual([0, 1, 2, 3, 4, 5]);                      // she is not served: nothing is kept back
+        expect(order.filter(s => s !== slot)).toEqual([0, 1, 2, 3, 4, 5].filter(s => s !== slot));   // the others keep their order
+      }
+    }
+    expect(lucyPlace(DAYS)).toBeLessThan(PER_DAY);                           // on the last day she is served
+    expect(() => saleOrder(DAYS, PER_DAY)).toThrow(RangeError);
+    expect(() => saleOrder(DAYS, -1)).toThrow(RangeError);
+  });
+
+  it('tells which flower was sold at each place, so a flower passed on in the queue is the one that was handed over', () => {
+    // The last day: Lucy's flower (id 0) picked in each slot in turn, five others around it.
+    for (let slot = 0; slot < PER_DAY; slot++) {
+      const flowers = Array.from({ length: PER_DAY }, (_, i) => ({ id: i === slot ? 0 : i + 10, pickedDay: DAYS, pickedSlot: i }));
+      const sold = Array.from({ length: PER_DAY }, (_, place) => slotSoldAt(DAYS, place, flowers)!);
+      expect(sold).toEqual(saleOrder(DAYS, slot));
+      expect(sold[lucyPlace(DAYS)]).toBe(slot);
+      // Nobody but Lucy is ever sold her flower: whoever passes one on never hands over hers.
+      for (let place = 0; place < PER_DAY; place++) if (place !== lucyPlace(DAYS)) expect(sold[place]).not.toBe(slot);
+      expect(slotSoldAt(DAYS, PER_DAY, flowers)).toBeUndefined();
+    }
+    // A day her flower is not picked: plain picking order.
+    const plain = Array.from({ length: PER_DAY }, (_, i) => ({ id: i + 10, pickedDay: 1, pickedSlot: i }));
+    for (let place = 0; place < PER_DAY; place++) expect(slotSoldAt(1, place, plain)).toBe(place);
   });
 });

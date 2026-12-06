@@ -215,3 +215,23 @@ test('the strollers wander a little way from their place and come back; the othe
     } else expect(far.get(id)!, CAST[id].name).toBe(0);
   }
 });
+
+test('a stroller whose talk partner has gone indoors goes on strolling', () => {
+  // Day one, town 0: grey all along Tom's way to his door sends him in; Sally, who talks with him, is left outside.
+  const m = townMap(0), tom = m.posts.find(p => p.person === TOM)!, SALLY = CAST.find(p => p.treasure === 'ribbon')!.id;
+  expect(STROLLERS).toContain(SALLY);
+  const cores = Array.from({ length: 12 }, (_, k) => ({ x: tom.x + (tom.door.x - tom.x) * k / 11, y: tom.y + (tom.door.y - tom.y) * k / 11, r: 30 }));
+  const people = createPeople(1, 0, m, 8);
+  for (let i = 0; i < 200; i++) people.update(0.1, [], FAR);
+  let tomGone = false, moved = 0, was: { x: number; y: number } | null = null;
+  for (let i = 0; i < 4000; i++) {
+    people.update(0.1, cores, FAR);
+    const list = people.list(), sally = list.find(v => v.person === SALLY);
+    if (!list.some(v => v.person === TOM)) tomGone = true;
+    if (tomGone && sally && was && Math.hypot(sally.x - was.x, sally.y - was.y) > 0.01) moved++;
+    was = sally ? { x: sally.x, y: sally.y } : null;
+  }
+  expect(tomGone).toBe(true);
+  expect(was).not.toBeNull();                              // she is still out
+  expect(moved).toBeGreaterThan(20);
+});

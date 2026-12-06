@@ -110,6 +110,11 @@ export function lucySlotOn(day: number, flowers: { id: number; pickedDay: number
   return f && f.pickedDay === day ? f.pickedSlot : null;
 }
 
+/** Which of the day's picked flowers (by the order it was picked) was sold at `place` in the queue on `day`; undefined past the last sale. */
+export function slotSoldAt(day: number, place: number, flowers: { id: number; pickedDay: number | null; pickedSlot: number | null }[]): number | undefined {
+  return saleOrder(day, lucySlotOn(day, flowers))[place];
+}
+
 /** The thirtieth flower: on a morning with exactly one flower left the meadow falls still (no one out, no butterflies, only wind). */
 export function hush(s: Pick<GameState, 'phase' | 'flowers'>): boolean {
   return s.phase === 'morning' && s.flowers.filter(f => f.pickedDay !== null).length === TOTAL - 1;

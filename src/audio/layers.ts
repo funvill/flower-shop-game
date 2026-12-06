@@ -96,6 +96,9 @@ function logLevels(): void {
  * is due. While the bell is not wanted its next strike keeps moving on, so
  * when a new town brings it back the first comes after a whole wait.
  */
+/** Layers whose gain the next `apply` starts from silence (see `standIn`): cancelling the schedule there would otherwise undo it. */
+const fromSilence = new Set<LayerId>();
+
 function apply(): void {
   if (!ac) return;
   const now = ac.currentTime;
@@ -105,6 +108,7 @@ function apply(): void {
     if (!gain || (Math.abs(target - was) < SETTLE && !(target === 0 && was > 0))) continue;   // a layer gone is always taken right down to 0
     applied.set(id, target);
     gain.gain.cancelScheduledValues(now);
+    if (fromSilence.delete(id)) gain.gain.setValueAtTime(0, now);   // a stand-in just made: never from the recording's louder level
     gain.gain.setTargetAtTime(target, now, LAYER_FADE / 3);   // smooth from wherever it is: about there in LAYER_FADE
   }
   if ((wanted.get('bell') ?? 0) <= 0) {
@@ -269,6 +273,7 @@ function standIn(context: AudioContext, id: Recorded): void {
     gain.gain.cancelScheduledValues(context.currentTime);
     gain.gain.setValueAtTime(0, context.currentTime);
     applied.delete(id);
+    fromSilence.add(id);
     standInLevel.set(id, STAND_IN_LEVEL[id]);
     if (id === 'water') makePond(context, gain);
     const sound: Record<Recorded, Occasional> = {

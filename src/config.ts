@@ -11,7 +11,7 @@
 export const W = 1376, H = 768;
 export const DAYS = 5, PER_DAY = 6, QUEUE = 8, TOTAL = DAYS * PER_DAY;
 export const FLOWER_TYPES = 6;
-export const LUCY_FLOWER = 0;      // the flower in Lucy's patch: it can only be picked last
+export const LUCY_FLOWER = 0;      // the flower in Lucy's patch: picked only on the last day, or once every other is gone
 export const LUCY_TYPE = FLOWER_TYPES;   // its kind, the one after the six that grow wild: there is only ever one of it
 export const LUCY_BLOOM_DAY = 3;   // the day it is in bloom from
 
@@ -80,6 +80,7 @@ export const GIFT_FLIGHT_SECONDS = 0.9, GIFT_FLIGHT_ARC = 90;   // a gift's arc 
 // Before that it is held up to be seen: GIFT_SHOW_IN seconds out of their hand to the middle, growing to GIFT_SHOW_PX across
 // (four times its painted 64), held there over its line for GIFT_SHOW_HOLD seconds (a press lets it go sooner).
 export const GIFT_SHOW_IN = 0.4, GIFT_SHOW_HOLD = 3, GIFT_SHOW_PX = 256;
+export const GIFT_SHOW_FADE = 0.25;   // seconds its card and line take to appear and to go
 export const NOD_SECONDS = 0.7;       // a nod instead of words
 export const OFFER_SECONDS = 0.6;     // nothing left to give: empty hands held out to her
 export const PASS_GAP = 78;           // px short of the one they pass their flower to that the giver stops

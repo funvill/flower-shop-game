@@ -16,7 +16,7 @@ for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   test('none crowd each other, the owned three included', () => { for (const a of f) for (const b of f) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(FLOWER_SPACING); });
   test('none under the cart', () => { const c = m.cartSolid; for (const x of f) expect(x.x > c[0] - CART_PAD_SIDES && x.x < c[2] + CART_PAD_SIDES && x.y > c[1] - CART_PAD_TOP && x.y < c[3] + CART_PAD_SIDES).toBe(false); });
   test('every decay spot anchor is within reach of a flower', () => { for (const s of m.decaySpots) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= PATCH_RADIUS)).toBe(true); });
-  // Lucy's flower is picked last of all, so every spot also needs another flower near enough to wear it.
+  // Lucy's flower is picked on the last day, so every spot also needs another flower near enough to wear it.
   test('every decay spot anchor is within reach of a flower other than Lucy\'s', () => { for (const s of m.decaySpots) expect(f.some(x => x.id !== LUCY_FLOWER && Math.hypot(x.x - s.ax, x.y - s.ay) <= PATCH_RADIUS)).toBe(true); });
   test('every owned point lies outside every solid and every occluder box', () => {
     const inside = (x: number, y: number, r: number[]) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];

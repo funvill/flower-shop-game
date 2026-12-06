@@ -117,8 +117,10 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
     if (next) start(next);
   };
 
+  /** Whether everyone in a talk is still out (walking or not): one whose other half has gone indoors is never said again. */
+  const possible = (t: Talk) => t.who.every(id => { const w = byId(id); return !!w && !w.gone && !w.goingIn; });
   /** Whether `w` is in an exchange that is showing or due, so stays put for it. */
-  const wanted = (w: Walker) => talks.some(t => t.who.includes(w.person) && (t.at >= 0 || (!t.near && t.wait <= 0)));
+  const wanted = (w: Walker) => talks.some(t => t.who.includes(w.person) && (t.at >= 0 || (!t.near && t.wait <= 0 && possible(t))));
 
   /** A stroller's next spot: back to their place if they are away from it, else somewhere clear a short, direct walk off. */
   const stroll = (w: Walker, home: Point, cores: Core[]): Point | null => {
