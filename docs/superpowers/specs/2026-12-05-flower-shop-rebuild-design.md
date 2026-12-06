@@ -513,119 +513,192 @@ quota; the owner ranks the list.
 
 ## Revision 5 (proposed, awaiting owner approval): deepening the point (2026-12-05)
 
-The owner liked all seven ideas below, the gifts most of all. Nothing in
-this section is built until the owner approves it. Items marked "agent's
-call" are proposals the owner may overrule.
+Everything here was chosen or asked for by the owner in conversation on
+2026-12-05. Nothing in this section is built until the owner approves
+the written revision. Items marked "agent's call" are proposals the
+owner may overrule.
 
 ### Why
 
 The game works by one inversion: warmth toward the player rises while
 the world that warmth comes from drains. Each addition sharpens that
-inversion without ever explaining it. No numbers, hints or explanations
-are added.
+inversion without ever explaining it. Still no scores, counters,
+meters, hints or explanations.
 
-### The seven additions
+### Principles (from research into emotionally intense games and films)
 
-1. **The same eight people.** The eight villagers become fixed people,
-   each with one reason for wanting flowers (a grave, a wedding, a sick
-   sister, a child's first bouquet, and so on). Their reasons are heard
-   only through their own lines; no names appear on screen. All eight
-   queue every day. The order turns so that across five days every one
-   of them goes without at least once, and two go without twice
-   (agent's call). Each keeps their own lines, so the person served on
-   day 1 is recognisably the person turned away on day 4.
+- **Her own hands do it.** The weight comes from what the player is
+  made to do, never from being told how to feel.
+- **Take things away.** Fewer words, fewer sounds, fewer people, as the
+  days pass.
+- **Set up early, pay off late.** The loss can only be as large as what
+  was first there. Day one is the fullest the game ever is, and is
+  given time.
+- **Closeness is what moves people.** A sudden act of care lands
+  hardest. The villagers' care is warmest when the town is greyest.
+- **The peak and the last beat are what is remembered.** The peak is
+  the thirtieth flower. The last beat is the villagers waving.
+- **Reward that feels wrong.** The music stays gentle to the end; it
+  never turns sad.
 
-2. **Gifts for the flowers.** A villager who receives a flower gives
-   something in return. Gifts are personal and made or owned by the
-   giver: a loaf, a jar of honey, a knitted scarf, a child's drawing, a
-   carved bird. As the town fades the gifts grow more precious to the
-   giver, not grander: on the last days a mother's shawl, a wedding
-   ribbon, a child's only toy (agent's call). Each gift floats from the
-   villager to the cart after the heart and stays there. The cart is
-   visibly fuller each day, in the meadow as well as on the street, and
-   the gifts travel with it to the next town. Nobody remarks on them.
+### Decided by the owner
 
-3. **Coming back to the first town.** After the third town the cart
-   returns to the first town, and it is exactly as she left it: grey,
-   bare, no flowers. The villagers are still glad to see her. The card
-   "There are no more flowers." is shown and the game rests there, with
-   no further button (agent's call). This replaces Revision 4's "after
-   the third it returns to the first" as a fresh game.
+- She picks six every morning. The shop cannot open with fewer.
+- The villagers have names, and common ones, so every player knows
+  someone like them.
+- The game ends on closeness, with no card as the last beat.
 
-4. **Flowers that belong to someone.** In each town three of the thirty
-   flowers grow somewhere that is plainly someone's: a window box, a
-   grave, a child's patch by a door. They are picked like any other and
-   nobody stops her. The owner of that flower is in the queue as usual
-   and is as warm as ever; the box, grave or patch stays empty behind
-   them for the rest of the game.
+### Rules this revision overrides
 
-5. **Sound by subtraction.** The ambience is layered: birdsong, bees, a
-   distant bell, children's voices, wind. One layer drops out each day
-   until only wind is left on day five. Wind and bell are synthesised
-   in code; birdsong, bees and children need recordings the owner
-   approves before anything is downloaded.
+- **Words on screen.** Also allowed: each villager's name beside their
+  head in the dialogue box; villagers' speech bubbles in the meadow;
+  the reasons written under the book's plates.
+- **The card.** "There are no more flowers." is no longer the last
+  thing seen. See "How a town ends" below.
+- **Butterfly counts by day** in the meadow are replaced by "the last
+  of a kind".
+- **Pooled villager lines** are replaced by each person's own lines.
 
-6. **Lit windows at dusk.** The dusk fade holds for two seconds on the
-   town with its windows lit warm. Fewer are lit each evening; one on
-   the last. Drawn in code.
+### The people
 
-7. **The last of a kind.** Each of the six flower types has butterflies
-   of its colour. When the last flower of a type is picked, those
-   butterflies rise and leave together. This replaces the butterfly
-   counts by day in the meadow. Tinted in code from the existing sprite.
+1. **Eight named people.** The eight villagers become fixed people with
+   common names (agent's call, to be matched to the sprites: John,
+   Sally, Mary, Tom, Anne, Peter, Rose, and the child, Lucy). The name
+   shows small beside the speaker's head in the dialogue box. Each has
+   one reason for wanting flowers (a grave, a wedding, a sick sister, a
+   first bouquet), heard only through their own lines. All eight queue
+   every day. The order turns so that across five days every one of
+   them goes without at least once, and two go without twice (agent's
+   call).
+
+2. **What makes each of them happy.** Each person has one treasured
+   thing, and on days one and two they are seen enjoying it, in the
+   meadow and in the queue: a fiddle played on a doorstep, a kite, a
+   book read under a tree, knitting, a pipe, a ball, a straw hat, a
+   music box (agent's call on the list).
+
+3. **Happy little lives.** On day one the people in the meadow talk to
+   each other in small speech bubbles about their lives: the fiddle
+   tune, the kite, supper, the weather. They are short and need no
+   reply from the player. Fewer on day two; none from day three.
+
+4. **The child's flower.** On day one Lucy is planting by her door, and
+   says in a speech bubble that she has planted flowers. She waters the
+   patch each morning. One flower blooms on day three. It is one of the
+   thirty and cannot be picked before it blooms (agent's call), so the
+   player must take it by the end. Lucy is in the queue that afternoon,
+   delighted.
+
+5. **Flowers that belong to someone.** Three of the thirty grow in a
+   window box, on a grave, and in Lucy's patch. They are picked like
+   any other and nobody stops her. The place stays empty afterwards.
+
+### The trade
+
+6. **Gifts for the flowers.** A villager who receives a flower gives
+   something in return; it floats to the cart after the heart and stays
+   there. On days one and two the gifts are small made things: a loaf,
+   a jar of honey, a drawing. From day three, the first time each
+   person is served they give their treasured thing: the fiddle, the
+   kite, the book. Nobody remarks on it.
+
+7. **What they lost.** After giving it, that person is never seen with
+   their treasured thing again. The doorstep is silent, the child
+   stands without her kite. They are as warm to the seller as ever.
+
+8. **The cart fills.** The gifts stay on the cart, in the meadow as
+   well as on the street, and travel with it to the next town. The
+   seller and her cart never fade at any point in the game.
+
+9. **Fewer words.** Villagers' lines get fewer and shorter as the days
+   pass. On day five a person served gives a nod and their gift, and a
+   person turned away says a word or two at most.
+
+### The world
+
+10. **A hole where each flower was.** Picking leaves a small patch of
+    bare, turned earth where the flower stood. It never fills in.
+    Drawn in code.
+
+11. **The grey is avoided.** People, cats and butterflies will not
+    enter greyed ground; they skirt it as if it were harmful, and stop
+    at its edge. As the grey spreads there is less room to walk, until
+    on the last morning nobody is out. The seller herself can walk
+    anywhere (agent's call: she must reach every flower, and she is
+    the one thing the grey does not touch).
+
+12. **The last of a kind.** Each of the six flower types has
+    butterflies of its colour. When the last flower of a type is
+    picked, those butterflies rise and leave together. Tinted in code.
+
+13. **Yesterday's sound, minus one.** The ambience is layered:
+    birdsong, bees, a distant bell, children's voices, wind. One layer
+    drops out each day until only wind is left on day five. The tune
+    stays gentle throughout. Wind and bell are synthesised; the other
+    three need recordings the owner approves before any download.
+
+14. **Lit windows at dusk.** The dusk fade holds for two seconds on the
+    town with its windows lit warm. Fewer each evening; one on the
+    last. Drawn in code.
+
+15. **Day one is given time.** Day one carries everything at once: both
+    cats, every sound, all eight with their treasured things, the
+    speech bubbles, Lucy planting. Nothing hurries the player through
+    it.
+
+### How a town ends (agent's call on the order)
+
+- **The thirtieth flower.** On the fifth morning, when one flower is
+  left, everything stops: nobody is out, no sound but wind. She walks
+  to it and takes it. This is the peak.
+- The last afternoon plays as usual.
+- **The book** follows. Under each plate, in small script, is the
+  reason someone gave for wanting that flower ("for my mother", "for
+  the wedding"), with the gifts shown pressed between the pages. No
+  counts or totals. The line "There are no more flowers." closes the
+  book, as its last page, not as a separate card.
+- "Move to the next town?"
+- **The leaving shot.** The cart rolls out in full colour, heaped with
+  gifts, and all eight wave from the grey town. This is the last thing
+  seen of each town.
+
+### How the game ends
+
+After the third town the cart returns to the first, and it is exactly
+as she left it: grey, bare, holes where the flowers were. The eight
+come out and wave her in, as glad as ever. The game rests on that
+picture, with no card and no button (agent's call).
 
 ### Open decisions for the owner
 
-- **Fewer than six.** Decided by the owner (2026-12-05): keep six. She
-  picks six every morning; the shop cannot open with fewer.
-- **Who gives a gift.** Everyone served (six a day, thirty in a town),
-  or only some. Thirty needs a large gift sheet; the agent's call is
-  one gift per served villager, drawn from twelve gift pictures that
-  repeat with variation.
-- **The final return.** Whether the game should truly rest after the
-  return to the first town, with no way on.
+- **Where "There are no more flowers." goes.** Proposed: the book's
+  last page, so the waving is the last beat. The alternative is to
+  drop the line altogether.
+- **Whether the seller may enter the grey.** Proposed: yes.
+- **The eight names, reasons and treasured things**, once written out
+  in the plan, for the owner's wording pass.
 
 ### What it needs
 
-- Writing: about fifty-six lines (eight people, five thanks and two
-  kind refusals each) replacing the pooled lines, for the owner's
-  wording pass.
-- Art: (10) a sheet of twelve gifts; (11) window box, grave and child's
-  patch, full and empty. Placeholders with short labels until then.
+- Writing: each person's lines by day (shrinking to almost nothing by
+  day five), their reason, the day-one speech bubbles, and Lucy's
+  line. For the owner's wording pass.
+- Art, added to the waiting list: (10) eight treasured things and six
+  small gifts on one sheet; (11) window box, grave and child's patch,
+  full and empty, with seedling and sprout; later, sprites of each
+  person using their treasured thing. Placeholders with short labels
+  until then; the treasured thing can be drawn beside the standing
+  sprite in the meantime.
 - Sound: three recordings, each approved by the owner first.
 - Saved games from before this revision are not carried over.
 
 ### Suggested order
 
-Same eight people, then gifts, then the return to the first town; these
-three are writing and rules, and each makes the next cut deeper. Then
-lit windows and the last of a kind (code only). Owned flowers and sound
-wait on art and recordings.
-
-### Three more additions chosen by the owner (2026-12-05)
-
-8. **The child's flower.** On day one a child is planting by her door
-   in the meadow. When the seller comes near, the child speaks in a
-   speech bubble about the flowers she has planted (owner's request;
-   this is the first villager line heard in the meadow). She waters the
-   patch each morning. It blooms on day three. It is one of the thirty
-   flowers, so with six picked a day the player must take it by the end
-   (agent's call: it cannot be picked before it blooms). The child is
-   in the queue that afternoon, delighted. The child is one of the
-   eight fixed people.
-
-9. **The leaving shot.** When she moves to the next town the cart rolls
-   out in full colour, heaped with gifts, and all eight villagers wave
-   from the grey town. The seller and her cart never fade at any point
-   in the game. This plays after "Move to the next town?" is pressed
-   and before the new town appears.
-
-10. **The book remembers who.** Under each plate, in small script, is
-    the reason someone gave for wanting that flower ("for my mother",
-    "for the wedding"), taken from the fixed people's reasons. The
-    gifts received are shown pressed between the pages, so the book
-    reads as a record of what was traded for what. No counts or totals.
-
-Extra needs: a seedling, a sprout and a child kneeling or watering
-(placeholder until art); villagers waving can reuse the standing
-sprites with a coded arm-free bob until a wave frame exists.
+1. Names, fixed people and their own lines, with fewer words by day.
+2. Treasured things, gifts, the filling cart, and what they lost.
+3. How a town ends, the leaving shot, the book's reasons, and the
+   return to the first town.
+4. Holes, avoiding the grey, the last of a kind, lit windows, day-one
+   speech bubbles (code only).
+5. The child's flower and owned flowers; sound layers (these wait on
+   art and recordings, and run on placeholders until then).
