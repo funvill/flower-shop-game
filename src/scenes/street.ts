@@ -35,6 +35,7 @@ const SELLER_PITCH = 130;                                    // hers, lower than
 const FIRST_BEAT = 0.4, SAD_BEAT = 0.7, GONE_BEAT = 0.35, HAPPY_SECONDS = 1.5, AFTER_SALE = 1.6, AFTER_NONE = 0.3, LEAVE_BEAT = 1.0;
 // After the last one leaves: a beat, then the windows light and hold before the dusk.
 const CLOSE_BEAT = 0.6, LIT_HOLD = 2, LIGHT_UP = 0.8;
+const PANE_W = 0.84, PANE_H = 0.8;                           // the glass, as a share of a window spot (sized to its boards)
 const HOP_HAPPY = 26, WALK_FPS = 7, WALK_BOB = 6;
 const HELD_DX = 5, HELD_ABOVE_FEET = 20;                     // the flower in hand: its stem's centre from the sprite's left edge
 
@@ -185,6 +186,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
           await wait(AFTER_SALE - HEART_BEAT);
         }
       } else {
+        pending = null;                                        // no sale, so no gift: never leave one undrawn
         await wait(AFTER_NONE);
       }
       if (!alive()) return;
@@ -351,25 +353,37 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     }
   };
 
-  /** At dusk, the cottage windows lit warm: fewer each evening, the last boarded the last dark. */
+  /**
+   * At dusk, the cottage windows lit warm: fewer each evening, the last boarded the last dark. A boarded
+   * window stays boarded: only light round its edges, nothing over the boards.
+   */
   const drawWindows = (ctx: CanvasRenderingContext2D) => {
     if (litFrom === null) return;
-    const a = Math.min(1, (clock - litFrom) / LIGHT_UP);
+    const a = Math.min(1, (clock - litFrom) / LIGHT_UP), stage = streetStage(game.state.day);
     ctx.save();
     ctx.globalAlpha = a;
     for (const w of STREET_WINDOWS.slice(0, LIT_WINDOWS[game.state.day - 1] ?? 0)) {
-      const r = Math.max(w.w, w.h);
-      const glow = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, r * 1.1);
-      glow.addColorStop(0, 'rgba(255, 196, 110, 0.45)');
+      const r = Math.max(w.w, w.h) * 1.1, boarded = stage >= w.stage;
+      const glow = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, r);
+      if (boarded) {                                           // a ring that starts outside the boards
+        const inner = Math.max(w.w, w.h) / 2 / r;
+        glow.addColorStop(0, 'rgba(255, 196, 110, 0)');
+        glow.addColorStop(inner, 'rgba(255, 196, 110, 0)');
+        glow.addColorStop(Math.min(1, inner + 0.08), 'rgba(255, 196, 110, 0.45)');
+      } else {
+        glow.addColorStop(0, 'rgba(255, 196, 110, 0.45)');
+      }
       glow.addColorStop(1, 'rgba(255, 176, 90, 0)');
       ctx.fillStyle = glow;
-      ctx.fillRect(w.x - r * 1.1, w.y - r * 1.1, r * 2.2, r * 2.2);
-      const pane = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, r * 0.6);
+      ctx.fillRect(w.x - r, w.y - r, r * 2, r * 2);
+      if (boarded) continue;
+      const pw = w.w * PANE_W, ph = w.h * PANE_H;
+      const pane = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, Math.max(pw, ph) * 0.6);
       pane.addColorStop(0, 'rgba(255, 226, 150, 0.95)');
       pane.addColorStop(0.7, 'rgba(255, 190, 100, 0.8)');
       pane.addColorStop(1, 'rgba(240, 160, 80, 0.35)');
       ctx.fillStyle = pane;
-      ctx.fillRect(w.x - w.w / 2, w.y - w.h / 2, w.w, w.h);
+      ctx.fillRect(w.x - pw / 2, w.y - ph / 2, pw, ph);
     }
     ctx.restore();
   };

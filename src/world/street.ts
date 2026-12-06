@@ -68,13 +68,9 @@ export const GIFT_SPOTS: { x: number; y: number }[] = [
 export const HEAP = { x: 560, y: 470 };
 
 /**
- * The cottage windows in the street picture (centres and sizes, picture pixels), in the order they
- * stay lit as the evenings darken: the last to be boarded up first. The same windows as STREET_SPOTS.
+ * The cottage windows in the street picture: STREET_SPOTS' windows (the size of their boards, a little
+ * larger than the glass), in the order they stay lit as the evenings darken: the last to be boarded first.
  */
-export const STREET_WINDOWS: { x: number; y: number; w: number; h: number }[] = [
-  { x: 1185, y: 86, w: 42, h: 46 },
-  { x: 1094, y: 210, w: 40, h: 48 },
-  { x: 1272, y: 208, w: 42, h: 48 },
-  { x: 838, y: 208, w: 42, h: 48 },
-  { x: 660, y: 208, w: 42, h: 48 },
-];
+export const STREET_WINDOWS: StreetSpot[] = STREET_SPOTS
+  .filter(s => s.kind === 'window')
+  .sort((a, b) => b.stage - a.stage || b.id - a.id);

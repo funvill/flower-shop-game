@@ -95,7 +95,7 @@ describe('the story as data', () => {
     for (const s of allSpoken()) {
       expect(s.length, s).toBeLessThanOrEqual(60);
       expect(s, s).not.toMatch(/\d/);
-      expect(s, s).not.toMatch(/because|your fault|flowers are gone|no flowers left in/i);
+      expect(s, s).not.toMatch(/because|your fault|flowers are gone|no flowers left in|you caused|if only you|you should|you failed|you saved|this is wrong/i);
     }
     for (const p of CAST) expect(p.reason.length).toBeLessThanOrEqual(60);
   });
