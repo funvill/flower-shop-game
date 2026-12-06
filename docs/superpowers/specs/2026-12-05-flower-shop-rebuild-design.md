@@ -781,6 +781,8 @@ Revision 5 or from any earlier section, this revision wins.
   `docs/01.script.md`.
 - Revision 5, item 8: the gifts ride out on the cart in the leaving
   shot but do not travel to the next town.
+- Revision 5, item 9: on day five three people only nod; the others
+  served still speak a short line (`src/story/script.ts`).
 - Revision 5, "How a town ends": the button's words, as above.
 - Revision 5, "How the game ends": replaced. There is no return to a
   grey first town and no final rest.
