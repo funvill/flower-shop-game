@@ -10,11 +10,11 @@ Read `docs/00.design_pillars.md` and `docs/00.forbidden_features.md` before chan
 
 - Never add an on-screen number, score, counter, meter, hint, instruction or explanation. The only words in the game are the title, the welcome button "Open a flower shop", villagers' lines, a villager's name beside their head in the dialogue box, villagers' speech bubbles in the meadow, the seller's apology lines, flower names and botanical names in the book with the reason written under each plate, "There are no more flowers." as the book's last page, the end button "Move on to the next town", and the about panel's text (name, short description, the sound switch "Sound on" / "Sound off", version, credits); the version there is the only number on screen. There is no separate end card. Placeholder art may carry a short label.
 - Villagers' words are edited only in `src/story/script.ts`; then run `npm run script`.
-- Every tunable number lives in `src/config.ts`. Pure rules live in `src/state` and `src/world`, tested in `tests/`.
+- Every number an owner would retune by feel (pacing, distances, speeds, volumes, counts) lives in `src/config.ts`; drawing geometry, colours, the motion of the code-drawn creatures and the recipes of synthesised sounds stay beside their code. Pure rules live in `src/state`, `src/world` and `src/story`, tested in `tests/`.
 - Development-only URL parameters (`?reset`, `?town=N`, `?day=N`, `&phase=afternoon`, `&served=N`, `?debug`; see `readme.md`) must stay behind `import.meta.env.DEV`.
 - Never use canvas `ctx.filter`. Never give a UI element a coloured bar down one side.
 - Characters are people, never animals.
-- Bump `SAVE_KEY` in `src/config.ts` whenever the saved game's shape changes.
+- Bump `SAVE_VERSION` in `src/config.ts` whenever the saved game's shape changes.
 
 ## Commands
 
