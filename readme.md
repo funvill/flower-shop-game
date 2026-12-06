@@ -89,4 +89,4 @@ Interims (an existing image shown instead):
 
 Sound:
 
-- `public/audio/ambient.mp3`, a quiet CC0 birdsong loop that thins out day by day, does not exist yet. It is to be chosen and downloaded only with the owner's approval, with `public/audio/ambient.txt` beside it recording its source and licence, then `npm run cut` run to list it. Until then the game plays only its synthesised sounds.
+- `public/audio/ambient.mp3` is a 45-second birdsong loop that thins out day by day, cut from a public-domain dawn chorus recording on Wikimedia Commons; `public/audio/ambient.txt` beside it records its source and licence. Nobody has yet listened to it in the game. Run `npm run cut` after replacing it so `public/available.json` lists it.

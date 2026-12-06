@@ -21,5 +21,7 @@
     "villager-6",
     "villager-7"
   ],
-  "audio": []
+  "audio": [
+    "ambient.mp3"
+  ]
 }
