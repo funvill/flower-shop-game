@@ -64,9 +64,8 @@ export const ASSETS: AssetDef[] = [
   sprite('seller-concerned-front', SELLER_W.front, 250, 'seller concerned', 'seller-empty-front'),
   ...DIRS.flatMap(d => [0, 1].map(f => sprite(`seller-walk-${d}-${f}`, SELLER_W[d], 250, `seller walk ${d} ${f}`, `seller-${d}`))),
 
-  // The gifts left on her cart, and the heap of the earlier towns' gifts beside it.
+  // The gifts left on her cart.
   ...GIFTS.map(([id, label]) => sprite(`gift-${id}`, 64, 64, label)),
-  sprite('gift-heap', 160, 110, 'old gifts'),
 
   // At the owned three (src/world/meadow.ts OWNED), drawn at the meadow's size: Margaret's grave stone, Peter's mother's
   // window box, and Lucy's patch: seeded until her flower blooms, then bare (under it, and after it is picked).

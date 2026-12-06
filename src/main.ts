@@ -1,7 +1,7 @@
 /**
  * The whole game: five days of mornings in the meadow and afternoons on the
  * street, saved on every change, from the arrival to the book at the end and
- * the leaving shot; three towns of that, then the final rest.
+ * the leaving shot; then the next town, and the next, for as long as she goes on.
  */
 import { QUEUE, TOWNS, FLOWER_SEED } from './config';
 import { loadArt } from './art/loader';
@@ -25,7 +25,7 @@ import { setLayers } from './audio/layers';
 import { levelsFor } from './story/sound';
 
 const DARK_PAUSE_MS = 1200;                  // between days, in the dark (from the spike's evening())
-const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served', 'played'];
+const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served'];
 
 const cv = document.querySelector<HTMLCanvasElement>('#cv');
 if (cv) start(cv).catch(console.error);
@@ -39,20 +39,12 @@ function devTown(params: URLSearchParams): number | null {
   return Math.min(TOWNS - 1, Math.max(0, Math.round(Number(params.get('town')) || 0)));
 }
 
-/** DEVELOPMENT ONLY (`&played=N`, 0 to TOWNS - 1): how many towns to count as already left, or null. */
-function devPlayed(params: URLSearchParams): number | null {
-  if (!params.has('played')) return null;
-  return Math.min(TOWNS - 1, Math.max(0, Math.round(Number(params.get('played')) || 0)));
-}
-
-/** DEVELOPMENT ONLY: the game `?day=N` (with `&phase=afternoon`, `&served=N`, `&town=N`, `&played=N`) asks for, or null. */
+/** DEVELOPMENT ONLY: the game `?day=N` (with `&phase=afternoon`, `&served=N`, `&town=N`) asks for, or null. */
 function devGame(params: URLSearchParams): GameState | null {
   if (!params.has('day')) return null;
   const day = Math.min(6, Math.max(1, Math.round(Number(params.get('day')) || 1)));
   const town = devTown(params) ?? 0;
-  let s = playedUntil(flowersFor(town), day, town);
-  const played = devPlayed(params);
-  if (played !== null) s = { ...s, townsPlayed: played };
+  const s = playedUntil(flowersFor(town), day, town);
   if (params.get('phase') !== 'afternoon' || s.phase !== 'morning') return s;
   const served = Math.min(QUEUE, Math.max(0, Math.round(Number(params.get('served')) || 0)));
   return afternoonOf(s, served);
@@ -104,7 +96,7 @@ async function start(canvas: HTMLCanvasElement) {
   const leaving = createLeaving(game);
 
   /** The game is over, or is ending: the player never gets control back. */
-  const finished = () => state.phase === 'lastMorning' || state.phase === 'ended' || state.phase === 'leaving' || state.phase === 'rest';
+  const finished = () => state.phase === 'lastMorning' || state.phase === 'ended' || state.phase === 'leaving';
 
   /** Runs one scripted stretch with the player locked out; never two at once. */
   const script = async (body: () => Promise<void>) => {
@@ -141,7 +133,7 @@ async function start(canvas: HTMLCanvasElement) {
     await ending();
   };
 
-  // The book, and "Move to the next town?"; then the leaving shot.
+  // The book, and "Move on to the next town"; then the leaving shot.
   const ending = async () => {
     await playEnding(game);
     game.set(leave(state));                  // saved: a reload plays the leaving shot again from the start
@@ -159,16 +151,9 @@ async function start(canvas: HTMLCanvasElement) {
     await moveOn();
   };
 
-  // The arrival in the next town, with no welcome; after the last town, the final rest.
+  // The arrival in the next town, fresh and full of flowers, with no welcome; after the last layout, the first again.
   const moveOn = async () => {
-    game.set(nextTown(state, flowersFor(nextTownIndex(state))));   // saved: a reload is mid-arrival, or at rest
-    if (state.phase === 'rest') {
-      scene = leaving;                       // the first town again, bare and grey; the eight wave her in, and it stays
-      const parked = new Promise<void>(done => leaving.rest(done));
-      await dusk(false);
-      await parked;
-      return;
-    }
+    game.set(nextTown(state, flowersFor(nextTownIndex(state))));   // saved: a reload is mid-arrival
     scene = meadow;
     const arrived = new Promise<void>(done => meadow.playArrival(done));
     await dusk(false);                       // the dusk lifts on the new meadow as the cart comes in
@@ -218,11 +203,6 @@ async function start(canvas: HTMLCanvasElement) {
       darkNow();                             // the shot comes up out of the dark, from its start
       scene = leaving;
       void script(leavingShot);
-      break;
-    case 'rest':
-      leaving.rest();                        // the picture as it stays, without the arrival again
-      scene = leaving;
-      locked = true;
       break;
     case 'afternoon':
       scene = street;

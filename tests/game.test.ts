@@ -1,4 +1,4 @@
-import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown, nextTownIndex, rest, GameState } from '../src/state/game';
+import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown, nextTownIndex, GameState } from '../src/state/game';
 import { canPick } from '../src/state/rules';
 import { queueFor } from '../src/story/story';
 import { DAYS, PER_DAY, TOWNS, LUCY_FLOWER } from '../src/config';
@@ -11,7 +11,7 @@ function playDay(s: GameState) { s = openShop(pickSix(s)); for (let i = 0; i < 8
 const playTown = (s: GameState) => { s = arrive(s); for (let d = 0; d < DAYS; d++) s = playDay(s); return finish(s); };
 
 test('starts on day 1 in the arrival', () => { const s = newGame(flowers()); expect([s.day, s.phase]).toEqual([1, 'arrival']); });
-test('a new game is version 3 with no towns played', () => { const s = newGame(flowers()); expect([s.version, s.townsPlayed]).toEqual([3, 0]); });
+test('a new game is version 4 and keeps no count of towns', () => { const s = newGame(flowers()); expect(s.version).toBe(4); expect('townsPlayed' in s).toBe(false); });
 test('picking is ignored before the arrival ends', () => { const s = newGame(flowers()); expect(pick(s, 0)).toBe(s); });
 test('the sixth pick ends the morning', () => {
   let s = arrive(newGame(flowers())); for (let i = 1; i <= 5; i++) s = pick(s, i);
@@ -58,25 +58,29 @@ test('leave only from the ending', () => {
   const e = playTown(newGame(flowers())); const l = leave(e);
   expect(l.phase).toBe('leaving'); expect(leave(l)).toBe(l);
 });
-test('next town only while leaving: town 0, 1, 2, then the rest', () => {
+test('next town only while leaving, cycling 0 -> 1 -> 2 -> 0 for ever, each a new game in that layout', () => {
   let s = newGame(flowers());
   expect(nextTown(s, flowers())).toBe(s);
   const e = playTown(s); expect(nextTown(e, flowers())).toBe(e);
-  s = nextTown(leave(e), flowers());
-  expect([s.town, s.townsPlayed, s.day, s.phase]).toEqual([1, 1, 1, 'arrival']);
-  s = nextTown(leave(playTown(s)), flowers());
-  expect([s.town, s.townsPlayed, s.day, s.phase]).toEqual([2, 2, 1, 'arrival']);
-  s = nextTown(leave(playTown(s)), flowers());
-  expect([s.town, s.townsPlayed, s.day, s.phase]).toEqual([0, TOWNS, DAYS + 1, 'rest']);
-  expect(s.flowers).toHaveLength(30);
-  expect(s.flowers.every(f => f.pickedDay === DAYS && f.pickedSlot !== null)).toBe(true);
-  expect(nextTown(s, flowers())).toBe(s);
+  const seen: number[] = [];
+  s = e;
+  for (let k = 0; k < 2 * TOWNS; k++) {
+    const next = nextTown(leave(s), flowers());
+    expect(next).toEqual(newGame(flowers(), (s.town + 1) % TOWNS));
+    expect(nextTown(next, flowers())).toBe(next);
+    seen.push(next.town);
+    s = playTown(next);
+  }
+  expect(seen).toEqual([1, 2, 0, 1, 2, 0]);
 });
-test('the rest: every flower picked, slots 0 to 5, nothing in the basket or queue', () => {
-  const r = rest(leave(playTown(newGame(flowers(), 2, 2))), flowers());
-  expect([r.version, r.town, r.day, r.phase, r.townsPlayed]).toEqual([3, 0, DAYS + 1, 'rest', TOWNS]);
-  expect(r.flowers.map(f => f.pickedSlot)).toEqual(flowers().map((_, i) => i % PER_DAY));
-  expect([r.basket, r.queue, r.served]).toEqual([[], [], 0]);
+test('no state ever has the phase rest, through many towns', () => {
+  let s = newGame(flowers());
+  for (let k = 0; k < 2 * TOWNS; k++) {
+    s = playTown(s); expect(s.phase).not.toBe('rest');
+    s = leave(s); expect(s.phase).toBe('leaving');
+    s = nextTown(s, flowers()); expect([s.day, s.phase]).toEqual([1, 'arrival']);
+    expect(s.flowers.every(f => f.pickedDay === null)).toBe(true);
+  }
 });
 
 describe("Lucy's flower", () => {
@@ -106,11 +110,10 @@ describe("Lucy's flower", () => {
     expect(s.flowers[LUCY_FLOWER]).toMatchObject({ pickedDay: DAYS, pickedSlot: PER_DAY - 1 });
   });
 });
-test("the next town's index: the town after this one, or the first when the rest comes next", () => {
-  expect(nextTownIndex(newGame(flowers(), 0, 0))).toBe(1);
-  expect(nextTownIndex(newGame(flowers(), 1, 1))).toBe(2);
-  expect(nextTownIndex(newGame(flowers(), TOWNS - 1, 0))).toBe(0);           // a later start wraps
-  expect(nextTownIndex(newGame(flowers(), 2, TOWNS - 1))).toBe(0);           // the rest: the first town
-  const e = leave(playTown(newGame(flowers(), 1, 1)));
+test("the next town's index: the town after this one, the first after the last", () => {
+  expect(nextTownIndex(newGame(flowers(), 0))).toBe(1);
+  expect(nextTownIndex(newGame(flowers(), 1))).toBe(2);
+  expect(nextTownIndex(newGame(flowers(), TOWNS - 1))).toBe(0);
+  const e = leave(playTown(newGame(flowers(), 1)));
   expect(nextTown(e, flowers()).town).toBe(nextTownIndex(e));
 });

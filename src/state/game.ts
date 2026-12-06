@@ -2,24 +2,23 @@ import { PER_DAY, DAYS, TOWNS } from '../config';
 import { queueFor } from '../story/story';
 import { canPick } from './rules';
 
-export type Phase = 'arrival' | 'morning' | 'return' | 'afternoon' | 'evening' | 'lastMorning' | 'ended' | 'leaving' | 'rest';
+export type Phase = 'arrival' | 'morning' | 'return' | 'afternoon' | 'evening' | 'lastMorning' | 'ended' | 'leaving';
 export interface Flower {
   id: number; x: number; y: number; type: number;
   pickedDay: number | null;
   pickedSlot: number | null;   // 0 to PER_DAY - 1: the order it was picked in on its day; null exactly when pickedDay is
 }
 export interface GameState {
-  version: 3;
-  town: number;            // which town, 0 to TOWNS - 1
-  townsPlayed: number;     // how many towns have been fully left, 0 to TOWNS
+  version: 4;
+  town: number;            // which town's layout, 0 to TOWNS - 1
   day: number; phase: Phase; flowers: Flower[];
   basket: number[];        // flower types picked today and not yet sold
   queue: number[];         // villager ids in today's order, set by openShop from the script
   served: number;          // how many of today's queue have had their turn
 }
 
-export function newGame(flowers: Flower[], town = 0, townsPlayed = 0): GameState {
-  return { version: 3, town, townsPlayed, day: 1, phase: 'arrival', flowers, basket: [], queue: [], served: 0 };
+export function newGame(flowers: Flower[], town = 0): GameState {
+  return { version: 4, town, day: 1, phase: 'arrival', flowers, basket: [], queue: [], served: 0 };
 }
 
 export function arrive(s: GameState): GameState {
@@ -62,36 +61,21 @@ export function finish(s: GameState): GameState {
   return s.phase === 'lastMorning' ? { ...s, phase: 'ended' } : s;
 }
 
-/** "Move to the next town?" was pressed: the leaving shot plays. */
+/** "Move on to the next town" was pressed: the leaving shot plays. */
 export function leave(s: GameState): GameState {
   return s.phase === 'ended' ? { ...s, phase: 'leaving' } : s;
 }
 
 /**
- * After the leaving shot: a new game in the next town, the cart arriving with
- * `flowers`; after the last town, the rest. The town wraps so that a game
- * begun in a later town still stays within 0 to TOWNS - 1.
+ * After the leaving shot: a new game at day one in the next town's layout, the
+ * cart arriving with `flowers`. There is no last town: after the last layout
+ * comes the first again, fresh and full of flowers, for as long as she goes on.
  */
 export function nextTown(s: GameState, flowers: Flower[]): GameState {
-  if (s.phase !== 'leaving') return s;
-  const townsPlayed = s.townsPlayed + 1;
-  return townsPlayed < TOWNS ? newGame(flowers, nextTownIndex(s), townsPlayed) : rest(s, flowers);
+  return s.phase === 'leaving' ? newGame(flowers, nextTownIndex(s)) : s;
 }
 
-/** The town `nextTown` moves on to from `s`, whose flowers it is given: the next one, or 0 when the rest comes next. */
+/** The layout `nextTown` moves on to from `s`, whose flowers it is given: the next one, wrapping to the first. */
 export function nextTownIndex(s: GameState): number {
-  return s.townsPlayed + 1 < TOWNS ? (s.town + 1) % TOWNS : 0;
-}
-
-/**
- * The final picture: the first town, every flower gone, nothing more to do.
- * The `pickedSlot` values are filler, not a real picking order: they are there
- * only because every picked flower must have one to pass the save check.
- */
-export function rest(s: GameState, flowers: Flower[]): GameState {
-  return {
-    ...s, version: 3, town: 0, townsPlayed: TOWNS, day: DAYS + 1, phase: 'rest',
-    flowers: flowers.map((f, i) => ({ ...f, pickedDay: DAYS, pickedSlot: i % PER_DAY })),
-    basket: [], queue: [], served: 0,
-  };
+  return (s.town + 1) % TOWNS;
 }

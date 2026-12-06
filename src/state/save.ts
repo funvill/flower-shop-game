@@ -4,7 +4,7 @@ import type { Flower, GameState, Phase } from './game';
 
 export interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void; }
 
-const PHASES: Record<Phase, true> = { arrival: true, morning: true, return: true, afternoon: true, evening: true, lastMorning: true, ended: true, leaving: true, rest: true };
+const PHASES: Record<Phase, true> = { arrival: true, morning: true, return: true, afternoon: true, evening: true, lastMorning: true, ended: true, leaving: true };
 
 const isNum = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
 const isIntIn = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
@@ -12,9 +12,9 @@ const isIntIn = (v: unknown, lo: number, hi: number): v is number => Number.isIn
 function isUsable(v: unknown): v is GameState {
   if (typeof v !== 'object' || v === null) return false;
   const s = v as Record<string, unknown>;
-  if (s.version !== 3) return false;
+  if (s.version !== 4) return false;
+  if ('townsPlayed' in s) return false;      // the old shape, from when towns ran out
   if (!isIntIn(s.town, 0, TOWNS - 1)) return false;
-  if (!isIntIn(s.townsPlayed, 0, TOWNS)) return false;
   if (typeof s.phase !== 'string' || !Object.prototype.hasOwnProperty.call(PHASES, s.phase)) return false;
   if (!isIntIn(s.day, 1, DAYS + 1)) return false;
   const day = s.day;

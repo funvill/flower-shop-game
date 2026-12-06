@@ -1,6 +1,6 @@
 /**
  * How a town's meadow is drawn, shared by the mornings (src/scenes/meadow.ts)
- * and by the leaving shot and the final rest (src/scenes/leaving.ts): the
+ * and by the leaving shot (src/scenes/leaving.ts): the
  * ground with its decay, Lucy's patch and a hole where each picked flower
  * stood; the grave and the window box; the cart with its gifts; her; and the
  * eight, each with whatever stands in front of them redrawn over them.
@@ -14,7 +14,7 @@ import { CART_W, CART_H, SELLER_H } from '../world/placement';
 import { imageSize, type Art } from '../art/loader';
 import { assetDef } from '../art/manifest';
 import { drawFaded, drawSpriteFaded, type Patch } from './fade';
-import { drawCartGifts, drawHeap, drawGift } from './gifts';
+import { drawCartGifts, drawGift } from './gifts';
 import { rng } from '../rng';
 import type { PersonId } from '../story/script';
 
@@ -224,9 +224,8 @@ export function drawPerson(
   drawOccludersOver(ctx, ground, m, { x: r.x - TREASURE_PX, y: r.y, w: r.w + 2 * TREASURE_PX, h: r.h }, p.y);
 }
 
-/** The meadow's cart (`id`: travelling, closed or open) with its base centre at `at`; the heap of earlier towns' gifts behind, this town's `gifts` on it. */
-export function drawCart(ctx: CanvasRenderingContext2D, art: Art, at: Point & { id: string }, gifts: string[], townsPlayed: number): void {
-  drawHeap(ctx, art, townsPlayed, at, CART_SCALE);
+/** The meadow's cart (`id`: travelling, closed or open) with its base centre at `at`, this town's `gifts` on it. */
+export function drawCart(ctx: CanvasRenderingContext2D, art: Art, at: Point & { id: string }, gifts: string[]): void {
   ctx.drawImage(art.get(at.id), at.x - CART_W / 2, at.y - CART_H, CART_W, CART_H);
   drawCartGifts(ctx, art, gifts, at, CART_SCALE);
 }

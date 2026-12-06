@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DAYS, FLOWER_SEED, TOTAL, BEES_NEAR, LUCY_FLOWER } from '../src/config';
 import { playedUntil, afternoonOf } from '../src/state/dev';
-import { leave, finish, rest, type GameState } from '../src/state/game';
+import { leave, finish, type GameState } from '../src/state/game';
 import { hasTreasure } from '../src/story/story';
 import { placeFlowers } from '../src/world/placement';
 import { townMap } from '../src/world/towns';
@@ -87,11 +87,11 @@ describe('which layers are alive', () => {
     expect([...ids({ ...hushed, phase: 'return' })]).toEqual(['wind']);   // nothing comes back once she has walked on
   });
 
-  it('keeps only the wind on the last morning, in the dark, the leaving shot and the rest (day six never throws)', () => {
+  it('keeps only the wind on the last morning, in the dark and the leaving shot (day six never throws)', () => {
     const last = morning(DAYS + 1);
     expect(last.phase).toBe('lastMorning');
-    const ended = finish(last), leaving = leave(ended), atRest = rest(leaving, flowersOf(0));
-    for (const s of [last, ended, leaving, atRest]) {
+    const ended = finish(last), leaving = leave(ended);
+    for (const s of [last, ended, leaving]) {
       expect([...ids(s)]).toEqual(['wind']);
       expect(levelsFor(s, townMap(s.town), null)).toEqual({ wind: 0.5 });
       expect(levelsFor(s, townMap(s.town), townMap(s.town).cartSpot)).toEqual({ wind: 1 });

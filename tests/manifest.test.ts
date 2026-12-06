@@ -29,8 +29,8 @@ test('every gift in the script, and every treasured thing, has a picture', () =>
   const ids = new Set(ASSETS.map(a => a.id));
   const gifts = [...SCRIPT.flatMap(d => d.queue.map(t => t.gift)).filter((g): g is string => g !== null), ...SMALL_GIFTS, ...CAST.map(p => p.treasure)];
   for (const g of gifts) expect(ids.has(`gift-${g}`), g).toBe(true);
-  expect(ids.has('gift-heap')).toBe(true);
-  expect(ASSETS.filter(a => a.id.startsWith('gift-') && a.id !== 'gift-heap')).toHaveLength(16);
+  expect(ids.has('gift-heap')).toBe(false);   // no heap of earlier towns' gifts (Revision 6)
+  expect(ASSETS.filter(a => a.id.startsWith('gift-'))).toHaveLength(16);
 });
 
 test('props for the owned places: a grave stone, a window box, and Lucy\'s patch seeded then bare (no sprout stage)', () => {

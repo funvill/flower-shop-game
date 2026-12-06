@@ -1,4 +1,4 @@
-import { GIFT_SPOTS, HEAP, SELLER, SHELF, STREET_SPOTS, STREET_WINDOWS, slot } from '../src/world/street';
+import { GIFT_SPOTS, SELLER, SHELF, STREET_SPOTS, STREET_WINDOWS, slot } from '../src/world/street';
 import { giftsGiven } from '../src/story/story';
 import { DAYS, QUEUE, W, H } from '../src/config';
 import { assetDef } from '../src/art/manifest';
@@ -39,8 +39,8 @@ test('gift places are at least 48 px apart', () => {
     expect(Math.hypot(a.x - b.x, a.y - b.y), `${i} and ${j}`).toBeGreaterThanOrEqual(48);
   }
 });
-test('gift places, the heap and the windows are on screen', () => {
-  for (const g of [...GIFT_SPOTS, HEAP]) { expect(g.x).toBeGreaterThan(0); expect(g.x).toBeLessThan(W); expect(g.y).toBeGreaterThan(0); expect(g.y).toBeLessThan(H); }
+test('gift places and the windows are on screen', () => {
+  for (const g of GIFT_SPOTS) { expect(g.x).toBeGreaterThan(0); expect(g.x).toBeLessThan(W); expect(g.y).toBeGreaterThan(0); expect(g.y).toBeLessThan(H); }
   expect(STREET_WINDOWS.length).toBeGreaterThanOrEqual(5);
   for (const w of STREET_WINDOWS) { expect(w.x - w.w / 2).toBeGreaterThanOrEqual(0); expect(w.x + w.w / 2).toBeLessThanOrEqual(W); }
 });

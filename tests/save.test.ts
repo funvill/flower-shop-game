@@ -8,7 +8,7 @@ const mem = () => { const m = new Map<string, string>(); return { getItem: (k: s
 const flowers = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));
 /** The lowest-id pickable flower, one at a time, until the basket is full. */
 const pickDay = (s: GameState) => { for (let i = 0; i < PER_DAY; i++) { const f = s.flowers.find(x => canPick(s, x.id)); if (f) s = pick(s, f.id); } return s; };
-test('the save key is version 3', () => { expect(SAVE_KEY).toBe('flower-shop-save-v3'); });
+test('the save key is version 4', () => { expect(SAVE_KEY).toBe('flower-shop-save-v4'); });
 test('round trip mid-morning keeps the picked flowers and the basket', () => {
   const st = mem(); let s = arrive(newGame(flowers())); s = pick(pick(s, 4), 9); save(s, st); expect(restore(st)).toEqual(s);
 });
@@ -19,27 +19,35 @@ test('round trip mid-queue keeps who is still waiting', () => {
 });
 test('nothing saved gives null', () => { expect(restore(mem())).toBeNull(); });
 test('corrupt or foreign data gives null', () => {
-  for (const bad of ['{', '[]', '{"version":3}', '{"version":3,"town":0,"townsPlayed":0,"day":1,"phase":"morning","flowers":[]}', 'null']) { const st = mem(); st.m.set(SAVE_KEY, bad); expect(restore(st)).toBeNull(); }
+  for (const bad of ['{', '[]', '{"version":4}', '{"version":4,"town":0,"day":1,"phase":"morning","flowers":[]}', 'null']) { const st = mem(); st.m.set(SAVE_KEY, bad); expect(restore(st)).toBeNull(); }
 });
-test('a version-2 save gives null', () => {
-  const st = mem(); const old = { ...arrive(newGame(flowers())), version: 2 }; delete (old as { townsPlayed?: number }).townsPlayed;
-  st.m.set(SAVE_KEY, JSON.stringify(old)); expect(restore(st)).toBeNull();
+test('a version-3 save (with towns played, or at the rest) gives null', () => {
+  const s = arrive(newGame(flowers()));
+  for (const old of [{ ...s, version: 3, townsPlayed: 0 }, { ...s, version: 3, townsPlayed: 3, phase: 'rest' }]) {
+    const st = mem(); st.m.set(SAVE_KEY, JSON.stringify(old)); expect(restore(st)).toBeNull();
+  }
+});
+test('a save carrying towns played, or in the phase rest, gives null', () => {
+  const s = arrive(newGame(flowers()));
+  for (const bad of [{ ...s, townsPlayed: 0 }, { ...s, townsPlayed: 2 }, { ...s, phase: 'rest' }]) {
+    const st = mem(); st.m.set(SAVE_KEY, JSON.stringify(bad)); expect(restore(st)).toBeNull();
+  }
 });
 test('a save in a town that does not exist gives null', () => {
   const st = mem(); st.m.set(SAVE_KEY, JSON.stringify({ ...arrive(newGame(flowers())), town: 7 })); expect(restore(st)).toBeNull();
 });
 test('a town-1 mid-morning state round-trips', () => {
-  const st = mem(); let s = arrive(newGame(flowers(), 1, 1)); s = pick(s, 2); save(s, st); expect(restore(st)).toEqual(s); expect(restore(st)!.town).toBe(1);
+  const st = mem(); let s = arrive(newGame(flowers(), 1)); s = pick(s, 2); save(s, st); expect(restore(st)).toEqual(s); expect(restore(st)!.town).toBe(1);
 });
-test('the leaving and the rest round-trip', () => {
-  let s = arrive(newGame(flowers(), 2, TOWNS - 1));
+test('the leaving, and the first town after the last, round-trip', () => {
+  let s = arrive(newGame(flowers(), TOWNS - 1));
   for (let d = 0; d < DAYS; d++) {
     s = pickDay(s);
     s = openShop(s); for (let i = 0; i < 8; i++) s = serveNext(s).state; s = nextMorning(closeShop(s));
   }
   const leaving = leave(finish(s));
   let st = mem(); save(leaving, st); expect(restore(st)).toEqual(leaving);
-  const r = nextTown(leaving, flowers()); expect(r.phase).toBe('rest');
+  const r = nextTown(leaving, flowers()); expect([r.town, r.day, r.phase]).toEqual([0, 1, 'arrival']);
   st = mem(); save(r, st); expect(restore(st)).toEqual(r);
 });
 test('no storage at all is survivable', () => { expect(() => save(arrive(newGame(flowers())), null)).not.toThrow(); expect(restore(null)).toBeNull(); });
@@ -70,13 +78,6 @@ describe('a saved game that does not fit the rules gives null', () => {
     rejects({ ...s, flowers: s.flowers.map(f => (f.id === 4 ? { ...f, pickedSlot: -1 } : f)) });
     rejects({ ...s, flowers: s.flowers.map(f => (f.id === 4 ? { ...f, pickedSlot: 1.5 } : f)) });
     rejects({ ...s, flowers: s.flowers.map(f => { const { pickedSlot: _, ...rest } = f; return rest; }) });
-  });
-  test('towns played outside 0 to TOWNS', () => {
-    const s = base();
-    rejects({ ...s, townsPlayed: -1 });
-    rejects({ ...s, townsPlayed: TOWNS + 1 });
-    rejects({ ...s, townsPlayed: 0.5 });
-    rejects({ ...s, townsPlayed: undefined });
   });
   test('a basket of more than six, or of flower types that do not exist', () => {
     const s = base();

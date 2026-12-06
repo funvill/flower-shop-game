@@ -17,7 +17,7 @@ export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
 export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
 export const LIT_WINDOWS = [5, 4, 3, 2, 1];   // cottage windows lit at dusk: all, most, half, two, one
 export const TOWNS = 3;
-export const SAVE_KEY = 'flower-shop-save-v3';
+export const SAVE_KEY = 'flower-shop-save-v4';
 export const FLOWER_SEED = 5;     // a town's flowers are placed with FLOWER_SEED + town
 // The eight in the meadow each morning (src/life/people.ts, src/world/posts.ts).
 export const PEOPLE_SEED = 401;       // a morning's talk is timed with PEOPLE_SEED + day
@@ -35,13 +35,9 @@ export const BOOK_LINE_MS = 7000;     // the book's last spread, "There are no m
 export const PRESSED_TILT = 24;       // degrees: a treasured thing pressed in the book lies turned up to half this either way
 export const LEAVE_WAIT = 1.5, LEAVE_TRAVEL = 9, LEAVE_AFTER = 2;   // seconds: the eight wave, the cart rolls out, the road stays empty before the dusk
 export const WAVE_HZ = 1.2, WAVE_BOB = 5, WAVE_LEAN = 0.14;         // a wave: bobs a second, px up at the top, radians of lean either way
-export const WAVE_SETTLE = 1;         // seconds a wave takes to settle into standing once the waving stops
 export const WAVE_SIDE_MIN = 20, WAVE_SIDE_MAX = 240, WAVE_SIDE_STEP = 8;   // px out from the road's middle tried for a waving place
 export const WAVE_FIRST = 70, WAVE_STEP = 75;   // px back along the road from the cart's spot to the first place tried, then between places
 export const WAVE_GAP = 40;           // no two of the eight wave from closer than this
-export const REST_WALK_SPEED = 70;    // px a second: the eight coming out of their doors at the very end
-export const REST_STAGGER = 0.7;      // seconds between one of them coming out and the next
-export const REST_WAVE_ON = 3;        // seconds they keep waving once she has stopped and all eight are in place, before the picture stays
 // The town's sound, in layers that live at places in the meadow (src/story/sound.ts, src/audio/layers.ts).
 export const SOUND_REACH = {          // px from its place at which a layer can no longer be heard; full within a quarter of it
   fiddle: 420, needles: 260, singing: 340, murmur: 300, ticking: 90, bees: 320, water: 380, cat: 360,

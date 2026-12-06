@@ -23,8 +23,8 @@ const TOM: PersonId = 2, JOHN: PersonId = 5, MARY: PersonId = 6, PETER: PersonId
 const everywhere = (id: LayerId): Source => ({ id, x: null, y: null, reach: 0 });
 const at = (id: Exclude<LayerId, 'birds' | 'wind' | 'bell'>, p: Point): Source => ({ id, x: p.x, y: p.y, reach: SOUND_REACH[id] });
 
-/** Phases in which the town has nothing left but the wind: the last morning, the dark, the leaving shot and the rest. */
-const STILL = new Set<GameState['phase']>(['lastMorning', 'ended', 'leaving', 'rest']);
+/** Phases in which the town has nothing left but the wind: the last morning, the dark and the leaving shot. */
+const STILL = new Set<GameState['phase']>(['lastMorning', 'ended', 'leaving']);
 
 /**
  * Which layers are alive and where, for the town `s` is in. With the last

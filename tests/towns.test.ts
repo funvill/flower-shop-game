@@ -52,17 +52,13 @@ test('each field is reflected', () => {
 });
 test('the third town keeps the first town\'s owned places', () => { expect(townMap(2).owned).toEqual(townMap(0).owned); });
 const fl = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));
-test('next town only while leaving, and after the last town comes the rest', () => {
+test('next town only while leaving, and after the last town comes the first again, fresh', () => {
   const s = newGame(fl()); expect(nextTown(s, fl())).toBe(s);
   const e = finish({ ...newGame(fl(), 0), phase: 'lastMorning' as const, day: 6 });
   expect(nextTown(e, fl())).toBe(e);
-  const n = nextTown(leave(e), fl()); expect([n.town, n.townsPlayed, n.day, n.phase]).toEqual([1, 1, 1, 'arrival']); expect(nextTown(n, fl())).toBe(n);
-  const last = finish({ ...newGame(fl(), 2, TOWNS - 1), phase: 'lastMorning' as const, day: 6 });
-  const r = nextTown(leave(last), fl()); expect([r.town, r.townsPlayed, r.phase]).toEqual([0, TOWNS, 'rest']);
-});
-test('a town never goes past the last, even from a later start', () => {
-  const e = finish({ ...newGame(fl(), TOWNS - 1, 0), phase: 'lastMorning' as const, day: 6 });
-  const n = nextTown(leave(e), fl()); expect([n.town, n.townsPlayed, n.phase]).toEqual([0, 1, 'arrival']);
+  const n = nextTown(leave(e), fl()); expect([n.town, n.day, n.phase]).toEqual([1, 1, 'arrival']); expect(nextTown(n, fl())).toBe(n);
+  const last = finish({ ...newGame(fl(), TOWNS - 1), phase: 'lastMorning' as const, day: 6 });
+  expect(nextTown(leave(last), fl())).toEqual(newGame(fl(), 0));
 });
 
 // Town 0's thirty flowers exactly as placed (FLOWER_SEED): the owned three first (patch, grave, box), then the rest (Revision 5, Task 3).

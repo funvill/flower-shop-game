@@ -64,9 +64,6 @@ export const GIFT_SPOTS: { x: number; y: number }[] = [
   ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ x: 70 + i * 50, y: 522 })),
 ];
 
-/** The base centre of the heap of the earlier towns' gifts: on the road behind her, right of the cart. */
-export const HEAP = { x: 560, y: 470 };
-
 /**
  * The cottage windows in the street picture: STREET_SPOTS' windows (the size of their boards, a little
  * larger than the glass), in the order they stay lit as the evenings darken: the last to be boarded first.

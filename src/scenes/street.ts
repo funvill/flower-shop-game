@@ -14,7 +14,7 @@ import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, s
 import { turnFor, giftsGiven, hasTreasure } from '../story/story';
 import { CAST, SCRIPT, type PersonId } from '../story/script';
 import { CART, SELLER, SHELF, QUEUE_Y, STREET_SPOTS, GIFT_SPOTS, STREET_WINDOWS, slot } from '../world/street';
-import { GIFT_PX, giftPlace, drawGift as drawGiftAt, drawCartGifts, drawHeap } from '../render/gifts';
+import { GIFT_PX, giftPlace, drawGift as drawGiftAt, drawCartGifts } from '../render/gifts';
 import { assetDef } from '../art/manifest';
 import { imageSize } from '../art/loader';
 import { drawFaded, drawSpriteFaded } from '../render/fade';
@@ -497,7 +497,6 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       grass.draw(ctx, backdrop);                               // part of the picture: under everyone who walks through it
       cats.draw(ctx, game.art);                                // behind the cart and the queue
       drawWindows(ctx);                                        // part of the picture: under everything that stands in front
-      drawHeap(ctx, game.art, game.state.townsPlayed);
       drawSeller(ctx, t);
       drawCart(ctx);
       drawShelf(ctx);

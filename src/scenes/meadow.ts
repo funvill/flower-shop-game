@@ -202,7 +202,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   /** This town's gifts so far: the same as on the street, on the meadow's smaller cart, following it as it rolls in. */
   const cartGifts = (s: GameState) => (s.day > DAYS ? giftsGiven(DAYS, QUEUE) : giftsGiven(s.day, s.served));
 
-  const drawCart = (ctx: CanvasRenderingContext2D) => drawMeadowCart(ctx, game.art, cart, cartGifts(game.state), game.state.townsPlayed);
+  const drawCart = (ctx: CanvasRenderingContext2D) => drawMeadowCart(ctx, game.art, cart, cartGifts(game.state));
 
   /** The day's flowers gathered at the top right; one just picked flies there from the ground on a slight arc, shrinking. */
   const drawGathered = (ctx: CanvasRenderingContext2D) => {

@@ -1,7 +1,7 @@
 /**
  * The end of a town: in the dark, the book of every flower turning its own
- * pages to its last line, then one button in the dark: "Move to the next
- * town?".
+ * pages to its last line, then one button in the dark: "Move on to the
+ * next town".
  */
 import type { Scene } from '../render/loop';
 import { darkNow, ask, dismiss } from '../ui/overlays';
@@ -9,7 +9,7 @@ import { playBook, plates } from '../ui/book';
 import { sleep } from '../ui/sleep';
 import type { Game } from './meadow';
 
-const NEXT_TOWN = 'Move to the next town?';
+const NEXT_TOWN = 'Move on to the next town';
 const BEFORE_BOOK_MS = 800;
 const BOOK_FADE_MS = 3000;                  // #book's CSS fade, so the button comes once the book has gone
 const DARK = '#17152a';                     // the same as #dusk
@@ -30,7 +30,7 @@ export function createDark(): Scene {
   };
 }
 
-/** The book, then "Move to the next town?"; resolves when that is pressed, with the stage still dark. */
+/** The book, then "Move on to the next town"; resolves when that is pressed, with the stage still dark. */
 export async function playEnding(game: Game): Promise<void> {
   darkNow();                                // already dark after the last morning; at once on a reload
   await sleep(BEFORE_BOOK_MS);
