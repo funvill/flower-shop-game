@@ -68,7 +68,7 @@ function followVisibility(): void {
   try {
     if (!ac) return;
     if (document.hidden) ac.suspend().catch(() => {});
-    else if (ac.state !== 'running') ac.resume().catch(() => {});
+    else ac.resume().catch(() => {});   // whatever the state says: a suspend may still be pending
   } catch {
     // The context could not be put to sleep or woken: it stays as it is.
   }
