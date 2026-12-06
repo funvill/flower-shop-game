@@ -12,6 +12,8 @@ export interface Art {
   get(id: string): CanvasImageSource; faded(id: string): CanvasImageSource; isPlaceholder(id: string): boolean;
   /** `get(id)` flipped left to right, made once. */
   mirrored(id: string): CanvasImageSource;
+  /** `get(id)` washed with `colour` (a tint made with `source-in` laid over the sprite), made once per colour. */
+  tinted(id: string, colour: string): CanvasImageSource;
 }
 
 type Img = HTMLImageElement | HTMLCanvasElement;
@@ -119,6 +121,23 @@ function flipped(src: Img): HTMLCanvasElement {
   return c;
 }
 
+/** How strongly a tint covers the sprite under it. */
+const TINT_STRENGTH = 0.7;
+
+/** `src` washed with `colour`: the colour cut to the sprite's shape (`source-in`), laid over it. */
+function tintedCopy(src: Img, colour: string): HTMLCanvasElement {
+  const [mask, m] = canvas(src.width, src.height);
+  m.drawImage(src, 0, 0);
+  m.globalCompositeOperation = 'source-in';
+  m.fillStyle = colour;
+  m.fillRect(0, 0, mask.width, mask.height);
+  const [c, g] = canvas(src.width, src.height);
+  g.drawImage(src, 0, 0);
+  g.globalAlpha = TINT_STRENGTH;
+  g.drawImage(mask, 0, 0);
+  return c;
+}
+
 /** `src` drawn `amount` of the way towards its faded copy. */
 function towardsFaded(src: Img, faded: HTMLCanvasElement, amount: number): HTMLCanvasElement {
   const [c, g] = canvas(src.width, src.height);
@@ -167,10 +186,18 @@ export async function loadArt(): Promise<Art> {
   }
 
   const entry = (id: string) => { assetDef(id); return images.get(id)!; };   // throws on an unknown id
+  const tints = new Map<string, HTMLCanvasElement>();
+  const tint = (id: string, colour: string) => {
+    const key = `${id}|${colour}`;
+    let t = tints.get(key);
+    if (!t) { t = tintedCopy(entry(id).img, colour); tints.set(key, t); }
+    return t;
+  };
   return {
     get: id => entry(id).img,
     faded: id => entry(id).faded,
     isPlaceholder: id => entry(id).placeholder,
     mirrored: id => flip(entry(id).img),
+    tinted: tint,
   };
 }

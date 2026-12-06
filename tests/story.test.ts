@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import scriptMarkdown from '../docs/01.script.md?raw';
 import { DAYS, QUEUE } from '../src/config';
 import { CAST, SCRIPT, SMALL_GIFTS, type PersonId } from '../src/story/script';
-import { bubblesFor, giftsGiven, hasTreasure, outToday, queueFor, reasonOf, receiverOf, turnFor } from '../src/story/story';
+import { bubblesFor, giftsGiven, hasTreasure, hush, outToday, queueFor, reasonOf, receiverOf, turnFor } from '../src/story/story';
 
 const days = Array.from({ length: DAYS }, (_, i) => i + 1);
 
@@ -150,5 +150,19 @@ describe('the story as data', () => {
     // The book lists reasons in this order: Lucy, Tom, John, Mary, Anne, Peter, Rose, Sally.
     for (const id of [0, 2, 5, 6, 4, 3, 1, 7] as const) data.push(CAST[id].reason);
     expect(quoted).toEqual(data);
+  });
+});
+
+describe('the thirtieth flower', () => {
+  const at = (picked: number, phase: 'morning' | 'return' | 'afternoon') => ({
+    phase, day: 5,
+    flowers: Array.from({ length: 30 }, (_, i) => ({ id: i, x: 0, y: 0, type: i % 6, pickedDay: i < picked ? 1 : null, pickedSlot: i < picked ? 0 : null })),
+  }) as never;
+  it('hushes the meadow only when one flower is left on a morning', () => {
+    expect(hush(at(29, 'morning'))).toBe(true);
+    expect(hush(at(28, 'morning'))).toBe(false);
+    expect(hush(at(30, 'morning'))).toBe(false);
+    expect(hush(at(29, 'return'))).toBe(false);
+    expect(hush(at(0, 'morning'))).toBe(false);
   });
 });

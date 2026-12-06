@@ -1,4 +1,5 @@
-import { DAYS, PER_DAY, QUEUE } from '../config';
+import { DAYS, PER_DAY, QUEUE, TOTAL } from '../config';
+import type { GameState } from '../state/game';
 import { CAST, SCRIPT, type Bubble, type PersonId, type Turn } from './script';
 
 function dayScript(day: number) {
@@ -55,4 +56,9 @@ export function reasonOf(person: PersonId): string {
 export function receiverOf(day: number, slot: number): PersonId {
   if (!Number.isInteger(slot) || slot < 0 || slot >= PER_DAY) throw new RangeError(`slot ${slot} is out of range`);
   return dayScript(day).queue[slot].person;
+}
+
+/** The thirtieth flower: on a morning with exactly one flower left the meadow falls still (no one out, no butterflies, only wind). */
+export function hush(s: Pick<GameState, 'phase' | 'flowers'>): boolean {
+  return s.phase === 'morning' && s.flowers.filter(f => f.pickedDay !== null).length === TOTAL - 1;
 }

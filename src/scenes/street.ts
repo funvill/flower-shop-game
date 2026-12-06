@@ -13,7 +13,8 @@ import { openShop, serveNext, closeShop } from '../state/game';
 import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, streetStage } from '../state/rules';
 import { turnFor, giftsGiven, hasTreasure } from '../story/story';
 import { CAST, SCRIPT, type PersonId } from '../story/script';
-import { CART, SELLER, SHELF, QUEUE_Y, STREET_SPOTS, GIFT_SPOTS, HEAP, STREET_WINDOWS, slot } from '../world/street';
+import { CART, SELLER, SHELF, QUEUE_Y, STREET_SPOTS, GIFT_SPOTS, STREET_WINDOWS, slot } from '../world/street';
+import { GIFT_PX, giftPlace, drawGift as drawGiftAt, drawCartGifts, drawHeap } from '../render/gifts';
 import { assetDef } from '../art/manifest';
 import { imageSize } from '../art/loader';
 import { drawFaded, drawSpriteFaded } from '../render/fade';
@@ -41,8 +42,7 @@ const HELD_DX = 5, HELD_ABOVE_FEET = 20;                     // the flower in ha
 
 // Gifts: drawn GIFT_PX across, in the hand (a treasured thing) and on the cart. After the heart a gift rises from
 // the giver's hands and arcs to its place in FLIGHT_SECONDS; the turn goes on AFTER_GIFT later.
-const GIFT_PX = 44, HAND_SHARE = 0.42, HEART_BEAT = 0.6, FLIGHT_SECONDS = 0.9, FLIGHT_ARC = 90, AFTER_GIFT = 0.3;
-const HEAP_SCALE = [1, 1, 1.25, 1.25];                       // by towns played; none is drawn for none
+const HAND_SHARE = 0.42, HEART_BEAT = 0.6, FLIGHT_SECONDS = 0.9, FLIGHT_ARC = 90, AFTER_GIFT = 0.3;
 // A nod: the head dips, no words. Empty hands (days four and five, no gift): a lean towards her.
 const NOD_SECONDS = 0.7, NOD_PX = 10, OFFER_SECONDS = 0.6, OFFER_LEAN_PX = 10, OFFER_STEP_PX = 4, EMPTY_HANDS_DAY = 4;
 // Tom's flower for Sally: he stops this far short of her, and it passes from his hand to hers.
@@ -172,7 +172,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
         await wait(HEART_BEAT);
         if (!alive()) return;
         if (pending) {
-          const from = handOf(p), to = GIFT_SPOTS[pending.index % GIFT_SPOTS.length];
+          const from = handOf(p), to = giftPlace(pending.index);
           flight = { gift: pending.gift, x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0 };
           await until(() => flight === null);
           if (!alive()) return;
@@ -320,25 +320,12 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     }
   };
 
-  const drawGift = (ctx: CanvasRenderingContext2D, gift: string, x: number, y: number) => {
-    ctx.drawImage(game.art.get(`gift-${gift}`), x - GIFT_PX / 2, y - GIFT_PX / 2, GIFT_PX, GIFT_PX);
-  };
+  const drawGift = (ctx: CanvasRenderingContext2D, gift: string, x: number, y: number) => drawGiftAt(ctx, game.art, gift, x, y);
 
-  /** What she has been given in this town: earlier days' gifts and today's so far, each in its place; the heap of earlier towns'. */
+  /** What she has been given in this town: earlier days' gifts and today's so far, each in its place (one still in a hand or the air left out). */
   const drawGifts = (ctx: CanvasRenderingContext2D) => {
     const s = game.state;
-    giftsGiven(s.day, s.served).forEach((gift, k) => {
-      if (pending && k === pending.index) return;              // still in their hands, or in the air
-      const at = GIFT_SPOTS[k % GIFT_SPOTS.length];
-      drawGift(ctx, gift, at.x, at.y);
-    });
-  };
-
-  const drawHeap = (ctx: CanvasRenderingContext2D) => {
-    const played = game.state.townsPlayed;
-    if (played <= 0) return;
-    const def = assetDef('gift-heap'), k = HEAP_SCALE[Math.min(played, HEAP_SCALE.length - 1)], w = def.w * k, h = def.h * k;
-    ctx.drawImage(game.art.get('gift-heap'), HEAP.x - w / 2, HEAP.y - h, w, h);
+    drawCartGifts(ctx, game.art, giftsGiven(s.day, s.served), CART, 1, pending ? pending.index : -1);
   };
 
   const drawInAir = (ctx: CanvasRenderingContext2D) => {
@@ -506,7 +493,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       grass.draw(ctx, backdrop);                               // part of the picture: under everyone who walks through it
       cats.draw(ctx, game.art);                                // behind the cart and the queue
       drawWindows(ctx);                                        // part of the picture: under everything that stands in front
-      drawHeap(ctx);
+      drawHeap(ctx, game.art, game.state.townsPlayed);
       drawSeller(ctx, t);
       drawCart(ctx);
       drawShelf(ctx);

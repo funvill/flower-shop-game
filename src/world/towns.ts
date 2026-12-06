@@ -3,7 +3,7 @@
  * that goes with it; the street is the same in every town.
  */
 import { W } from '../config';
-import { TOWN_A, type DecaySpot, type Occluder, type OwnedSpot, type Rect } from './meadow';
+import { TOWN_A, type DecaySpot, type Occluder, type OwnedSpot, type Post, type Rect } from './meadow';
 
 export interface TownMap {
   background: string;                 // asset id
@@ -11,10 +11,12 @@ export interface TownMap {
   decaySpots: DecaySpot[]; occluders: Occluder[];
   cartSpot: { x: number; y: number }; cartSolid: Rect; start: { x: number; y: number };
   arrivalPath: [number, number][];
-  /** Waypoint lists on the paths and open grass that villagers stroll in the morning, back and forth. */
+  /** Waypoint lists on the paths and open grass, clear of solids and of the cart's road in. Kept as data: nobody strolls them since the eight keep to their posts. */
   strollRoutes: [number, number][][];
   /** Exactly three, in the order patch, grave, box: flowers 0, 1 and 2 stand on these points. */
   owned: OwnedSpot[];
+  /** Eight, one per person: where they stand in the morning and the door they go in by. */
+  posts: Post[];
 }
 
 const flipX = (x: number) => W - x;
@@ -37,6 +39,7 @@ export function mirrorMap(m: TownMap, background: string): TownMap {
     arrivalPath: m.arrivalPath.map(([x, y]): [number, number] => [flipX(x), y]),
     strollRoutes: m.strollRoutes.map(r => r.map(([x, y]): [number, number] => [flipX(x), y])),
     owned: m.owned.map(o => ({ ...o, x: flipX(o.x) })),
+    posts: m.posts.map(p => ({ ...p, x: flipX(p.x), door: flipPoint(p.door) })),
   };
 }
 

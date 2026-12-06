@@ -2,8 +2,10 @@
  * The small life that leaves the village first: butterflies drifting over
  * both scenes, and cats on the street along the far edge of the road: two
  * that chase and tumble and take turns, or one that walks, sits a while, and
- * walks on. Always drawn in full colour; on later days there are fewer, then
- * none (`butterflyCount`, `catCount` in state/rules.ts).
+ * walks on. Always drawn in full colour. On the street there are fewer each
+ * day, then none (`butterflyCount`, `catCount` in state/rules.ts); in the
+ * meadow each butterfly is the colour of one kind of flower and leaves when
+ * the last of that kind is picked.
  */
 import { W } from '../config';
 import { rng } from '../rng';
@@ -23,12 +25,19 @@ const FLUTTER_X = 22, FLUTTER_Y = 9;         // the small quick wobble on top
 /** Circles butterflies keep out of (the meadow passes one per picked flower). */
 export type Avoid = () => { x: number; y: number; r: number }[];
 
+/** Butterflies of a kind: each one's flower type (0..5), and whether that kind is still standing (read every frame). */
+export interface Kinds { types: number[]; left(type: number): boolean }
+
+/** A butterfly of each flower type is tinted that flower's colour: daisy, poppy, cornflower, buttercup, tulip, iris. */
+export const BUTTERFLY_TINTS = ['#f6f2e6', '#e0453a', '#4f7fe0', '#f2c933', '#f08cb4', '#8a5ad0'];
+
 /**
  * `count` butterflies on slow looping curves over `area`, each flapping between two frames.
- * With `avoid`, they wander instead and keep out of its circles: see `createSteeringButterflies`.
+ * With `avoid`, they wander instead and keep out of its circles: see `createSteeringButterflies`;
+ * with `kinds` as well, butterfly i is of flower type `kinds.types[i]` and rises and leaves once its kind is gone.
  */
-export function createButterflies(count: number, seed: number, area: Area = WHOLE_SCENE, avoid?: Avoid): Wildlife {
-  if (avoid) return createSteeringButterflies(count, seed, area, avoid);
+export function createButterflies(count: number, seed: number, area: Area = WHOLE_SCENE, avoid?: Avoid, kinds?: Kinds): Wildlife {
+  if (avoid) return createSteeringButterflies(count, seed, area, avoid, kinds);
   const random = rng(seed);
   const between = (a: number, b: number) => a + random() * (b - a);
   const flies = Array.from({ length: count }, () => {
@@ -69,13 +78,15 @@ const RETARGET_MIN = 7, RETARGET_MAX = 14;          // seconds before it changes
 const WANDER = 1.1, STEER_FLUTTER_X = 7, STEER_FLUTTER_Y = 4;
 const OFF_EDGE = 60;                                // px past the side of the screen where a leaving butterfly is gone
 const SCAN_STEP = 40;                               // px between the points of the last-resort search for open ground
+const SEARCH_GAP = 1;                               // s: one that has reached its spot looks for the next no more often than this
+const RISE_SPEED = 85;                              // px a second: once the last of its kind is picked, a butterfly rises and leaves
 
 /**
  * `count` butterflies over `area` that stay out of the circles `avoid` returns (read every frame).
  * One inside a circle, or heading into one, turns out of it; each picks its next spot on open
  * ground, so as the circles spread they gather over what is left; with nowhere left, they fly off the nearer side.
  */
-function createSteeringButterflies(count: number, seed: number, area: Area, avoid: Avoid): Wildlife {
+function createSteeringButterflies(count: number, seed: number, area: Area, avoid: Avoid, kinds?: Kinds): Wildlife {
   const random = rng(seed);
   const between = (a: number, b: number) => a + random() * (b - a);
   const inside = (x: number, y: number, circles: ReturnType<Avoid>, pad = CLEAR) => circles.some(c => Math.hypot(x - c.x, y - c.y) < c.r + pad);
@@ -107,9 +118,10 @@ function createSteeringButterflies(count: number, seed: number, area: Area, avoi
   };
 
   const startCircles = avoid();
-  const flies = Array.from({ length: count }, () => {
+  const flies = Array.from({ length: count }, (_, i) => {
     const at = openSpot(startCircles);
     return {
+      type: kinds?.types[i] ?? null, rising: false, searched: 0,
       x: at ? at.x : -OFF_EDGE, y: at ? at.y : area.y0, gone: !at,   // with no colour left when the morning opens, it is already away
       heading: between(0, 2 * Math.PI), speed: between(STEER_SPEED_MIN, STEER_SPEED_MAX),
       target: openSpot(startCircles), retarget: between(RETARGET_MIN, RETARGET_MAX), leaving: false,
@@ -125,13 +137,17 @@ function createSteeringButterflies(count: number, seed: number, area: Area, avoi
       const circles = avoid();
       for (const b of flies) {
         if (b.gone) continue;
-        b.retarget -= dt;
-        if (!b.leaving && (!b.target || b.retarget <= 0 || inside(b.target.x, b.target.y, circles) || Math.hypot(b.target.x - b.x, b.target.y - b.y) < ARRIVED)) {
+        b.retarget -= dt; b.searched += dt;
+        if (!b.rising && b.type !== null && kinds && !kinds.left(b.type)) { b.rising = true; b.leaving = true; b.speed = RISE_SPEED; }
+        // A new spot when it has none, its spot has gone grey, it has changed its mind, or it has arrived and not just
+        // looked (where the only colour left is a sliver, the search keeps finding the spot it is already on).
+        const arrived = !!b.target && Math.hypot(b.target.x - b.x, b.target.y - b.y) < ARRIVED && b.searched >= SEARCH_GAP;
+        if (!b.leaving && (!b.target || b.retarget <= 0 || inside(b.target.x, b.target.y, circles) || arrived)) {
           b.target = openSpot(circles, b);
-          b.retarget = between(RETARGET_MIN, RETARGET_MAX);
+          b.retarget = between(RETARGET_MIN, RETARGET_MAX); b.searched = 0;
           if (!b.target) b.leaving = true;
         }
-        const goal = b.leaving ? { x: b.x < W / 2 ? -2 * OFF_EDGE : W + 2 * OFF_EDGE, y: b.y } : b.target!;
+        const goal = b.rising ? { x: b.x, y: -2 * OFF_EDGE } : b.leaving ? { x: b.x < W / 2 ? -2 * OFF_EDGE : W + 2 * OFF_EDGE, y: b.y } : b.target!;
         // Towards the goal; out on the colour, also pushed off every circle and area edge it is near (harder the nearer), with a lazy wander.
         const gd = Math.hypot(goal.x - b.x, goal.y - b.y) || 1;
         let vx = (goal.x - b.x) / gd, vy = (goal.y - b.y) / gd, pushed = 0, turn = TURN;
@@ -152,7 +168,7 @@ function createSteeringButterflies(count: number, seed: number, area: Area, avoi
         b.heading += Math.max(-turn * dt, Math.min(turn * dt, diff));
         b.x += Math.cos(b.heading) * b.speed * dt;
         b.y += Math.sin(b.heading) * b.speed * dt;
-        if (b.leaving && (b.x < -OFF_EDGE || b.x > W + OFF_EDGE)) b.gone = true;
+        if (b.leaving && (b.x < -OFF_EDGE || b.x > W + OFF_EDGE || b.y < -OFF_EDGE)) b.gone = true;
       }
     },
     draw(ctx, art) {
@@ -160,7 +176,7 @@ function createSteeringButterflies(count: number, seed: number, area: Area, avoi
         if (b.gone) continue;
         const x = b.x + STEER_FLUTTER_X * Math.sin(2.1 * t + b.wp), y = b.y + STEER_FLUTTER_Y * Math.sin(4.8 * t + b.wp);
         const id = `butterfly-${Math.floor(t * b.flap + b.fp) % 2}`, { w, h } = assetDef(id);
-        ctx.drawImage(art.get(id), x - w / 2, y - h / 2, w, h);
+        ctx.drawImage(b.type === null ? art.get(id) : art.tinted(id, BUTTERFLY_TINTS[b.type]), x - w / 2, y - h / 2, w, h);
       }
     },
   };

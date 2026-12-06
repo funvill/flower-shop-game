@@ -12,11 +12,11 @@ export function blocked(x: number, y: number, map: TownMap): boolean {
   return map.solids.some(r => x0 <= r[2] && x1 >= r[0] && y0 <= r[3] && y1 >= r[1]);
 }
 
-/** Moves her PLAYER_SPEED * dt along (dx, dy), in sub-steps of at most 8 px, sliding along edges. */
-export function step(pos: { x: number; y: number }, dx: number, dy: number, dt: number, map: TownMap): { x: number; y: number } {
+/** Moves her (or anyone with the same feet) `speed` * dt along (dx, dy), in sub-steps of at most 8 px, sliding along edges. */
+export function step(pos: { x: number; y: number }, dx: number, dy: number, dt: number, map: TownMap, speed = PLAYER_SPEED): { x: number; y: number } {
   const len = Math.hypot(dx, dy);
   if (len === 0 || dt <= 0) return { x: pos.x, y: pos.y };
-  const ux = dx / len, uy = dy / len, distance = PLAYER_SPEED * dt;
+  const ux = dx / len, uy = dy / len, distance = speed * dt;
   const steps = Math.ceil(distance / MAX_SUBSTEP), d = distance / steps;
   let { x, y } = pos;
   for (let i = 0; i < steps; i++) {

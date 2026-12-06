@@ -1,0 +1,69 @@
+/**
+ * A villager's speech bubble in the meadow, drawn on the canvas above their
+ * head: cream, rounded, an even brown outline all round, a small tail down to
+ * the speaker. Kept on screen and clear of the top right, where the day's
+ * flowers gather and the "i" sits. Layout is pure; only `drawBubble` draws.
+ */
+import { W, BUBBLE_WRAP } from '../config';
+
+const FONT = '15px Georgia, serif', LINE_H = 18;
+const PAD_X = 9, PAD_Y = 6, RADIUS = 8, TAIL_H = 9, TAIL_W = 9, OUTLINE = 2;
+const MARGIN = 6, ABOVE_HEAD = 4;
+const FILL = '#fff6e0', INK = '#3f3027', EDGE = '#5a4332';   // as the dialogue box and the about panel
+
+/** The top right of the stage, which no bubble covers: the gathered flowers and the "i" button. */
+export const KEEP_OUT = { x0: 1160, y0: 0, x1: W, y1: 112 };
+
+/** `text` broken into rows of at most `width` characters, words kept whole. */
+export function wrapText(text: string, width = BUBBLE_WRAP): string[] {
+  const rows: string[] = [];
+  let row = '';
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (row && row.length + 1 + word.length > width) { rows.push(row); row = word; }
+    else row = row ? `${row} ${word}` : word;
+  }
+  if (row) rows.push(row);
+  return rows;
+}
+
+export interface BubbleBox { x: number; y: number; w: number; h: number; tailX: number }
+
+/** Where the bubble for `rows` goes over a head whose top is at (`x`, `headY`); `measure` gives a row's width in px. */
+export function bubbleBox(rows: string[], x: number, headY: number, measure: (row: string) => number): BubbleBox {
+  const w = Math.ceil(Math.max(...rows.map(measure)) + 2 * PAD_X), h = rows.length * LINE_H + 2 * PAD_Y;
+  let bx = Math.min(Math.max(x - w / 2, MARGIN), W - MARGIN - w);
+  const by = Math.max(MARGIN, headY - ABOVE_HEAD - TAIL_H - h);
+  if (bx < KEEP_OUT.x1 && bx + w > KEEP_OUT.x0 && by < KEEP_OUT.y1 && by + h > KEEP_OUT.y0) bx = KEEP_OUT.x0 - MARGIN - w;   // beside the corner, never over it
+  const tailX = Math.min(Math.max(x, bx + RADIUS + TAIL_W), bx + w - RADIUS - TAIL_W);
+  return { x: bx, y: by, w, h, tailX };
+}
+
+/** Draws `text` in a bubble over a head whose top is at (`x`, `headY`), at opacity `alpha`. */
+export function drawBubble(ctx: CanvasRenderingContext2D, text: string, x: number, headY: number, alpha = 1): void {
+  ctx.save();
+  ctx.font = FONT;
+  const rows = wrapText(text), b = bubbleBox(rows, x, headY, row => ctx.measureText(row).width);
+  const r = RADIUS, bottom = b.y + b.h;
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.moveTo(b.x + r, b.y);
+  ctx.arcTo(b.x + b.w, b.y, b.x + b.w, bottom, r);
+  ctx.arcTo(b.x + b.w, bottom, b.x, bottom, r);
+  ctx.lineTo(b.tailX + TAIL_W / 2, bottom);
+  ctx.lineTo(b.tailX, bottom + TAIL_H);
+  ctx.lineTo(b.tailX - TAIL_W / 2, bottom);
+  ctx.arcTo(b.x, bottom, b.x, b.y, r);
+  ctx.arcTo(b.x, b.y, b.x + b.w, b.y, r);
+  ctx.closePath();
+  ctx.fillStyle = FILL;
+  ctx.fill();
+  ctx.lineWidth = OUTLINE;                       // the same on every side
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = EDGE;
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  rows.forEach((row, i) => ctx.fillText(row, b.x + b.w / 2, b.y + PAD_Y + LINE_H * (i + 0.5)));
+  ctx.restore();
+}

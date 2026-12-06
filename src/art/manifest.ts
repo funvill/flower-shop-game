@@ -68,6 +68,14 @@ export const ASSETS: AssetDef[] = [
   ...GIFTS.map(([id, label]) => sprite(`gift-${id}`, 64, 64, label)),
   sprite('gift-heap', 160, 110, 'old gifts'),
 
+  // At the owned three (src/world/meadow.ts OWNED), drawn at the meadow's size: Margaret's grave stone, Peter's mother's
+  // window box, and Lucy's patch, seeded, sprouting, and bare (under her flower once it blooms, and after).
+  sprite('prop-grave', 34, 44, 'grave'),
+  sprite('prop-box', 62, 22, 'window box'),
+  sprite('prop-patch-0', 64, 28, 'seeds'),
+  sprite('prop-patch-1', 64, 28, 'sprout'),
+  sprite('prop-patch-2', 64, 28, 'patch'),
+
   // The book's botanical plates, one per flower, cut from one 3 by 2 sheet; until then the pixel flowers.
   ...FLOWER_NAMES.map((name, i) => sprite(`plate-${i}`, PLATE_W, PLATE_H, `${name} plate`, `flower-${i}`)),
 

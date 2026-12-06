@@ -13,11 +13,20 @@ export const WORN_COUNT = [0, 0, 2, 5, 8];
 export const STREET_STAGE = [0, 0, 1, 2, 3];
 export const BUTTERFLIES = [6, 4, 2, 0, 0];
 export const CATS = [2, 1, 1, 0, 0];
-export const STROLLERS = [4, 4, 3, 2, 1];   // villagers strolling the meadow each morning
 export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
 export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
 export const LIT_WINDOWS = [5, 4, 3, 2, 1];   // cottage windows lit at dusk: all, most, half, two, one
 export const TOWNS = 3;
 export const SAVE_KEY = 'flower-shop-save-v3';
 export const FLOWER_SEED = 5;     // a town's flowers are placed with FLOWER_SEED + town
-export const STROLLER_SEED = 401;  // a morning's strollers are chosen with STROLLER_SEED + day
+// The eight in the meadow each morning (src/life/people.ts, src/world/posts.ts).
+export const PEOPLE_SEED = 401;       // a morning's talk is timed with PEOPLE_SEED + day
+export const GREY_AVOID_RADIUS = 110; // people keep out of this circle round every picked flower: the patch's solid core
+export const STAND_SEARCH = 160;      // px along the line from a post to its door searched for clear ground
+export const PERSON_SPEED = 40;       // px a second: they walk slowly
+export const GO_IN_FADE = 120;        // px from their door over which someone going indoors fades out
+export const TALK_PAIR_GAP = 90;      // two who talk on day one stand at most this far apart
+export const TALK_GAP_MIN = 12, TALK_GAP_MAX = 20;   // seconds between one exchange and the next
+export const BUBBLE_READ = 2, BUBBLE_READ_PER_CHAR = 0.06, BUBBLE_BEAT = 0.6;   // a bubble shows for 2 s + 0.06 s a letter; a beat before the reply
+export const NEAR_BUBBLE = 150;       // a bubble said only when the seller is this close
+export const BUBBLE_WRAP = 22;        // characters a row in a speech bubble

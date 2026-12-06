@@ -18,6 +18,9 @@ export interface DecaySpot { id: number; kind: DecayKind; x: number; y: number; 
 /** A flower whose place belongs to someone: Lucy's patch, Margaret's grave (John's), Peter's mother's window box. */
 export interface OwnedSpot { kind: 'patch' | 'grave' | 'box'; x: number; y: number; person: PersonId; }
 
+/** Where one of the eight spends the morning, and the door they go in by when the grey reaches them. */
+export interface Post { person: PersonId; x: number; y: number; door: { x: number; y: number }; }
+
 /** Drawn over her when her feet are above `baseY` (a tree's trunk base, a cottage's wall base). */
 export interface Occluder { poly: [number, number][]; baseY: number; }
 
@@ -142,7 +145,7 @@ const ARRIVAL_PATH: [number, number][] = [
 ];
 
 /**
- * Where villagers stroll, back and forth, pausing at each end. Door stops sit just below
+ * Walks back and forth across the meadow, kept as data (villagers strolled them before the eight had posts). Door stops sit just below
  * the wall base (feet at y 240); the third route starts beside the far left tree, behind its crown.
  * All keep clear of the cart's road in (the lower path and the stem), so nobody is ever under the rolling cart.
  */
@@ -164,11 +167,30 @@ const OWNED: OwnedSpot[] = [
   { kind: 'box', x: 788, y: 236, person: 3 },      // under the blue cottage's right window, at the foot of the wall
 ];
 
+/** In front of each cottage's door, just below the wall base (the door decay spots' anchors at y 236 touch the wall). */
+const DOOR = { red: { x: 334, y: 240 }, blue: { x: 709, y: 240 }, yellow: { x: 1110, y: 240 } };
+
+/**
+ * Where each of the eight spends the morning (feet), clear of every flower's sprite in towns 0 and 1,
+ * and clear of each other. The pairs who talk on day one stand within TALK_PAIR_GAP of each other:
+ * Tom and Sally, John and Mary (in the gap between the red and blue cottages), Rose and Anne.
+ */
+const POSTS: Post[] = [
+  { person: 0, x: 1220, y: 256, door: DOOR.yellow },   // Lucy, kneeling at her patch
+  { person: 1, x: 368, y: 478, door: DOOR.blue },      // Rose, at her easel, facing the pond
+  { person: 2, x: 300, y: 250, door: DOOR.red },       // Tom, on the red doorstep with his fiddle
+  { person: 3, x: 1265, y: 370, door: DOOR.blue },     // Peter, among the top-right flowers, near his bees
+  { person: 4, x: 356, y: 566, door: DOOR.yellow },    // Anne, just below Rose, by the pond (clear of the cart's road in)
+  { person: 5, x: 470, y: 250, door: DOOR.red },       // John, at the red cottage's far side, winding his watch
+  { person: 6, x: 555, y: 254, door: DOOR.blue },      // Mary, on the bench towards the blue door, knitting
+  { person: 7, x: 368, y: 262, door: DOOR.yellow },    // Sally, beside Tom
+];
+
 /** The first town, as painted. */
 export const TOWN_A: TownMap = {
   background: 'meadow',
   walkBounds: WALK_BOUNDS, plantBounds: PLANT_BOUNDS, solids: SOLIDS, noPlant: NO_PLANT,
   decaySpots: DECAY_SPOTS, occluders: OCCLUDERS,
   cartSpot: CART_SPOT, cartSolid: CART_SOLID, start: START,
-  arrivalPath: ARRIVAL_PATH, strollRoutes: STROLL_ROUTES, owned: OWNED,
+  arrivalPath: ARRIVAL_PATH, strollRoutes: STROLL_ROUTES, owned: OWNED, posts: POSTS,
 };

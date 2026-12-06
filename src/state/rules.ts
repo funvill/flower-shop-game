@@ -1,4 +1,4 @@
-import { TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, STROLLERS, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
+import { TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
 import type { GameState } from './game';
 
 /** Whether Lucy's flower is in bloom on `day`. */
@@ -11,6 +11,11 @@ export function canPick(s: GameState, flowerId: number): boolean {
   const flower = s.flowers.find(f => f.id === flowerId);
   if (!flower || flower.pickedDay !== null) return false;
   return flowerId !== LUCY_FLOWER || s.flowers.every(f => f.id === LUCY_FLOWER || f.pickedDay !== null);
+}
+
+/** Whether any flower of type `type` is still standing (its butterflies stay while one is). */
+export function kindLeft(s: GameState, type: number): boolean {
+  return s.flowers.some(f => f.type === type && f.pickedDay === null);
 }
 
 // Villager ids are left-to-right positions in villagers.jpg; the elderly fade first, the child last.
@@ -41,11 +46,6 @@ export function butterflyCount(day: number): number {
 
 export function catCount(day: number): number {
   return CATS[dayIndex(day)];
-}
-
-/** Villagers strolling the meadow in the morning; none on the last morning. */
-export function strollerCount(day: number): number {
-  return Math.round(day) > DAYS ? 0 : STROLLERS[dayIndex(day)];
 }
 
 export function liveliness(villager: number, day: number): number {
