@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import scriptMarkdown from '../docs/01.script.md?raw';
+import { DAYS, QUEUE } from '../src/config';
+import { CAST, SCRIPT, SMALL_GIFTS, type PersonId } from '../src/story/script';
+import { bubblesFor, giftsGiven, hasTreasure, outToday, queueFor, reasonOf, receiverOf, turnFor } from '../src/story/story';
+
+const days = Array.from({ length: DAYS }, (_, i) => i + 1);
+
+function allSpoken(): string[] {
+  const out: string[] = [];
+  for (const d of SCRIPT) {
+    for (const t of d.queue) {
+      if (t.line !== null) out.push(t.line);
+      if (t.apology !== null) out.push(t.apology);
+    }
+    for (const b of d.bubbles) out.push(b.line);
+  }
+  return out;
+}
+
+describe('the story as data', () => {
+  it('has five days of eight turns, and a cast of eight in id order', () => {
+    expect(SCRIPT).toHaveLength(DAYS);
+    for (const d of SCRIPT) expect(d.queue).toHaveLength(QUEUE);
+    expect(CAST.map((p) => p.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(SMALL_GIFTS).toHaveLength(14);
+  });
+
+  it('queues every person exactly once each day', () => {
+    for (const d of days) expect([...queueFor(d)].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('has the two who go without each day', () => {
+    expect(days.map((d) => queueFor(d).slice(6))).toEqual([[3, 1], [6, 2], [5, 4], [0, 3], [7, 5]]);
+  });
+
+  it('has apologies and no gift only for the last two', () => {
+    for (const d of days) {
+      for (let p = 0; p < QUEUE; p++) {
+        const t = turnFor(d, p);
+        if (p < 6) expect(t.apology).toBeNull();
+        else {
+          expect(t.apology).not.toBeNull();
+          expect(t.gift).toBeNull();
+        }
+      }
+    }
+  });
+
+  it('gives each treasure once, on its day, by its owner', () => {
+    const treasureDay: Record<string, number> = { fiddle: 3, knitting: 3, paintbox: 3, book: 4, watch: 4, ribbon: 4, kite: 5, honey: 5 };
+    for (const p of CAST) {
+      const given: { day: number; person: PersonId }[] = [];
+      for (const d of days) for (let i = 0; i < QUEUE; i++) {
+        const t = turnFor(d, i);
+        if (t.gift === p.treasure) given.push({ day: d, person: t.person });
+      }
+      expect(given).toEqual([{ day: treasureDay[p.treasure], person: p.id }]);
+    }
+  });
+
+  it('tracks who still has a treasure', () => {
+    expect(hasTreasure(2, 3, 0)).toBe(true);
+    expect(hasTreasure(2, 3, 1)).toBe(false);
+    expect(hasTreasure(2, 5, 0)).toBe(false);
+    expect(hasTreasure(2, 1, 0)).toBe(true);
+  });
+
+  it('lists gifts given so far', () => {
+    expect(giftsGiven(1, 6)).toHaveLength(6);
+    expect(giftsGiven(1, 0)).toEqual([]);
+    const all = giftsGiven(5, 8);
+    for (const p of CAST) expect(all).toContain(p.treasure);
+  });
+
+  it('keeps every line short, without digits, and without blame', () => {
+    for (const s of allSpoken()) {
+      expect(s.length, s).toBeLessThanOrEqual(60);
+      expect(s, s).not.toMatch(/\d/);
+      expect(s, s).not.toMatch(/because|your fault|flowers are gone|no flowers left in/i);
+    }
+    for (const p of CAST) expect(p.reason.length).toBeLessThanOrEqual(60);
+  });
+
+  it('has only nods on day five turns 2, 3 and 4', () => {
+    for (const p of [2, 3, 4]) expect(turnFor(5, p).line).toBeNull();
+  });
+
+  it('says who is out and what they overhear', () => {
+    expect(outToday(5)).toEqual([]);
+    expect(outToday(4)).toEqual([0, 4, 3]);
+    expect(outToday(3)).toHaveLength(6);
+    expect(outToday(1)).toHaveLength(8);
+    expect(bubblesFor(4)).toEqual([]);
+    expect(bubblesFor(5)).toEqual([]);
+    const one = bubblesFor(1);
+    expect(one).toHaveLength(8);
+    expect(one.find((b) => b.person === 0)?.near).toBe(true);
+    expect(one.filter((b) => b.near)).toHaveLength(1);
+    expect(bubblesFor(3).every((b) => b.near)).toBe(true);
+  });
+
+  it('knows who was sold each flower and each reason', () => {
+    expect(receiverOf(1, 0)).toBe(0);
+    expect(receiverOf(5, 5)).toBe(2);
+    expect(reasonOf(5)).toBe('for Margaret');
+  });
+
+  it('rejects out-of-range arguments', () => {
+    expect(() => queueFor(0)).toThrow(RangeError);
+    expect(() => turnFor(1, 8)).toThrow(RangeError);
+    expect(() => receiverOf(1, 6)).toThrow(RangeError);
+  });
+
+  it('does not drift from docs/01.script.md', () => {
+    const md = scriptMarkdown;
+    const start = md.indexOf('## Day one');
+    const end = md.indexOf('## Open questions');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const body = md.slice(start, end).replace(/\s+/g, ' ');
+    const quoted = new Set([...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+    const data = new Set([...allSpoken(), ...CAST.map((p) => p.reason)]);
+    expect([...quoted].sort()).toEqual([...data].sort());
+  });
+});
