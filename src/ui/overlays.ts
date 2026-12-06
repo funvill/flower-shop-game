@@ -26,6 +26,11 @@ export async function dusk(dark: boolean): Promise<void> {
   await sleep(DUSK_FADE_MS + DUSK_SETTLE_MS);
 }
 
+/** Starts the dark lifting and lets presses through at once; does not wait for the fade. */
+export function liftDusk(): void {
+  el('dusk')?.classList.remove('on');
+}
+
 /** Puts the stage in the dark at once, with no fade (opening the page after the ending). */
 export function darkNow(): void {
   const d = el('dusk');

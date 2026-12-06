@@ -8,6 +8,7 @@ import { loadArt } from './art/loader';
 import { startLoop, type Scene } from './render/loop';
 import { bindInput } from './input';
 import { newGame, arrive, nextMorning, finish, leave, nextTown, nextTownIndex, type GameState } from './state/game';
+import { resume, afterFailure } from './state/resume';
 import { playedUntil, afternoonOf } from './state/dev';
 import { save, restore, reset, rehydrate, safeLocalStorage } from './state/save';
 import { placeFlowers } from './world/placement';
@@ -15,8 +16,9 @@ import { townMap, TOWNS } from './world/towns';
 import { createMeadow, type Game } from './scenes/meadow';
 import { createStreet } from './scenes/street';
 import { createDark, playEnding } from './scenes/ending';
+import { clearBook } from './ui/book';
 import { createLeaving } from './scenes/leaving';
-import { dusk, darkNow, setFades } from './ui/overlays';
+import { dusk, darkNow, liftDusk, setFades } from './ui/overlays';
 import { sleep } from './ui/sleep';
 import { showWelcome } from './ui/welcome';
 import { mountAbout } from './ui/about';
@@ -98,11 +100,27 @@ async function start(canvas: HTMLCanvasElement) {
   /** A town is ending (its last morning, the book, the leaving shot): the player has no control until the next town's arrival is over. */
   const finished = () => state.phase === 'lastMorning' || state.phase === 'ended' || state.phase === 'leaving';
 
-  /** Runs one scripted stretch with the player locked out; never two at once. */
+  /** Runs one scripted stretch with the player locked out; never two at once. If it throws, the game goes on (`recover`). */
   const script = async (body: () => Promise<void>) => {
     if (busy) return;
     busy = true; locked = true;
-    try { await body(); } finally { busy = false; locked = finished(); }
+    try { await body(); }
+    catch (err) { console.error(err); recover(); }
+    finally { busy = false; locked = finished(); }
+  };
+
+  /**
+   * After a stretch threw: nothing left over the stage (the book, a button, the dark), and in the ending or the
+   * leaving shot, where a reload would only fail the same way, on to the next town's morning. Never throws.
+   */
+  const recover = () => {
+    try {
+      clearBook();
+      document.querySelectorAll('.ask').forEach(layer => layer.remove());
+      const next = afterFailure(state, flowersFor);
+      if (next !== state) { game.set(next); scene = meadow; }
+    } catch { /* the stage is as it is; the dusk still lifts */ }
+    liftDusk();                              // at once: a fade awaited in a hidden tab would never end
   };
 
   // She is back at the cart with six flowers: to the street.
@@ -179,36 +197,24 @@ async function start(canvas: HTMLCanvasElement) {
   addEventListener('keydown', unlock);
   addEventListener('pointerup', unlock);
 
-  if (state.phase === 'evening') game.set(nextMorning(state));       // closed, then the page was left
-  if (state.phase === 'arrival' && !fresh) game.set(arrive(state));   // the arrival was already under way
-
+  const plan = resume(state, fresh);
+  game.set(plan.state);                      // saved only if it moved on (an evening left, an arrival already under way)
   setLayers(levelsFor(state, townMap(state.town), null));   // heard once a press unlocks sound; each scene keeps them up to date
-  switch (state.phase) {
-    case 'arrival':
+  scene = { meadow, street, dark, leaving }[plan.scene];
+  locked = plan.locked;
+  switch (plan.sequence) {
+    case 'welcome':
       // Nothing moves until the welcome is pressed: the meadow as the arrival begins, drawn and not updated.
       meadow.playArrival(() => {});
       scene = { ...ignore, draw: ctx => meadow.draw(ctx) };
-      locked = true;
       void welcome();
       break;
-    case 'lastMorning':
-      scene = meadow;
-      void script(lastMorning);
-      break;
-    case 'ended':
-      scene = dark;
-      void script(ending);
-      break;
+    case 'lastMorning': void script(lastMorning); break;
+    case 'ending': void script(ending); break;
     case 'leaving':
       darkNow();                             // the shot comes up out of the dark, from its start
-      scene = leaving;
       void script(leavingShot);
       break;
-    case 'afternoon':
-      scene = street;
-      break;
-    default:                                 // 'morning', or 'return' (she walks back again)
-      scene = meadow;
   }
   startLoop(canvas, () => scene);
 }
