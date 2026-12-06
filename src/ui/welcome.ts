@@ -12,7 +12,7 @@ export async function showWelcome(): Promise<void> {
   const title = document.createElement('h1');
   title.textContent = TITLE;
   const { layer, pressed } = ask(OPEN, title);
-  layer.classList.add('on', 'welcome');
+  layer.classList.add('on');
   layer.querySelector('button')?.focus({ preventScroll: true });   // Enter or Space presses it at once
   await pressed;
   dismiss(layer);

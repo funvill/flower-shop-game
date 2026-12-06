@@ -9,7 +9,7 @@
  * the illustration is the pixel flower, shown unsmoothed at a whole-number
  * scale so it still looks deliberate.
  */
-import type { Art } from '../art/loader';
+import { imageSize, type Art } from '../art/loader';
 import { FLOWER_NAMES, BOTANICAL_NAMES } from '../content/names';
 import { rng } from '../rng';
 import { pageTurn } from '../audio/sound';
@@ -26,13 +26,6 @@ function srcOf(img: CanvasImageSource): string {
   if (img instanceof HTMLImageElement) return img.src;
   if (img instanceof HTMLCanvasElement) return img.toDataURL();
   return '';
-}
-
-/** An image's own size in pixels. */
-function sizeOf(img: CanvasImageSource): { w: number; h: number } {
-  if (img instanceof HTMLImageElement) return { w: img.naturalWidth, h: img.naturalHeight };
-  if (img instanceof HTMLCanvasElement) return { w: img.width, h: img.height };
-  return { w: 0, h: 0 };
 }
 
 /**
@@ -56,7 +49,7 @@ function pagesOf(flowerTypes: number[], art: Art, box: { w: number; h: number })
   const types = [...new Set(flowerTypes)];
   const isInterim = (type: number) => art.get(`plate-${type}`) === art.get(`flower-${type}`);   // the plate is not drawn yet
   // One scale for every pixel flower, the largest at which the biggest of them fits, so they stay in proportion.
-  const biggest = types.filter(isInterim).map(t => sizeOf(art.get(`flower-${t}`)))
+  const biggest = types.filter(isInterim).map(t => imageSize(art.get(`flower-${t}`)))
     .reduce((a, b) => ({ w: Math.max(a.w, b.w), h: Math.max(a.h, b.h) }), { w: 1, h: 1 });
   const pixelScale = wholeScale(biggest.w, biggest.h, box.w, box.h).w / biggest.w;
   const images = new Map<number, { src: string; className: string; size: string }>();
@@ -65,7 +58,7 @@ function pagesOf(flowerTypes: number[], art: Art, box: { w: number; h: number })
     if (!images.has(type)) {
       const img = art.get(`plate-${type}`);
       if (isInterim(type)) {
-        const { w, h } = sizeOf(img), shown = { w: w * pixelScale, h: h * pixelScale };
+        const { w, h } = imageSize(img), shown = { w: w * pixelScale, h: h * pixelScale };
         images.set(type, { src: srcOf(img), className: 'pixel', size: `width:${shown.w.toFixed(3)}px;height:${shown.h.toFixed(3)}px;` });
       } else {
         images.set(type, { src: srcOf(img), className: 'drawn', size: '' });

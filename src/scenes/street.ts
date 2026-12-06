@@ -13,6 +13,7 @@ import { VILLAGERS } from '../content/names';
 import { linesForDay } from '../content/lines';
 import { CART, SELLER, SHELF, QUEUE_Y, STREET_SPOTS, slot } from '../world/street';
 import { assetDef } from '../art/manifest';
+import { imageSize } from '../art/loader';
 import { drawFaded, drawSpriteFaded } from '../render/fade';
 import type { Scene } from '../render/loop';
 import { say, advance } from '../ui/dialogue';
@@ -63,8 +64,7 @@ interface Person {
   breathPhase: number; shiftPhase: number; nextHop: number; nextOther: number; fidget: Fidget | null;
 }
 
-const height = (img: CanvasImageSource): number => (img instanceof HTMLImageElement ? img.naturalHeight : (img as HTMLCanvasElement).height);
-const width = (img: CanvasImageSource): number => (img instanceof HTMLImageElement ? img.naturalWidth : (img as HTMLCanvasElement).width);
+const widthAt = (img: CanvasImageSource, h: number): number => { const s = imageSize(img); return s.w * h / s.h; };
 
 function drawCells(ctx: CanvasRenderingContext2D, rows: string[], colours: Record<string, string>, x: number, y: number): void {
   rows.forEach((row, r) => [...row].forEach((ch, c) => {
@@ -214,13 +214,13 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   };
 
   const drawFlowerAt = (ctx: CanvasRenderingContext2D, type: number, x: number, footY: number) => {
-    const img = game.art.get(`flower-${type}`), w = width(img) * FLOWER_H / height(img);
+    const img = game.art.get(`flower-${type}`), w = widthAt(img, FLOWER_H);
     ctx.drawImage(img, x - w / 2, footY - FLOWER_H, w, FLOWER_H);
   };
 
   const drawSeller = (ctx: CanvasRenderingContext2D, t: number) => {
     const concerned = game.state.basket.length === 0;          // from the last sale until the scene ends
-    const img = game.art.get(concerned ? 'seller-concerned-front' : 'seller-empty-front'), w = width(img) * SELLER_H / height(img);
+    const img = game.art.get(concerned ? 'seller-concerned-front' : 'seller-empty-front'), w = widthAt(img, SELLER_H);
     const feet = SELLER.y + (concerned ? CONCERN_DROP : 0);
     const bob = Math.sin(t * BREATH_RATE * (concerned ? CONCERN_BREATH : 1)) * BREATH_PX;
     // The lean shears her about her feet, so her head moves towards the villager and her feet stay put.
@@ -296,7 +296,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     ctx.strokeRect(CART.x - CART_W / 2, CART.y - CART_H, CART_W, CART_H);
     ctx.strokeStyle = '#f80';                                  // the drawn rectangles that must never meet
     for (const p of SHELF) ctx.strokeRect(p.x - 37, p.y - FLOWER_H, 74, FLOWER_H);
-    const img = game.art.get('seller-empty-front'), sw = width(img) * SELLER_H / height(img);
+    const img = game.art.get('seller-empty-front'), sw = widthAt(img, SELLER_H);
     ctx.strokeRect(SELLER.x - sw / 2, SELLER.y - SELLER_H, sw, SELLER_H);
     ctx.fillStyle = '#fff';
     const s = game.state;

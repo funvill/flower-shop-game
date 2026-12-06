@@ -16,6 +16,13 @@ export interface Art {
 
 type Img = HTMLImageElement | HTMLCanvasElement;
 
+/** An art image's own size in pixels (an image file's natural size, or a canvas's). */
+export function imageSize(img: CanvasImageSource): { w: number; h: number } {
+  if (img instanceof HTMLImageElement) return { w: img.naturalWidth, h: img.naturalHeight };
+  if (img instanceof HTMLCanvasElement) return { w: img.width, h: img.height };
+  return { w: 0, h: 0 };
+}
+
 /** How far a worn villager's interim (the ordinary sprite) is drawn towards its faded copy. */
 const WORN_INTERIM_FADE = 0.35;
 

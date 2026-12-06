@@ -1,5 +1,5 @@
 import { TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, STROLLERS, LIVELINESS, AMBIENT_VOLUME, DAYS } from '../config';
-import type { GameState, Flower } from './game';
+import type { GameState } from './game';
 
 // Villager ids are left-to-right positions in villagers.jpg; the elderly fade first, the child last.
 export const WORN_ORDER: number[] = [6, 5, 4, 3, 7, 1, 2, 0];
@@ -9,10 +9,6 @@ const dayIndex = (day: number): number => Math.min(Math.max(Math.round(day), 1),
 export function colourLevel(s: GameState): number {
   const n = s.flowers.filter(f => f.pickedDay !== null && f.pickedDay < s.day).length;
   return Math.min(1, Math.max(0, 1 - Math.pow(n / TOTAL, FADE_CURVE)));
-}
-
-export function isGreyed(f: Flower): boolean {
-  return f.pickedDay !== null;
 }
 
 export function isRunDown(spot: { x: number; y: number }, s: GameState): boolean {

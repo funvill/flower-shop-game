@@ -7,7 +7,9 @@ import { blocked, FEET_HALF_WIDTH, FEET_DEPTH } from './movement';
 const NO_PLANT_PAD = 28, START_CLEARANCE = 70;
 const CART_PAD_SIDES = 40, CART_PAD_TOP = 90;
 // No flower beside her at the cart: its rectangle (base centre on the point) must stay clear of hers (base centre on the start), padded.
-const FLOWER_W = 50, FLOWER_H = 56, SELLER_W = 70, SELLER_H = 108, SELLER_PAD = 10;
+/** How tall a growing flower and she are drawn in the meadow, in game pixels. */
+export const FLOWER_H = 56, SELLER_H = 108;
+const FLOWER_W = 50, SELLER_W = 70, SELLER_PAD = 10;
 const ANCHOR_SEARCH = 180, ANCHOR_TRIES = 200, FILL_TRIES = 20000;
 
 /** Places exactly TOTAL flowers inside the town's planting bounds, the same for the same seed and map; first near every decay spot's anchor, then anywhere. */

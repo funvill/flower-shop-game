@@ -90,8 +90,8 @@ function cut(data, width, height, n) {
     const pocket = region([s]);
     let r = 0, g = 0, b = 0;
     for (const p of pocket) { const c = rgb(p); r += c[0]; g += c[1]; b += c[2]; }
-    const n = pocket.length;
-    if (g / n <= 60 && (r - g) / n >= 110 && (b - g) / n >= 110) for (const p of pocket) data[p * 4 + 3] = 0;
+    const size = pocket.length;
+    if (g / size <= 60 && (r - g) / size >= 110 && (b - g) / size >= 110) for (const p of pocket) data[p * 4 + 3] = 0;
   }
   const opaque = (x, y) => data[(y * width + x) * 4 + 3] !== 0;
   // JPEG blends the dark outline into the magenta, leaving a dark purple rim
@@ -162,6 +162,8 @@ for (const [file, ids, options] of SHEETS) {
   const src = join(SRC, file);
   if (!existsSync(src)) { console.log(`skip ${file}: not made yet`); continue; }
   if (options?.grid) {
+    const [cols, rows] = options.grid;
+    if (ids.length !== cols * rows) throw new Error(`${file}: a ${cols} x ${rows} grid has ${cols * rows} cells but ${ids.length} ids are named`);
     const { width, height } = await sharp(src).metadata();
     const cells = grid(width, height, options.grid, options.inset);
     for (let i = 0; i < ids.length; i++) await sharp(src).extract(cells[i]).png().toFile(join(ART, `${ids[i]}.png`));

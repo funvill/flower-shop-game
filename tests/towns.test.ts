@@ -1,5 +1,5 @@
 import { townMap, mirrorMap } from '../src/world/towns';
-import { placeFlowers } from '../src/world/placement';
+import { placeFlowers, FLOWER_H, SELLER_H } from '../src/world/placement';
 import { blocked, step } from '../src/world/movement';
 import { newGame, nextTown, finish } from '../src/state/game';
 import { W, TOWNS, FLOWER_SEED } from '../src/config';
@@ -9,8 +9,8 @@ for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   test('every decay spot anchor is within reach of a flower', () => { for (const s of m.decaySpots) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= 200)).toBe(true); });
   test('no flower stands beside her at the cart', () => {
     // Her standing rectangle (70 x 108, base centre on the start) padded by 10, against each flower's (50 x 56, base centre on the flower).
-    const sx0 = m.start.x - 35 - 10, sx1 = m.start.x + 35 + 10, sy0 = m.start.y - 108 - 10, sy1 = m.start.y + 10;
-    for (const x of f) expect(x.x + 25 > sx0 && x.x - 25 < sx1 && x.y > sy0 && x.y - 56 < sy1).toBe(false);
+    const sx0 = m.start.x - 35 - 10, sx1 = m.start.x + 35 + 10, sy0 = m.start.y - SELLER_H - 10, sy1 = m.start.y + 10;
+    for (const x of f) expect(x.x + 25 > sx0 && x.x - 25 < sx1 && x.y > sy0 && x.y - FLOWER_H < sy1).toBe(false);
   });
   test('she starts where she can stand, and the arrival ends at the cart', () => { expect(blocked(m.start.x, m.start.y, m)).toBe(false); expect(m.arrivalPath[m.arrivalPath.length - 1]).toEqual([m.cartSpot.x, m.cartSpot.y]); });
   test('a huge frame cannot carry her through the pond', () => {

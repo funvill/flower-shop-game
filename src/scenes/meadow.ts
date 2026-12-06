@@ -13,7 +13,8 @@ import type { Rect } from '../world/meadow';
 import { townMap, type TownMap } from '../world/towns';
 import { step, FEET_HALF_WIDTH, FEET_DEPTH } from '../world/movement';
 import { findPath, besideFlower } from '../world/path';
-import type { Art } from '../art/loader';
+import { FLOWER_H, SELLER_H } from '../world/placement';
+import { imageSize, type Art } from '../art/loader';
 import { drawFaded, drawSpriteFaded, type Patch } from '../render/fade';
 import { toGame, type Scene } from '../render/loop';
 import { createButterflies, type Wildlife } from '../life/wildlife';
@@ -39,7 +40,7 @@ type Mode =
   | { kind: 'arrival'; t: number; done: () => void }
   | { kind: 'hold'; t: number; done: () => void };
 
-const SELLER_H = 108, FLOWER_H = 56, CART_W = 150, CART_H = 135;
+const CART_W = 150, CART_H = 135;
 const WALK_FPS = 7, BOB = 5, SHADOW_RX = 26, SHADOW_RY = 8;
 const SWAY_RADIANS = 3 * Math.PI / 180;
 const HIT_HALF_WIDTH = 30, HIT_ABOVE = 62, HIT_BELOW = 12;   // a flower's clickable box around its base
@@ -57,17 +58,12 @@ const GATHERED_SLOTS: Point[] = [              // base centres
 ];
 const FLIGHT_SECONDS = 0.6, FLIGHT_ARC = 0.18;  // a pick's flight up to its place; the arc's rise, as a share of the distance
 const BUTTERFLY_SEED = 301;                  // plus the day
-const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, below the dialogue box
+const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, clear of the screen's edges and below the gathered flowers
 const STROLLER_H = 100, STROLLER_BOB = 3;    // drawn small: she is 108
 
 const DEBUG = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
 
-const size = (img: CanvasImageSource): { w: number; h: number } => {
-  if (img instanceof HTMLImageElement) return { w: img.naturalWidth, h: img.naturalHeight };
-  const c = img as HTMLCanvasElement;
-  return { w: c.width, h: c.height };
-};
-const scaledTo = (img: CanvasImageSource, h: number) => { const s = size(img); return { w: s.w * h / s.h, h }; };
+const scaledTo = (img: CanvasImageSource, h: number) => { const s = imageSize(img); return { w: s.w * h / s.h, h }; };
 
 function facing(dx: number, dy: number, was: Dir): Dir {
   if (!dx && !dy) return was;

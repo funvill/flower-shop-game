@@ -4,6 +4,7 @@
  * typing; a press once the whole line has been up for a moment moves on.
  */
 import { mumble } from '../audio/sound';
+import { imageSize } from '../art/loader';
 
 const TYPE_MS = 30;           // per character, as in the spike
 const MIN_READ_MS = 350;      // the whole line stays up at least this long (the box fades in over 0.4 s)
@@ -17,9 +18,6 @@ const HEAD_SHARE = 0.4;       // the top of a standing sprite that holds the hea
 const box = (): HTMLElement | null => document.getElementById('say');
 const words = (): HTMLElement | null => document.getElementById('say-text');
 
-const size = (img: CanvasImageSource): [number, number] =>
-  img instanceof HTMLImageElement ? [img.naturalWidth, img.naturalHeight] : [(img as HTMLCanvasElement).width, (img as HTMLCanvasElement).height];
-
 /** Draws the head of a standing sprite into the box's face, or hides the face when nobody is given. */
 function showFace(sprite?: CanvasImageSource): void {
   const c = document.getElementById('say-face') as HTMLCanvasElement | null;
@@ -27,7 +25,7 @@ function showFace(sprite?: CanvasImageSource): void {
   c.hidden = !sprite;
   const g = sprite ? c.getContext('2d') : null;
   if (!sprite || !g) return;
-  const [w, h] = size(sprite), side = Math.min(w, h * HEAD_SHARE);
+  const { w, h } = imageSize(sprite), side = Math.min(w, h * HEAD_SHARE);
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, c.width, c.height);
   g.drawImage(sprite, (w - side) / 2, 0, side, side, 0, 0, c.width, c.height);
