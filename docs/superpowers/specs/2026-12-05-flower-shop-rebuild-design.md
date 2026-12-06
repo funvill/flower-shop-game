@@ -640,11 +640,30 @@ meters, hints or explanations.
     butterflies of its colour. When the last flower of a type is
     picked, those butterflies rise and leave together. Tinted in code.
 
-13. **Yesterday's sound, minus one.** The ambience is layered:
-    birdsong, bees, a distant bell, children's voices, wind. One layer
-    drops out each day until only wind is left on day five. The tune
-    stays gentle throughout. Wind and bell are synthesised; the other
-    three need recordings the owner approves before any download.
+13. **A town made of sound** (owner's request). The soundtrack is
+    layers, each tied to a place or a person, mixed by where the
+    seller stands:
+    - **Everywhere:** birdsong (the dawn chorus loop already in the
+      game), and wind underneath.
+    - **By a person:** Tom's bad fiddle from his doorstep; Mary's
+      needles and humming; Lucy singing to her seedlings; a murmur of
+      talk where two people stand together; John's watch ticking, very
+      close.
+    - **By a place:** bees near the flowers and Peter's hives; water
+      at the pond; a cat somewhere behind the cottages; a distant bell.
+    Each layer is loudest at its source and fades with distance, so
+    walking the meadow changes what is heard. On day one everything
+    sounds at once and the town is loud with life. A layer stops for
+    good when its cause is gone: the fiddle the morning after Tom gives
+    it up, the needles after Mary's scarf, the bees when the flowers
+    near them are picked, talk when nobody is out, the cat with the
+    cats, birdsong thinning each day. On the fifth morning only wind
+    is left. The tune of the game itself stays gentle throughout.
+    Nothing is announced; sounds are simply missing.
+    *Needs:* wind, bell, ticking and bees can be synthesised in code.
+    Fiddle, murmur of voices, humming, a cat and water need recordings,
+    each public domain or CC0 and approved by the owner before any
+    download. Until a recording exists its layer is silent.
 
 14. **Lit windows at dusk.** The dusk fade holds for two seconds on the
     town with its windows lit warm. Fewer each evening; one on the
