@@ -32,11 +32,10 @@ const DECAY: [kind: string, w: number, h: number, label: string][] = [
   ['fence', 170, 50, 'broken fence'], ['pond', 240, 170, 'murky pond'], ['path', 80, 50, 'cracked path'],
   ['grass', 70, 50, 'weeds'],
 ];
-// What the villagers give her (src/story/script.ts): the fourteen small gifts and the eight treasured things.
+// What the villagers give her (src/story/script.ts): each person's one small gift, then their treasured thing.
 const GIFTS: [id: string, label: string][] = [
-  ['drawing', 'drawing'], ['whistle', 'penny whistle'], ['loaf', 'loaf'], ['apple', 'apple'], ['mittens', 'mittens'],
-  ['jam', 'jam'], ['bird', 'wooden bird'], ['painting', 'painting'], ['seedcake', 'seed cake'], ['honeycake', 'honey cake'],
-  ['stone', 'stone'], ['buns', 'buns'], ['daisychain', 'daisy chain'], ['candle', 'candle'],
+  ['invitation', 'invite'], ['sugar-rose', 'sugar rose'], ['apple', 'apple'], ['mittens', 'mittens'],
+  ['painting', 'painting'], ['paper-flower', 'paper flower'], ['candle', 'candle'], ['seeds', 'seeds'],
   ['kite', 'kite'], ['paintbox', 'paint box'], ['fiddle', 'fiddle'], ['honey', 'honey'], ['book', 'book'],
   ['watch', 'watch'], ['knitting', 'knitting'], ['ribbon', 'ribbon'],
 ];

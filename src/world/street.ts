@@ -55,14 +55,13 @@ export const STREET_SPOTS: StreetSpot[] = SPECS.map(([kind, x, y, w, h, stage], 
 
 /**
  * Where each gift she is given comes to rest, in the order they are given in a town: first on the
- * cart's counter under the shelf, then in front of the cart, then on the road to her right.
+ * cart's counter under the shelf, then in front of the cart and on the road to her right. A town gives sixteen.
  * A gift is drawn about 44 px across, centred on its place; none covers her or a shelf flower.
  */
 export const GIFT_SPOTS: { x: number; y: number }[] = [
   ...[0, 1, 2, 3, 4, 5].map(i => ({ x: 70 + i * 50, y: 422 })),
   ...[0, 1, 2, 3, 4].map(i => ({ x: 95 + i * 50, y: 472 })),
   ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ x: 70 + i * 50, y: 522 })),
-  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ x: 95 + i * 50, y: 572 })),
 ];
 
 /** The base centre of the heap of the earlier towns' gifts: on the road behind her, right of the cart. */

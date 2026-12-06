@@ -30,4 +30,5 @@ test('every gift in the script, and every treasured thing, has a picture', () =>
   const gifts = [...SCRIPT.flatMap(d => d.queue.map(t => t.gift)).filter((g): g is string => g !== null), ...SMALL_GIFTS, ...CAST.map(p => p.treasure)];
   for (const g of gifts) expect(ids.has(`gift-${g}`), g).toBe(true);
   expect(ids.has('gift-heap')).toBe(true);
+  expect(ASSETS.filter(a => a.id.startsWith('gift-') && a.id !== 'gift-heap')).toHaveLength(16);
 });

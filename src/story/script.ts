@@ -54,9 +54,9 @@ export interface DayScript {
   out: PersonId[];
 }
 
+/** One small gift with a purpose from each person, given before their treasured thing. */
 export const SMALL_GIFTS: string[] = [
-  'drawing', 'whistle', 'loaf', 'apple', 'mittens', 'jam', 'bird',
-  'painting', 'seedcake', 'honeycake', 'stone', 'buns', 'daisychain', 'candle',
+  'invitation', 'sugar-rose', 'apple', 'mittens', 'painting', 'paper-flower', 'candle', 'seeds',
 ];
 
 const T = (person: PersonId, line: string | null, gift: string | null): Turn =>
@@ -71,12 +71,12 @@ export const SCRIPT: DayScript[] = [
   // Day one
   {
     queue: [
-      T(0, 'A flower shop! Can I have one for my mum?', 'drawing'),
-      T(2, "One for my girl. We're to be married, did you hear?", 'whistle'),
-      T(7, "He told you, didn't he. He tells everyone.", 'loaf'),
+      T(0, 'A flower shop! Can I have one for my mum?', null),
+      T(2, "One for my girl. We're to be married, did you hear?", 'invitation'),
+      T(7, "He told you, didn't he. He tells everyone.", 'sugar-rose'),
       T(5, 'Margaret always liked the red ones. Thank you, my dear.', 'apple'),
       T(6, 'For the kitchen table. It does cheer a house.', 'mittens'),
-      T(4, 'My sister can\'t get out. This will be the meadow for her.', 'jam'),
+      T(4, 'My sister can\'t get out. This will be the meadow for her.', null),
       W(3, "I'm so sorry. That was the last of them.", "Oh, no harm. I'll come by tomorrow."),
       W(1, "I'm sorry. I've none left today.", "Then I'll paint your cart instead. It's lovely."),
     ],
@@ -95,12 +95,12 @@ export const SCRIPT: DayScript[] = [
   // Day two
   {
     queue: [
-      T(5, 'She had them by her all week. Another, if I may.', 'bird'),
+      T(5, 'She had them by her all week. Another, if I may.', null),
       T(1, "You kept one for me! I'll paint it tonight.", 'painting'),
-      T(4, 'Beth asked after you. She smiled, you know.', 'seedcake'),
-      T(3, "For my mother's window. She'll be so pleased.", 'honeycake'),
-      T(0, "Mine haven't come up yet. Can I have one of yours?", 'stone'),
-      T(7, "For my hair, to try it. Don't tell Tom.", 'buns'),
+      T(4, 'Beth asked after you. She smiled, you know.', 'paper-flower'),
+      T(3, "For my mother's window. She'll be so pleased.", 'candle'),
+      T(0, "Mine haven't come up yet. Can I have one of yours?", 'seeds'),
+      T(7, "For my hair, to try it. Don't tell Tom.", null),
       W(6, "I'm sorry, Mary. They've all gone.", "Never mind, dear. I'll put the kettle on instead."),
       W(2, "I'm sorry, Tom. Not one left.", "Tomorrow, then. She's worth the wait."),
     ],
@@ -118,9 +118,9 @@ export const SCRIPT: DayScript[] = [
       T(2, "I've no coin today. Take the fiddle. Please.", 'fiddle'),
       T(6, "It was for the baby. You have it. You've been so good.", 'knitting'),
       T(1, "I'd sooner have the flower than paint it.", 'paintbox'),
-      T(0, "Mine's the best one. But Mum likes yours too.", 'daisychain'),
-      T(7, 'Nearly the day. I want it to be perfect.', 'seedcake'),
-      T(3, 'Mother asks for you by name now.', 'candle'),
+      T(0, "Mine's the best one. But Mum likes yours too.", null),
+      T(7, 'Nearly the day. I want it to be perfect.', null),
+      T(3, 'Mother asks for you by name now.', null),
       W(5, "I'm so sorry, John.", "She'll understand. She always did."),
       W(4, "I'm sorry. I wish I had one.", "You're kind to wish it."),
     ],

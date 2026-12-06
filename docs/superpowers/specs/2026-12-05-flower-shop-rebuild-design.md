@@ -607,10 +607,12 @@ meters, hints or explanations.
 
 6. **Gifts for the flowers.** A villager who receives a flower gives
    something in return; it floats to the cart after the heart and stays
-   there. On days one and two the gifts are small made things: a loaf,
-   a jar of honey, a drawing. From day three, the first time each
-   person is served they give their treasured thing: the fiddle, the
-   kite, the book. Nobody remarks on it.
+   there. Each person gives two things in a town. First, on day one or
+   two, one small gift with a purpose: an invitation to the wedding, an
+   apple from the tree Margaret planted, a paper flower Beth folded.
+   Then, from day three, their treasured thing: the fiddle, the kite,
+   the book. Other times they are served they give nothing. Nobody
+   remarks on it.
 
 7. **What they lost.** After giving it, that person is never seen with
    their treasured thing again. The doorstep is silent, the child
@@ -711,8 +713,8 @@ picture, with no card and no button (agent's call).
 - Writing: each person's lines by day (shrinking to almost nothing by
   day five), their reason, the day-one speech bubbles, and Lucy's
   line. For the owner's wording pass.
-- Art, added to the waiting list: (10) eight treasured things and six
-  small gifts on one sheet; (11) window box, grave and child's patch,
+- Art, added to the waiting list: (10) eight treasured things and eight
+  small gifts; (11) window box, grave and child's patch,
   full and empty, with seedling and sprout; later, sprites of each
   person using their treasured thing. Placeholders with short labels
   until then; the treasured thing can be drawn beside the standing

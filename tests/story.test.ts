@@ -23,7 +23,7 @@ describe('the story as data', () => {
     expect(SCRIPT).toHaveLength(DAYS);
     for (const d of SCRIPT) expect(d.queue).toHaveLength(QUEUE);
     expect(CAST.map((p) => p.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(SMALL_GIFTS).toHaveLength(14);
+    expect(SMALL_GIFTS).toHaveLength(8);
   });
 
   it('queues every person exactly once each day', () => {
@@ -69,8 +69,23 @@ describe('the story as data', () => {
     expect(hasTreasure(3, 5, 2)).toBe(false);
   });
 
+  it('has each person give exactly two things in a town: one small gift, then their treasure', () => {
+    for (const p of CAST) {
+      const given: string[] = [];
+      for (const d of days) for (let i = 0; i < QUEUE; i++) {
+        const t = turnFor(d, i);
+        if (t.person === p.id && t.gift !== null) given.push(t.gift);
+      }
+      expect(given, p.name).toHaveLength(2);
+      expect(SMALL_GIFTS, p.name).toContain(given[0]);
+      expect(given[1], p.name).toBe(p.treasure);
+    }
+    expect(new Set(SCRIPT.flatMap((d) => d.queue.map((t) => t.gift)).filter((g) => g !== null && SMALL_GIFTS.includes(g))).size).toBe(8);
+  });
+
   it('lists gifts given so far', () => {
-    expect(giftsGiven(1, 6)).toHaveLength(6);
+    expect(giftsGiven(1, 6)).toHaveLength(4);
+    expect(giftsGiven(5, 8)).toHaveLength(16);
     expect(giftsGiven(1, 0)).toEqual([]);
     const all = giftsGiven(5, 8);
     for (const p of CAST) expect(all).toContain(p.treasure);

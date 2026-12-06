@@ -23,7 +23,7 @@ test('no flower on the shelf overlaps the seller', () => {
 const GIFT = { w: 44, h: 44 };
 const giftRect = (p: { x: number; y: number }) => rect(p.x, p.y + GIFT.h / 2, GIFT);
 test('there is a place on the cart for every gift a town gives', () => {
-  expect(GIFT_SPOTS.length).toBeGreaterThanOrEqual(22);
+  expect(GIFT_SPOTS.length).toBeGreaterThanOrEqual(16);
   expect(GIFT_SPOTS.length).toBeGreaterThanOrEqual(giftsGiven(DAYS, QUEUE).length);
 });
 test('no gift place covers the seller or a shelf flower', () => {

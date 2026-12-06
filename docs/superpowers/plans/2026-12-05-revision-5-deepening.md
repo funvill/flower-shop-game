@@ -36,7 +36,7 @@
 - **R5-7 The held last morning stays.** After the fifth evening she still stands a moment in the bare meadow before the book, as today.
 - **R5-8 Sound is positional in the meadow only.** At the cart the mix is that day's layers at an even level.
 - **R5-9 The script file and the game data are kept in step by a test**, not generated: every quoted line in `docs/01.script.md` must appear in `src/story/script.ts` and the reverse.
-- **R5-10 Small gifts are fourteen different things** as the script names them, plus the eight treasured things: twenty-two pictures, all placeholders for now.
+- **R5-10 Small gifts are eight different things**, one each with a purpose, as the script names them, plus the eight treasured things: 8 small gifts + 8 treasures = 16 pictures, all placeholders for now. Each person gives exactly two things in a town, the small one first.
 
 ## Review Focus
 
@@ -64,7 +64,7 @@
   - `interface Bubble { person: PersonId; to: PersonId | null; line: string; near: boolean /* said only when the seller comes close */ }`
   - `interface DayScript { queue: Turn[] /* length 8, in order; first 6 are served */; bubbles: Bubble[]; out: PersonId[] }`
   - `const SCRIPT: DayScript[]` (index day − 1), transcribed from `docs/01.script.md`; `out` per R5-5.
-  - `const SMALL_GIFTS: string[]` the fourteen ids: `drawing`, `whistle`, `loaf`, `apple`, `mittens`, `jam`, `bird`, `painting`, `seedcake`, `honeycake`, `stone`, `buns`, `daisychain`, `candle`. Day three's seed cake reuses `seedcake`.
+  - `const SMALL_GIFTS: string[]` the eight ids (owner change: one small gift per person, before their treasure): `invitation`, `sugar-rose`, `apple`, `mittens`, `painting`, `paper-flower`, `candle`, `seeds`.
 - Produces (`src/story/story.ts`, all pure):
   - `queueFor(day: number): PersonId[]`
   - `turnFor(day: number, place: number): Turn`
@@ -81,7 +81,7 @@
   - turns 0..5 have `apology === null`, turns 6..7 have an apology and `gift === null`;
   - each treasure is given exactly once, on days `{fiddle:3, knitting:3, paintbox:3, book:4, watch:4, ribbon:4, kite:5, honey:5}`, by its owner;
   - `hasTreasure(2, 3, 0)` is true and `hasTreasure(2, 3, 1)` is false (Tom is first on day three); `hasTreasure(2, 5, 0)` false;
-  - `giftsGiven(1, 6).length === 6`, `giftsGiven(5, 8)` has all eight treasures;
+  - `giftsGiven(1, 6).length === 4`, `giftsGiven(5, 8)` has all eight treasures;
   - every `line`, `apology` and bubble `line` is ≤ 60 characters and contains no digit;
   - no line matches `/because|your fault|flowers are gone|no flowers left in/i`;
   - day five turns 2, 3, 4 have `line === null`;
@@ -146,7 +146,7 @@
 - Consumes: `turnFor`, `giftsGiven`, `hasTreasure`, `CAST` (Task 1); `openShop(s)` (Task 2).
 - Produces:
   - `say(text: string, pitch: number, face?: CanvasImageSource, name?: string)`; `index.html` gains `<span id="say-name">` above the text inside `#say` (small caps, same colour as the text, no bar, no box). The box must not grow: with a name and a two-line message its top must stay below the villagers' feet (76 % of stage height plus shadow); shrink `#say-face` if needed.
-  - Manifest: `gift-<id>` for the fourteen small gifts and eight treasures (sprites 64×64, label = the thing's plain name, e.g. "fiddle"), no interim.
+  - Manifest: `gift-<id>` for the eight small gifts and eight treasures (sprites 64×64, label = the thing's plain name, e.g. "fiddle"), no interim.
   - `src/world/street.ts`: `GIFT_SPOTS: {x:number;y:number}[]` — at least 22 places on and around the cart that do not overlap the seller, the shelf flowers or each other (48 px apart), plus `HEAP = {x, y}` for R5-6.
 
 - [ ] **Step 1: Failing tests** in `tests/street.test.ts`: `GIFT_SPOTS` has ≥ 22 entries, none inside the seller's rectangle or a shelf flower's rectangle, pairwise ≥ 48 px apart, all on screen. In `tests/manifest.test.ts`: every gift id used in `SCRIPT` has a `gift-` asset.
@@ -245,6 +245,6 @@
   - `CLAUDE.md`: the words rule (names, meadow speech bubbles, reasons in the book, the line as the book's last page); the summary paragraph (eight named people; ends on them waving).
   - `docs/00.forbidden_features.md` 1.3, 2.2, 2.3, 2.4 and `docs/00.design_pillars.md` pillars 2, 7, 8: gifts are not a currency or a tally (nothing can be done with them and nothing counts them); the book may carry reasons but no totals; requests are specific to a person but any flower satisfies them; the ending is a picture, observational, with no summary. Leave the Golden Cut Rule and the four closing questions as they are.
   - `docs/00.game_design_document.md`: the cast, the trade, the ending.
-- [ ] **Step 2: Art prompts.** Add to `assets/generated/prompts.md`, as "to generate", one sheet of the eight treasured things, two sheets for the fourteen small gifts and the heap, and one sheet of props (grave stone, window box full and empty, patch in three stages, hole, lit window). Add the matching entries to `scripts/cut-sprites.mjs`. Renumber the waiting list and state its size against the weekly quota. Do not run the generator.
+- [ ] **Step 2: Art prompts.** Add to `assets/generated/prompts.md`, as "to generate", one sheet of the eight treasured things, one sheet for the eight small gifts and the heap, and one sheet of props (grave stone, window box full and empty, patch in three stages, hole, lit window). Add the matching entries to `scripts/cut-sprites.mjs`. Renumber the waiting list and state its size against the weekly quota. Do not run the generator.
 - [ ] **Step 3: Play-through on the built site** (`npm run build`, served from a sub-folder, no dev parameters): from the welcome screen, all five days of town one reading every line against `docs/01.script.md`; the book; the leaving shot; then towns two and three (played in full if time allows; if either is shortened, the report says exactly where and how); the final rest; a reload on the final rest. Confirm: no console errors, no digit on screen outside the about panel's version, no dev parameter has an effect, every request 200.
 - [ ] **Step 4:** Commit. Report what was played by hand, what was shortened, and everything that still waits on the owner (wording, art, recordings, listening).
