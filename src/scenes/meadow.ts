@@ -29,6 +29,8 @@ import { createPeople, type Villager } from '../life/people';
 import { greyCores } from '../world/posts';
 import { drawBubble } from '../ui/bubble';
 import { pluck } from '../audio/sound';
+import { tickLayers } from '../audio/layers';
+import { levelsFor } from '../story/sound';
 
 export interface Game {
   state: GameState; set(next: GameState): void; art: Art;
@@ -321,6 +323,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       butterflies.update(dt);
       people.update(mode.kind === 'arrival' ? 0 : dt, greyCores(game.state), pos);   // standing still, saying nothing, while the cart rolls in
       for (const f of flights) f.t += dt;
+      tickLayers(dt, () => levelsFor(game.state, map(), pos));   // the town as heard from where she stands
       if (game.state.phase === 'return' && mode.kind === 'free') {
         target = null;
         mode = { kind: 'returning', wait: RETURN_PAUSE, route: { path: findPath(pos, map().start, map()), stuck: 0 }, clock: 0 };

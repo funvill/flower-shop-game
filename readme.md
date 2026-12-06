@@ -90,3 +90,10 @@ Interims (an existing image shown instead):
 Sound:
 
 - `public/audio/ambient.mp3` is a 45-second birdsong loop that thins out day by day, cut from a public-domain dawn chorus recording on Wikimedia Commons; `public/audio/ambient.txt` beside it records its source and licence. Nobody has yet listened to it in the game. Run `npm run cut` after replacing it so `public/available.json` lists it.
+- The town's sound is in layers that live at places in the meadow and drop out as its life goes (`src/story/sound.ts`). The wind, the far-off bell, John's watch ticking and Peter's bees are made in code; nobody has yet listened to them in the game. Six layers wait on recordings and stay silent until their file is in `public/audio/` and listed in `public/available.json` (run `npm run cut`). Each must be public domain or CC0, approved by the owner before it is downloaded, and have a `.txt` beside it recording its source and licence, as `ambient.txt` does:
+  - `fiddle.mp3`: Tom practising a simple tune on his fiddle, outdoors, with mistakes; at his doorstep until he gives the fiddle away.
+  - `needles.mp3`: knitting needles clicking softly; Mary on her bench until she gives her knitting away.
+  - `singing.mp3`: a small girl singing to herself, wordless or nearly; Lucy at her patch on days one to three.
+  - `murmur.mp3`: two people talking quietly a little way off, no words to be made out; between each pair who talk that morning.
+  - `water.mp3`: still water lapping gently at a pond's edge; by the pond.
+  - `cat.mp3`: a cat now and then, a soft mew or a purr, somewhere behind the red cottage; while there are cats.

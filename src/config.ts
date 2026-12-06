@@ -42,3 +42,17 @@ export const WAVE_GAP = 40;           // no two of the eight wave from closer th
 export const REST_WALK_SPEED = 70;    // px a second: the eight coming out of their doors at the very end
 export const REST_STAGGER = 0.7;      // seconds between one of them coming out and the next
 export const REST_WAVE_ON = 3;        // seconds they keep waving once she has stopped and all eight are in place, before the picture stays
+// The town's sound, in layers that live at places in the meadow (src/story/sound.ts, src/audio/layers.ts).
+export const SOUND_REACH = {          // px from its place at which a layer can no longer be heard; full within a quarter of it
+  fiddle: 420, needles: 260, singing: 340, murmur: 300, ticking: 90, bees: 320, water: 380, cat: 360,
+};
+export const BEES_NEAR = 250;         // px round Peter's post: the bees stay while any flower stands this near
+export const CAT_BEHIND = 110;        // px above the red cottage's door: the cat, somewhere behind the cottage
+export const CART_SOUND = 0.5;        // at the cart every alive layer plays at this, wherever it lives
+export const SOUND_TICK = 0.1;        // seconds between one setting of the layers and the next (10 Hz)
+export const LAYER_FADE = 1.5;        // seconds a layer takes to cross-fade to a new level
+export const LAYER_LEVEL = {          // each layer's loudness at level 1, under the master gain; all well under the voices
+  birds: 0.4, wind: 0.05, bell: 0.035, ticking: 0.025, bees: 0.012,
+  fiddle: 0.3, needles: 0.25, singing: 0.3, murmur: 0.25, water: 0.25, cat: 0.2,
+};
+export const BELL_MIN = 40, BELL_MAX = 70;   // seconds between one far-off bell and the next

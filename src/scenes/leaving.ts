@@ -30,6 +30,8 @@ import {
   type Dir, type Item, type Point,
 } from '../render/meadow';
 import type { Game } from './meadow';
+import { tickLayers } from '../audio/layers';
+import { levelsFor } from '../story/sound';
 
 /** One of the eight: where they are, the way left to their place, how far they have come, and how long they have waved. */
 interface Waver { person: PersonId; x: number; y: number; route: Point[]; walked: number; out: number }
@@ -131,6 +133,7 @@ export function createLeaving(game: Game): Scene & {
     update(dt) {
       clock += dt;
       moving = false;
+      tickLayers(dt, () => levelsFor(game.state, map(), her));   // only the wind is left
       if (mode.kind === 'leave') updateLeave(mode, dt);
       else if (mode.kind === 'arrive') updateArrive(mode, dt);
       updateWavers(dt);

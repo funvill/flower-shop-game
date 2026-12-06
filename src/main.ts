@@ -20,8 +20,9 @@ import { dusk, darkNow } from './ui/overlays';
 import { sleep } from './ui/sleep';
 import { showWelcome } from './ui/welcome';
 import { mountAbout } from './ui/about';
-import { ambientVolume } from './state/rules';
-import { unlock, setAmbient } from './audio/sound';
+import { unlock } from './audio/sound';
+import { setLayers } from './audio/layers';
+import { levelsFor } from './story/sound';
 
 const DARK_PAUSE_MS = 1200;                  // between days, in the dark (from the spike's evening())
 const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served', 'played'];
@@ -125,7 +126,6 @@ async function start(canvas: HTMLCanvasElement) {
     if (state.phase !== 'evening') return;
     await dusk(true);
     game.set(nextMorning(state));
-    setAmbient(ambientVolume(game.state.day));
     scene = meadow;
     await sleep(DARK_PAUSE_MS);
     await dusk(false);
@@ -162,7 +162,6 @@ async function start(canvas: HTMLCanvasElement) {
   // The arrival in the next town, with no welcome; after the last town, the final rest.
   const moveOn = async () => {
     game.set(nextTown(state, flowersFor(nextTownIndex(state))));   // saved: a reload is mid-arrival, or at rest
-    setAmbient(ambientVolume(state.day));
     if (state.phase === 'rest') {
       scene = leaving;                       // the first town again, bare and grey; the eight wave her in, and it stays
       const parked = new Promise<void>(done => leaving.rest(done));
@@ -198,7 +197,7 @@ async function start(canvas: HTMLCanvasElement) {
   if (state.phase === 'evening') game.set(nextMorning(state));       // closed, then the page was left
   if (state.phase === 'arrival' && !fresh) game.set(arrive(state));   // the arrival was already under way
 
-  setAmbient(ambientVolume(state.day));       // heard once a press unlocks sound
+  setLayers(levelsFor(state, townMap(state.town), null));   // heard once a press unlocks sound; each scene keeps them up to date
   switch (state.phase) {
     case 'arrival':
       // Nothing moves until the welcome is pressed: the meadow as the arrival begins, drawn and not updated.

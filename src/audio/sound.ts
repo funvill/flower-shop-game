@@ -1,30 +1,18 @@
 /**
  * Every sound in the game. The villagers' mumble, the sale chime and the pick
  * pluck are synthesised, ported from the spike's tone(); the page turn is a
- * short burst of filtered noise. The ambient loop plays `audio/ambient.mp3`
- * only if `available.json` lists it, and asks for nothing otherwise.
+ * short burst of filtered noise. The town's layers (the birdsong, the wind and
+ * the rest) are in layers.ts, which builds them on this context once it is made.
  * Everything goes through one master gain, so mute silences all of it.
  * Nothing plays until `unlock()`, which browsers require a press for.
  */
-import { availableAudio } from '../art/loader';
-
-const AMBIENT_FILE = 'ambient.mp3';
-const AMBIENT_LEVEL = 0.4;          // the loop at full volume, under the voices
-const AMBIENT_FADE = 3;             // seconds to cross-fade to a new volume
-// The file is 45 s of sound that repeats, plus its first second again on the end. Looping a
-// 45 s stretch well inside it is exact to the sample, whatever padding the MP3 encoder added.
-const AMBIENT_LOOP_START = 0.5;
-const AMBIENT_LOOP_SECONDS = 45;
-
 const MUTE_KEY = 'flower-shop-sound-off';   // the player's choice, kept apart from the saved game
 
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = savedMute();
 const muteHeard: ((muted: boolean) => void)[] = [];
-let ambientWanted = 0;
-let ambientGain: GainNode | null = null;
-let ambientStarting = false;
+const readyHeard: ((ac: AudioContext, master: GainNode) => void)[] = [];
 let failed = false;                 // the audio context could not be made: no sound this visit
 
 /** The context and master gain, only while the context is running, so notes never pile up while it sleeps. */
@@ -58,7 +46,9 @@ export function unlock(): void {
       master = ac.createGain();
       master.gain.value = muted ? 0 : 1;
       master.connect(ac.destination);
-      void applyAmbient();
+      for (const ready of readyHeard.splice(0)) {
+        try { ready(ac, master); } catch { /* that part stays silent; the rest goes on */ }
+      }
     }
     if (ac.state !== 'running') ac.resume().catch(() => {});
   } catch {
@@ -101,41 +91,10 @@ export function pageTurn(): void {
   src.start(t); src.stop(t + dur);
 }
 
-/** The ambient loop's volume, 0 to 1; it cross-fades there over three seconds. */
-export function setAmbient(volume: number): void {
-  ambientWanted = Math.min(1, Math.max(0, volume));
-  void applyAmbient();
-}
-
-/** Starts the loop if its file is listed and sound is unlocked, then fades to the wanted volume. */
-async function applyAmbient(): Promise<void> {
-  if (!ac || !master) return;
-  try {
-    if (!ambientGain) {
-      if (ambientStarting) return;
-      ambientStarting = true;
-      const listed = (await availableAudio()).includes(AMBIENT_FILE);
-      if (!listed || !ac || !master) return;                // stays "starting": never asks again
-      const data = await (await fetch(`audio/${AMBIENT_FILE}`)).arrayBuffer();
-      const buffer = await ac.decodeAudioData(data);
-      if (!ac || !master) return;
-      const src = ac.createBufferSource();
-      src.buffer = buffer;
-      src.loop = true;
-      src.loopStart = AMBIENT_LOOP_START;
-      src.loopEnd = AMBIENT_LOOP_START + AMBIENT_LOOP_SECONDS;
-      ambientGain = ac.createGain();
-      ambientGain.gain.value = 0;
-      src.connect(ambientGain).connect(master);
-      src.start(0, AMBIENT_LOOP_START);                     // silent until the context runs; unlock() wakes it
-    }
-    const g = ambientGain.gain, now = ac.currentTime;
-    g.cancelScheduledValues(now);
-    g.setValueAtTime(g.value, now);
-    g.linearRampToValueAtTime(ambientWanted * AMBIENT_LEVEL, now + AMBIENT_FADE);
-  } catch {
-    // The loop could not be set up: the game goes on without it.
-  }
+/** `ready` is called once with the audio context and the master gain, when the first press makes them (at once if it already has). */
+export function onAudioReady(ready: (ac: AudioContext, master: GainNode) => void): void {
+  if (ac && master) ready(ac, master);
+  else readyHeard.push(ready);
 }
 
 /** Whether the player turned the sound off on an earlier visit. */

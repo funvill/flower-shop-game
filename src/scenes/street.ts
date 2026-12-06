@@ -24,6 +24,9 @@ import type { Game } from './meadow';
 import { createButterflies, createCats, type Wildlife } from '../life/wildlife';
 import { createGrass } from '../life/grass';
 import { chime } from '../audio/sound';
+import { tickLayers } from '../audio/layers';
+import { levelsFor } from '../story/sound';
+import { townMap } from '../world/towns';
 
 const CART_W = 420, CART_H = 380, SELLER_H = 250, FLOWER_H = 130;
 const PLACEHOLDER_CART_ALPHA = 0.55;
@@ -476,6 +479,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       butterflies.update(dt);
       cats.update(dt);
       grass.update(dt);
+      tickLayers(dt, () => levelsFor(game.state, townMap(game.state.town), null));   // at the cart: whatever is alive, from nowhere in particular
       for (const p of people) updatePerson(p, dt);
       for (const f of leavingFlowers) f.alpha = Math.max(0, f.alpha - dt * 2.5);
       if (flight && (flight.t += dt) >= FLIGHT_SECONDS) { flight = null; pending = null; }   // landed: drawn on the cart from now
