@@ -11,6 +11,8 @@ export interface TownMap {
   decaySpots: DecaySpot[]; occluders: Occluder[];
   cartSpot: { x: number; y: number }; cartSolid: Rect; start: { x: number; y: number };
   arrivalPath: [number, number][];
+  /** Waypoint lists on the paths and open grass that villagers stroll in the morning, back and forth. */
+  strollRoutes: [number, number][][];
 }
 
 const flipX = (x: number) => W - x;
@@ -31,6 +33,7 @@ export function mirrorMap(m: TownMap, background: string): TownMap {
     cartSolid: flipRect(m.cartSolid),
     start: flipPoint(m.start),
     arrivalPath: m.arrivalPath.map(([x, y]): [number, number] => [flipX(x), y]),
+    strollRoutes: m.strollRoutes.map(r => r.map(([x, y]): [number, number] => [flipX(x), y])),
   };
 }
 

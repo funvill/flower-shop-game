@@ -7,6 +7,11 @@ for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   const m = townMap(t), f = placeFlowers(5 + t, m);
   test('thirty flowers, none blocked, none on no-plant ground', () => { expect(f).toHaveLength(30); for (const x of f) { expect(blocked(x.x, x.y, m)).toBe(false); expect(m.noPlant.some(r => x.x > r[0] && x.x < r[2] && x.y > r[1] && x.y < r[3])).toBe(false); } });
   test('every decay spot anchor is within reach of a flower', () => { for (const s of m.decaySpots) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= 200)).toBe(true); });
+  test('no flower stands beside her at the cart', () => {
+    // Her standing rectangle (70 x 108, base centre on the start) padded by 10, against each flower's (50 x 56, base centre on the flower).
+    const sx0 = m.start.x - 35 - 10, sx1 = m.start.x + 35 + 10, sy0 = m.start.y - 108 - 10, sy1 = m.start.y + 10;
+    for (const x of f) expect(x.x + 25 > sx0 && x.x - 25 < sx1 && x.y > sy0 && x.y - 56 < sy1).toBe(false);
+  });
   test('she starts where she can stand, and the arrival ends at the cart', () => { expect(blocked(m.start.x, m.start.y, m)).toBe(false); expect(m.arrivalPath[m.arrivalPath.length - 1]).toEqual([m.cartSpot.x, m.cartSpot.y]); });
   test('a huge frame cannot carry her through the pond', () => {
     // Approach from the pond's open side: from the right heading left if she can stand there, else from the left heading right.
@@ -33,12 +38,12 @@ test('next town only after the ending, and it wraps', () => {
   const n = nextTown(e, fl()); expect([n.town, n.day, n.phase]).toEqual([0, 1, 'arrival']); expect(nextTown(n, fl())).toBe(n);
 });
 
-// Town 0's thirty flowers exactly as they were placed before towns existed (seed 5).
+// Town 0's thirty flowers exactly as placed (seed 5), since no flower may stand beside her at the cart (Task 18).
 const TOWN_0_LAYOUT = [
-  [209, 261], [567, 334], [955, 339], [1198, 349], [136, 319], [651, 655], [356, 602], [59, 518], [126, 663], [737, 593],
-  [1070, 643], [1223, 612], [412, 454], [731, 730], [1144, 689], [817, 748], [308, 748], [300, 340], [785, 505], [1233, 734],
-  [1049, 473], [587, 605], [1073, 746], [881, 658], [1014, 552], [1308, 434], [617, 727], [864, 517], [222, 609], [1088, 392],
+  [209, 261], [567, 334], [1158, 409], [1051, 384], [230, 349], [362, 680], [405, 345], [144, 705], [597, 646], [694, 562],
+  [794, 630], [1110, 508], [1206, 578], [1008, 599], [1269, 737], [1308, 434], [617, 727], [864, 517], [222, 609], [63, 585],
+  [952, 700], [1192, 322], [931, 566], [1050, 740], [822, 722], [455, 464], [1308, 321], [617, 426], [328, 577], [1153, 639],
 ];
-test('town 0 keeps the flower layout it had before towns', () => {
+test('town 0 keeps its pinned flower layout', () => {
   expect(placeFlowers(5, townMap(0))).toEqual(TOWN_0_LAYOUT.map(([x, y], id) => ({ id, x, y, type: id % 6, pickedDay: null })));
 });

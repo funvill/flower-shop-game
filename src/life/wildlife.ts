@@ -20,8 +20,15 @@ const FLAP_MIN = 6, FLAP_MAX = 9;            // wing beats a second
 const LOOP_MIN = 16, LOOP_MAX = 34;          // seconds for one slow loop
 const FLUTTER_X = 22, FLUTTER_Y = 9;         // the small quick wobble on top
 
-/** `count` butterflies on slow looping curves over `area`, each flapping between two frames. */
-export function createButterflies(count: number, seed: number, area: Area = WHOLE_SCENE): Wildlife {
+/** Circles butterflies keep out of (the meadow passes one per picked flower). */
+export type Avoid = () => { x: number; y: number; r: number }[];
+
+/**
+ * `count` butterflies on slow looping curves over `area`, each flapping between two frames.
+ * With `avoid`, they wander instead and keep out of its circles: see `createSteeringButterflies`.
+ */
+export function createButterflies(count: number, seed: number, area: Area = WHOLE_SCENE, avoid?: Avoid): Wildlife {
+  if (avoid) return createSteeringButterflies(count, seed, area, avoid);
   const random = rng(seed);
   const between = (a: number, b: number) => a + random() * (b - a);
   const flies = Array.from({ length: count }, () => {
@@ -44,6 +51,104 @@ export function createButterflies(count: number, seed: number, area: Area = WHOL
       for (const b of flies) {
         const x = b.cx + b.ax * Math.sin(b.fx * t + b.px) + FLUTTER_X * Math.sin(b.wobble * t + b.wp);
         const y = b.cy + b.ay * Math.sin(b.fy * t + b.py) + FLUTTER_Y * Math.sin(b.wobble * 2.3 * t + b.wp);
+        const id = `butterfly-${Math.floor(t * b.flap + b.fp) % 2}`, { w, h } = assetDef(id);
+        ctx.drawImage(art.get(id), x - w / 2, y - h / 2, w, h);
+      }
+    },
+  };
+}
+
+// Butterflies that keep to the colour: each wanders towards a spot of open (unavoided) ground, curving as it turns.
+const STEER_SPEED_MIN = 45, STEER_SPEED_MAX = 70;   // px a second
+const TURN = 2.4, TURN_INSIDE = 5;                  // radians a second; faster when it has strayed into a circle
+const DEEP = 30;                                    // px inside a circle past which pushing gives way to heading straight out
+const KEEP_OFF = 60, PUSH = 4;                      // px outside a circle (or inside the area's edge) where it starts to be pushed away, and how hard
+const CLEAR = 16;                                   // px kept between a butterfly and a circle's edge
+const ARRIVED = 30, TARGET_TRIES = 80;              // a target this close is reached; tries for a new one
+const RETARGET_MIN = 7, RETARGET_MAX = 14;          // seconds before it changes its mind anyway (never circles one spot for ever)
+const WANDER = 1.1, STEER_FLUTTER_X = 7, STEER_FLUTTER_Y = 4;
+const OFF_EDGE = 60;                                // px past the side of the screen where a leaving butterfly is gone
+
+/**
+ * `count` butterflies over `area` that stay out of the circles `avoid` returns (read every frame).
+ * One inside a circle, or heading into one, turns out of it; each picks its next spot on open
+ * ground, so as the circles spread they gather over what is left; with nowhere left, they fly off the nearer side.
+ */
+function createSteeringButterflies(count: number, seed: number, area: Area, avoid: Avoid): Wildlife {
+  const random = rng(seed);
+  const between = (a: number, b: number) => a + random() * (b - a);
+  const inside = (x: number, y: number, circles: ReturnType<Avoid>, pad = CLEAR) => circles.some(c => Math.hypot(x - c.x, y - c.y) < c.r + pad);
+  /** Whether the straight line from a to b keeps out of every circle. */
+  const clearLine = (a: { x: number; y: number }, b: { x: number; y: number }, circles: ReturnType<Avoid>) => {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 20);
+    for (let i = 1; i <= n; i++) if (inside(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, circles)) return false;
+    return true;
+  };
+  /** A spot of open ground in the area, one it can fly straight to from `from` if there is one; null when there is no open ground to be found. */
+  const openSpot = (circles: ReturnType<Avoid>, from?: { x: number; y: number }) => {
+    let fallback: { x: number; y: number } | null = null;
+    for (let i = 0; i < TARGET_TRIES; i++) {
+      const p = { x: between(area.x0, area.x1), y: between(area.y0, area.y1) };
+      if (inside(p.x, p.y, circles)) continue;
+      if (!from || clearLine(from, p, circles)) return p;
+      fallback ??= p;
+    }
+    return fallback;
+  };
+
+  const startCircles = avoid();
+  const flies = Array.from({ length: count }, () => {
+    const at = openSpot(startCircles);
+    return {
+      x: at ? at.x : -OFF_EDGE, y: at ? at.y : area.y0, gone: !at,   // with no colour left when the morning opens, it is already away
+      heading: between(0, 2 * Math.PI), speed: between(STEER_SPEED_MIN, STEER_SPEED_MAX),
+      target: openSpot(startCircles), retarget: between(RETARGET_MIN, RETARGET_MAX), leaving: false,
+      wp: between(0, 2 * Math.PI), wf: between(0.5, 0.9),
+      flap: between(FLAP_MIN, FLAP_MAX), fp: random(),
+    };
+  });
+  let t = 0;
+  return {
+    update(dt) {
+      if (dt <= 0) return;
+      t += dt;
+      const circles = avoid();
+      for (const b of flies) {
+        if (b.gone) continue;
+        b.retarget -= dt;
+        if (!b.leaving && (!b.target || b.retarget <= 0 || inside(b.target.x, b.target.y, circles) || Math.hypot(b.target.x - b.x, b.target.y - b.y) < ARRIVED)) {
+          b.target = openSpot(circles, b);
+          b.retarget = between(RETARGET_MIN, RETARGET_MAX);
+          if (!b.target) b.leaving = true;
+        }
+        const goal = b.leaving ? { x: b.x < W / 2 ? -2 * OFF_EDGE : W + 2 * OFF_EDGE, y: b.y } : b.target!;
+        // Towards the goal; out on the colour, also pushed off every circle and area edge it is near (harder the nearer), with a lazy wander.
+        const gd = Math.hypot(goal.x - b.x, goal.y - b.y) || 1;
+        let vx = (goal.x - b.x) / gd, vy = (goal.y - b.y) / gd, pushed = 0, turn = TURN;
+        if (inside(b.x, b.y, circles, -DEEP)) turn = TURN_INSIDE;   // well into the grey: straight for its spot of colour, turning hard
+        else if (!b.leaving) {
+          for (const c of circles) {
+            const d = Math.hypot(b.x - c.x, b.y - c.y) || 1, near = (c.r + CLEAR + KEEP_OFF - d) / KEEP_OFF;
+            if (near <= 0) continue;
+            const k = PUSH * near * near;
+            vx += (b.x - c.x) / d * k; vy += (b.y - c.y) / d * k; pushed += k;
+          }
+          const edge = (gap: number) => (gap < KEEP_OFF ? PUSH * ((KEEP_OFF - gap) / KEEP_OFF) ** 2 : 0);
+          vx += edge(b.x - area.x0) - edge(area.x1 - b.x); vy += edge(b.y - area.y0) - edge(area.y1 - b.y);
+        }
+        let want = Math.atan2(vy, vx);
+        if (!b.leaving && pushed === 0) want += Math.sin(t * b.wf + b.wp) * WANDER;
+        const diff = Math.atan2(Math.sin(want - b.heading), Math.cos(want - b.heading));
+        b.heading += Math.max(-turn * dt, Math.min(turn * dt, diff));
+        b.x += Math.cos(b.heading) * b.speed * dt;
+        b.y += Math.sin(b.heading) * b.speed * dt;
+        if (b.leaving && (b.x < -OFF_EDGE || b.x > W + OFF_EDGE)) b.gone = true;
+      }
+    },
+    draw(ctx, art) {
+      for (const b of flies) {
+        if (b.gone) continue;
+        const x = b.x + STEER_FLUTTER_X * Math.sin(2.1 * t + b.wp), y = b.y + STEER_FLUTTER_Y * Math.sin(4.8 * t + b.wp);
         const id = `butterfly-${Math.floor(t * b.flap + b.fp) % 2}`, { w, h } = assetDef(id);
         ctx.drawImage(art.get(id), x - w / 2, y - h / 2, w, h);
       }

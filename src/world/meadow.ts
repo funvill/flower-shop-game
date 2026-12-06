@@ -87,7 +87,7 @@ const SPECS: Spec[] = [
   ['window', 332, 107, 40, 36, 332, 236],   // red, gable
   ['window', 716, 93, 40, 36, 716, 236],    // blue, gable
   ['window', 640, 172, 40, 36, 640, 236],   // blue, left
-  ['window', 788, 172, 40, 36, 828, 236],   // blue, right (anchor nudged right, clear of the stem)
+  ['window', 788, 172, 40, 36, 740, 236],   // blue, right (anchor nudged left: the ground right of the cart is kept clear beside her)
   ['window', 1115, 98, 40, 36, 1115, 236],  // yellow, gable
   ['window', 1048, 177, 40, 36, 1048, 236], // yellow, left
   ['window', 1182, 177, 40, 36, 1182, 236], // yellow, right
@@ -137,11 +137,23 @@ const ARRIVAL_PATH: [number, number][] = [
   [490, 800], [492, 620], [505, 560], [560, 515], [650, 485], [700, 440], [CART_SPOT.x, CART_SPOT.y],
 ];
 
+/**
+ * Where villagers stroll, back and forth, pausing at each end. Door stops sit just below
+ * the wall base (feet at y 240); the third route starts beside the far left tree, behind its crown.
+ * All keep clear of the cart's road in (the lower path and the stem), so nobody is ever under the rolling cart.
+ */
+const STROLL_ROUTES: [number, number][][] = [
+  [[334, 240], [334, 268], [700, 268], [709, 240]],                         // red door, along the path to the blue door
+  [[709, 240], [709, 266], [1110, 266], [1110, 240]],                       // blue door to yellow door
+  [[100, 238], [200, 268], [372, 340], [372, 470]],                         // beside the far left tree, to the pond
+  [[1140, 290], [1120, 380], [1150, 480], [1260, 520], [1300, 700]],        // from the end of the path, past the big rock, down the grass
+];
+
 /** The first town, as painted. */
 export const TOWN_A: TownMap = {
   background: 'meadow',
   walkBounds: WALK_BOUNDS, plantBounds: PLANT_BOUNDS, solids: SOLIDS, noPlant: NO_PLANT,
   decaySpots: DECAY_SPOTS, occluders: OCCLUDERS,
   cartSpot: CART_SPOT, cartSolid: CART_SOLID, start: START,
-  arrivalPath: ARRIVAL_PATH,
+  arrivalPath: ARRIVAL_PATH, strollRoutes: STROLL_ROUTES,
 };

@@ -2,11 +2,13 @@
  * The morning: she walks the meadow and picks flowers. The ground greys around
  * every pick; spots near flowers picked on earlier days show their disrepair.
  * Also the arrival (the cart rolling in) and the held last morning. Everything
- * about the ground comes from the current town's map.
+ * about the ground comes from the current town's map. Villagers stroll the
+ * paths, butterflies keep to the colour, and each picked flower flies up to
+ * the top right, where the day's flowers gather.
  */
-import { W, H, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED } from '../config';
+import { W, H, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE } from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
-import { butterflyCount, colourLevel, isRunDown } from '../state/rules';
+import { butterflyCount, colourLevel, isRunDown, isWorn } from '../state/rules';
 import type { Rect } from '../world/meadow';
 import { townMap, type TownMap } from '../world/towns';
 import { blocked, step, FEET_HALF_WIDTH, FEET_DEPTH } from '../world/movement';
@@ -14,6 +16,8 @@ import type { Art } from '../art/loader';
 import { drawFaded, drawSpriteFaded, type Patch } from '../render/fade';
 import { toGame, type Scene } from '../render/loop';
 import { createButterflies, type Wildlife } from '../life/wildlife';
+import { createStrollers, type Stroller } from '../life/strollers';
+import { assetDef } from '../art/manifest';
 import { pluck } from '../audio/sound';
 
 export interface Game {
@@ -40,19 +44,23 @@ const SWAY_RADIANS = 3 * Math.PI / 180;
 const HIT_HALF_WIDTH = 30, HIT_ABOVE = 62, HIT_BELOW = 12;   // a flower's clickable box around its base
 const BESIDE_FLOWER = { dx: 26, dy: 8 };
 const STUCK_SECONDS = 0.4, STUCK_SHARE = 0.3;
-const RETURN_PAUSE = 0.5, RETURN_GIVE_UP = 20;
+const RETURN_PAUSE = 0.5, RETURN_GIVE_UP = 20;   // she also waits for the last flower to land
 const ARRIVAL_TRAVEL = 10, ARRIVAL_PARKED = 10.6, ARRIVAL_UNFOLD = 11.3, ARRIVAL_TOTAL = 12.3;   // parked, awning unfolded, she steps away
 /** Where she walks beside the cart during the arrival; she ends on the town's start. */
 const besideCart = (m: TownMap) => ({ dx: m.start.x - m.cartSpot.x, dy: m.start.y - m.cartSpot.y });
 const HOLD_SECONDS = 6;
-const BASKET_HEAD_H = 72, BASKET_HEAD_CUT = 0.52;
-const BASKET_SLOTS: Point[] = [
-  { x: 1274, y: 754 }, { x: 1310, y: 757 }, { x: 1346, y: 754 },   // the corner, clear of the nearest meadow flower
-  { x: 1292, y: 728 }, { x: 1328, y: 728 }, { x: 1310, y: 702 },
+// The day's picked flowers gather at the top right, left of the "i" button's corner: a back row, then a front row.
+const GATHERED_H = 40;                         // a gathered flower's height, smaller than one growing (FLOWER_H)
+const GATHERED_SLOTS: Point[] = [              // base centres
+  { x: 1196, y: 64 }, { x: 1230, y: 64 }, { x: 1264, y: 64 },
+  { x: 1213, y: 92 }, { x: 1247, y: 92 }, { x: 1281, y: 92 },
 ];
+const FLIGHT_SECONDS = 0.6, FLIGHT_ARC = 0.18;  // a pick's flight up to its place; the arc's rise, as a share of the distance
 const PATH_CELL = 12;
 const BUTTERFLY_SEED = 301;                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, below the dialogue box
+const STROLLER_SEED = 401;                   // plus the day
+const STROLLER_H = 100, STROLLER_BOB = 3;    // drawn small: she is 108
 
 const DEBUG = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
 
@@ -187,15 +195,23 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   let boundCanvas: HTMLCanvasElement | null = null, hover: Point | null = null, cursor = '';
 
-  // Today's butterflies, rebuilt when the day changes.
-  let wildDay = 0, butterflies: Wildlife = createButterflies(0, 0);
+  // Today's butterflies and strollers, rebuilt when the town or the day changes.
+  // The butterflies keep out of the grey around every picked flower, today's included.
+  const greyCircles = () => game.state.flowers.filter(f => f.pickedDay !== null).map(f => ({ x: f.x, y: f.y, r: PATCH_RADIUS }));
+  let wildKey = '', butterflies: Wildlife = createButterflies(0, 0);
+  let strollers: { update(dt: number): void; list(): Stroller[] } = { update() {}, list: () => [] };
   const wildlifeForToday = () => {
-    const day = game.state.day;
-    if (day === wildDay) return;
-    wildDay = day;
-    butterflies = createButterflies(butterflyCount(day), BUTTERFLY_SEED + day, BUTTERFLY_AREA);
+    const { day, town } = game.state, key = `${town}|${day}`;
+    if (key === wildKey) return;
+    wildKey = key;
+    butterflies = createButterflies(butterflyCount(day), BUTTERFLY_SEED + day, BUTTERFLY_AREA, greyCircles);
+    strollers = createStrollers(day, map(), STROLLER_SEED + day);
   };
   wildlifeForToday();
+
+  /** Today's picks on their way up to the top right: which gathered place, from where, and for how long so far. */
+  let flights: { slot: number; type: number; from: Point; t: number }[] = [];
+  const landing = () => flights.some(f => f.t < FLIGHT_SECONDS);
 
   const interactive = () => mode.kind === 'free' && game.state.phase === 'morning' && !game.locked();
 
@@ -213,6 +229,8 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     const before = game.state, next = pick(before, id);
     if (next === before) return;
     pickedAt.set(id, game.time());
+    const f = before.flowers.find(x => x.id === id)!;
+    flights.push({ slot: next.basket.length - 1, type: f.type, from: { x: f.x, y: f.y }, t: 0 });
     game.set(next);
     pluck();
   };
@@ -299,33 +317,61 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     return { img, x: Math.round(pos.x - w / 2), y: Math.round(pos.y - h + 4 - bob), w: Math.round(w), h };
   };
 
-  /** Her, then whatever she is behind redrawn over her from the ground canvas. */
-  const drawSeller = (ctx: CanvasRenderingContext2D) => {
-    const r = sellerRect();
-    ctx.fillStyle = 'rgba(0,0,0,0.2)';
-    ctx.beginPath(); ctx.ellipse(pos.x, pos.y, SHADOW_RX, SHADOW_RY, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.drawImage(r.img, r.x, r.y, r.w, r.h);
+  /** Redraws, from the ground canvas, whatever stands in front of someone whose sprite is `r` and whose feet are at `feetY`. */
+  const drawOccludersOver = (ctx: CanvasRenderingContext2D, r: { x: number; y: number; w: number; h: number }, feetY: number) => {
     for (const o of map().occluders) {
-      if (o.baseY <= pos.y) continue;
+      if (o.baseY <= feetY) continue;
       const xs = o.poly.map(p => p[0]), ys = o.poly.map(p => p[1]);
       if (Math.max(...xs) < r.x || Math.min(...xs) > r.x + r.w || Math.max(...ys) < r.y || Math.min(...ys) > r.y + r.h) continue;
       ctx.save();
-      ctx.beginPath(); ctx.rect(r.x, r.y, r.w, pos.y + SHADOW_RY - r.y); ctx.clip();   // down to the bottom of her shadow
+      ctx.beginPath(); ctx.rect(r.x, r.y, r.w, feetY + SHADOW_RY - r.y); ctx.clip();   // down to the bottom of the shadow
       ctx.beginPath(); o.poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
       ctx.drawImage(ground, 0, 0);
       ctx.restore();
     }
   };
 
+  /** Her, then whatever she is behind redrawn over her. */
+  const drawSeller = (ctx: CanvasRenderingContext2D) => {
+    const r = sellerRect();
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath(); ctx.ellipse(pos.x, pos.y, SHADOW_RX, SHADOW_RY, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(r.img, r.x, r.y, r.w, r.h);
+    drawOccludersOver(ctx, r, pos.y);
+  };
+
+  /** A strolling villager, small, faded as the villagers fade, then whatever they are behind. */
+  const drawStroller = (ctx: CanvasRenderingContext2D, p: Stroller, i: number, t: number, amount: number) => {
+    const day = game.state.day, id = isWorn(p.villager, day) ? `villager-worn-${p.villager}` : `villager-${p.villager}`;
+    const def = assetDef(`villager-${p.villager}`), w = Math.round(def.w * STROLLER_H / def.h);
+    const bob = p.moving ? (Math.floor(t * WALK_FPS + i * 0.5) % 2) * STROLLER_BOB : 0;
+    const r = { x: Math.round(p.x - w / 2), y: Math.round(p.y - STROLLER_H + 4 - bob), w, h: STROLLER_H };
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, SHADOW_RX * 0.8, SHADOW_RY * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    drawSpriteFaded(ctx, game.art.get(id), game.art.faded(id), amount, r.x, r.y, r.w, r.h);
+    drawOccludersOver(ctx, r, p.y);
+  };
+
   const drawCart = (ctx: CanvasRenderingContext2D) => {
     ctx.drawImage(game.art.get(cart.id), cart.x - CART_W / 2, cart.y - CART_H, CART_W, CART_H);
   };
 
-  const drawBasket = (ctx: CanvasRenderingContext2D) => {
-    game.state.basket.slice(0, BASKET_SLOTS.length).forEach((type, i) => {
-      const img = game.art.get(`flower-${type}`), s = size(img), { w, h } = scaledTo(img, BASKET_HEAD_H);
-      const cut = h * BASKET_HEAD_CUT, slot = BASKET_SLOTS[i];
-      ctx.drawImage(img, 0, 0, s.w, s.h * BASKET_HEAD_CUT, slot.x - w / 2, slot.y - cut, w, cut);
+  /** The day's flowers gathered at the top right; one just picked flies there from the ground on a slight arc, shrinking. */
+  const drawGathered = (ctx: CanvasRenderingContext2D) => {
+    game.state.basket.slice(0, GATHERED_SLOTS.length).forEach((type, i) => {
+      const img = game.art.get(`flower-${type}`), slot = GATHERED_SLOTS[i];
+      const flight = flights.find(f => f.slot === i && f.t < FLIGHT_SECONDS);
+      let x = slot.x, y = slot.y, h = GATHERED_H;
+      if (flight) {
+        const u = flight.t / FLIGHT_SECONDS, e = u * u * (3 - 2 * u), a = flight.from;   // eased in and out
+        const lift = Math.hypot(slot.x - a.x, slot.y - a.y) * FLIGHT_ARC;
+        const cx = (a.x + slot.x) / 2, cy = (a.y + slot.y) / 2 - lift;                 // the arc's control point, above the straight line
+        x = (1 - e) * (1 - e) * a.x + 2 * (1 - e) * e * cx + e * e * slot.x;
+        y = (1 - e) * (1 - e) * a.y + 2 * (1 - e) * e * cy + e * e * slot.y;
+        h = FLOWER_H + (GATHERED_H - FLOWER_H) * e;
+      }
+      const { w } = scaledTo(img, h);
+      ctx.drawImage(img, x - w / 2, y - h, w, h);
     });
   };
 
@@ -379,7 +425,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   const updateReturning = (m: Extract<Mode, { kind: 'returning' }>, dt: number) => {
     m.clock += dt;
-    if (m.wait > 0) { m.wait -= dt; return; }
+    if (m.wait > 0 || landing()) { m.wait -= dt; return; }
     const { start } = map();
     if (m.clock > RETURN_GIVE_UP) { pos.x = start.x; pos.y = start.y; m.route.path = []; }   // never leave the day hanging
     if (!follow(m.route, dt)) return;
@@ -418,12 +464,15 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       cart = { x: m.cartSpot.x, y: m.cartSpot.y, id: 'cart-open' };
       mode = { kind: 'free' };
       pickedAt.clear();
+      flights = [];
       groundKey = '';
     },
 
     update(dt) {
       moving = false;
       butterflies.update(dt);
+      strollers.update(dt);
+      for (const f of flights) f.t += dt;
       if (game.state.phase === 'return' && mode.kind === 'free') {
         target = null;
         mode = { kind: 'returning', wait: RETURN_PAUSE, route: { path: findPath(pos, map().start, map()), stuck: 0 }, clock: 0 };
@@ -447,9 +496,11 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       for (const f of game.state.flowers) if (f.pickedDay === null) items.push({ y: f.y, draw: () => drawFlower(ctx, f, t) });
       items.push({ y: cart.y, draw: () => drawCart(ctx) });
       items.push({ y: pos.y, draw: () => drawSeller(ctx) });
+      const faded = (1 - colourLevel(game.state)) * PEOPLE_FADE;
+      strollers.list().forEach((p, i) => items.push({ y: p.y, draw: () => drawStroller(ctx, p, i, t, faded) }));
       items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
       butterflies.draw(ctx, game.art);
-      drawBasket(ctx);
+      drawGathered(ctx);
       if (DEBUG) drawDebug(ctx);
       setCursor(ctx.canvas);
     },

@@ -6,6 +6,8 @@ import { blocked, FEET_HALF_WIDTH, FEET_DEPTH } from './movement';
 
 const NO_PLANT_PAD = 28, START_CLEARANCE = 70;
 const CART_PAD_SIDES = 40, CART_PAD_TOP = 90;
+// No flower beside her at the cart: its rectangle (base centre on the point) must stay clear of hers (base centre on the start), padded.
+const FLOWER_W = 50, FLOWER_H = 56, SELLER_W = 70, SELLER_H = 108, SELLER_PAD = 10;
 const ANCHOR_SEARCH = 180, ANCHOR_TRIES = 200, FILL_TRIES = 20000;
 
 /** Places exactly TOTAL flowers inside the town's planting bounds, the same for the same seed and map; first near every decay spot's anchor, then anywhere. */
@@ -15,11 +17,15 @@ export function placeFlowers(seed: number, map: TownMap): Flower[] {
   const [bx0, by0, bx1, by1] = map.plantBounds;
   const { cartSolid, start } = map;
 
+  const besideHer = (x: number, y: number) =>
+    x + FLOWER_W / 2 > start.x - SELLER_W / 2 - SELLER_PAD && x - FLOWER_W / 2 < start.x + SELLER_W / 2 + SELLER_PAD &&
+    y > start.y - SELLER_H - SELLER_PAD && y - FLOWER_H < start.y + SELLER_PAD;
+
   const valid = (x: number, y: number) =>
     x - FEET_HALF_WIDTH >= bx0 && x + FEET_HALF_WIDTH <= bx1 && y - FEET_DEPTH >= by0 && y <= by1 &&
     !blocked(x, y, map) &&
     !map.noPlant.some(r => x > r[0] - NO_PLANT_PAD && x < r[2] + NO_PLANT_PAD && y > r[1] - NO_PLANT_PAD && y < r[3] + NO_PLANT_PAD) &&
-    Math.hypot(x - start.x, y - start.y) >= START_CLEARANCE &&
+    Math.hypot(x - start.x, y - start.y) >= START_CLEARANCE && !besideHer(x, y) &&
     !(x > cartSolid[0] - CART_PAD_SIDES && x < cartSolid[2] + CART_PAD_SIDES && y > cartSolid[1] - CART_PAD_TOP && y < cartSolid[3] + CART_PAD_SIDES) &&
     points.every(p => Math.hypot(p.x - x, p.y - y) >= FLOWER_SPACING);
 
