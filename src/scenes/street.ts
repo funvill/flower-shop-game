@@ -7,7 +7,7 @@
  */
 import { W, H, PER_DAY, PEOPLE_FADE, VILLAGER_SPEED } from '../config';
 import { openShop, serveNext, closeShop } from '../state/game';
-import { butterflyCount, catPresent, colourLevel, isWorn, liveliness, streetStage } from '../state/rules';
+import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, streetStage } from '../state/rules';
 import { shuffle } from '../rng';
 import { VILLAGERS } from '../content/names';
 import { linesForDay } from '../content/lines';
@@ -17,7 +17,8 @@ import { drawFaded, drawSpriteFaded } from '../render/fade';
 import type { Scene } from '../render/loop';
 import { say, advance } from '../ui/dialogue';
 import type { Game } from './meadow';
-import { createButterflies, createCat, type Wildlife } from '../life/wildlife';
+import { createButterflies, createCats, type Wildlife } from '../life/wildlife';
+import { createGrass } from '../life/grass';
 import { chime } from '../audio/sound';
 
 const CART_W = 420, CART_H = 380, SELLER_H = 250, FLOWER_H = 130;
@@ -80,7 +81,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   let waiters: { ready: () => boolean; resolve: () => void }[] = [];
   let clock = 0, run = 0, closed = false, cursorSet = false;
   let speaking = false, lean = 0;                             // she is apologising; how far she leans, 0 to 1
-  let wildDay = 0, butterflies: Wildlife = createButterflies(0, 0), cat: Wildlife = createCat(false);
+  let wildDay = 0, butterflies: Wildlife = createButterflies(0, 0), cats: Wildlife = createCats(0), grass = createGrass(0);
 
   const backdrop = document.createElement('canvas');
   backdrop.width = W; backdrop.height = H;
@@ -169,7 +170,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       p.fidget.t += dt;
       if (p.fidget.t >= FIDGET_SECONDS[p.fidget.kind]) p.fidget = null;
     }
-    const still = !p.walking && p.happy <= 0, side = (): 1 | -1 => (Math.random() < 0.5 ? 1 : -1);
+    const still = !p.walking && p.happy <= 0 && p.sad <= 0, side = (): 1 | -1 => (Math.random() < 0.5 ? 1 : -1);
     // The hop keeps its own beat: it cuts short a toe bounce or a lean rather than wait for it.
     if ((p.nextHop -= dt) <= 0) {
       p.nextHop = secondsTo(p.v, HOP_MIN, HOP_MAX);
@@ -308,7 +309,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       if (game.state.day !== wildDay) {
         wildDay = game.state.day;
         butterflies = createButterflies(butterflyCount(wildDay), BUTTERFLY_SEED + wildDay, BUTTERFLY_AREA);
-        cat = createCat(catPresent(wildDay));
+        cats = createCats(catCount(wildDay));
+        grass = createGrass(grassSway(wildDay));
       }
       let s = game.state, fresh = false;
       if (s.queue.length === 0) {
@@ -325,7 +327,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     update(dt) {
       clock += dt;
       butterflies.update(dt);
-      cat.update(dt);
+      cats.update(dt);
+      grass.update(dt);
       for (const p of people) updatePerson(p, dt);
       for (const f of leavingFlowers) f.alpha = Math.max(0, f.alpha - dt * 2.5);
       lean += ((speaking ? 1 : 0) - lean) * Math.min(1, dt * SPEAK_EASE);
@@ -338,7 +341,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       const t = game.time(), amount = (1 - colourLevel(game.state)) * PEOPLE_FADE;
       composeBackdrop();
       ctx.drawImage(backdrop, 0, 0);
-      cat.draw(ctx, game.art);                                 // behind the cart and the queue
+      grass.draw(ctx, backdrop);                               // part of the picture: under everyone who walks through it
+      cats.draw(ctx, game.art);                                // behind the cart and the queue
       drawSeller(ctx, t);
       drawCart(ctx);
       drawShelf(ctx);

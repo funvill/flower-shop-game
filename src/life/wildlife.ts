@@ -1,8 +1,9 @@
 /**
  * The small life that leaves the village first: butterflies drifting over
- * both scenes, and a cat on the street that walks the far edge of the road,
- * sits a while, and walks on. Always drawn in full colour; on later days there
- * are fewer, then none (`butterflyCount`, `catPresent` in state/rules.ts).
+ * both scenes, and cats on the street along the far edge of the road: two
+ * that chase and tumble and take turns, or one that walks, sits a while, and
+ * walks on. Always drawn in full colour; on later days there are fewer, then
+ * none (`butterflyCount`, `catCount` in state/rules.ts).
  */
 import { W } from '../config';
 import { rng } from '../rng';
@@ -50,19 +51,41 @@ export function createButterflies(count: number, seed: number, area: Area = WHOL
   };
 }
 
-// The cat's lane: the far edge of the road, behind the queue's heads, right of the cart.
-const CAT_Y = 335;                           // its feet
+// The cats' lane: the far edge of the road, behind the queue's heads, right of the cart.
+const CAT_Y = 335;                           // their feet
 const CAT_SPEED = 55, CAT_FPS = 5;
 const CAT_ENTER_X = W + 60, CAT_EXIT_X = -60;
 const SIT_X_MIN = 600, SIT_X_MAX = 1250, SIT_MIN = 6, SIT_MAX = 12;
 const AWAY_MIN = 8, AWAY_MAX = 16;           // off screen between visits
 
-type CatState = { kind: 'walk'; sitAt: number | null } | { kind: 'sit'; left: number } | { kind: 'away'; left: number };
+// Two cats at play: one runs, the other gives chase a beat later and catches up; they tumble, sit, and swap.
+const PLAY_X_MIN = 640, PLAY_X_MAX = 1300;   // clear of the cart and her, and of the screen's edges
+const RUN_SPEED = 80, CHASE_SPEED = 125, RUN_FPS = 9;
+const DELAY_MIN = 0.7, DELAY_MAX = 1.8;       // how long the chaser watches before it gives chase
+const CATCH_GAP = 30, APART = 76;            // they tumble when this close, and roll this far apart
+const MIN_RUN = 260;                         // the room a runner wants ahead of it
+const TUMBLE_SECONDS = 0.6, TUMBLE_HOP = 18, REST_MIN = 1, REST_MAX = 2;
 
-/** The street cat, if `present`: walks in from the right along the road's far edge, sits 6 to 12 s, walks off left, comes back later. */
-export function createCat(present: boolean): Wildlife {
-  if (!present) return { update() {}, draw() {} };
-  const between = (a: number, b: number) => a + Math.random() * (b - a);
+type CatState = { kind: 'walk'; sitAt: number | null } | { kind: 'sit'; left: number } | { kind: 'away'; left: number };
+type Facing = 1 | -1;
+
+const between = (a: number, b: number) => a + Math.random() * (b - a);
+
+/** Draws a cat sprite with its feet at (x, CAT_Y - lift). The art faces right; a placeholder is never flipped (no backwards label). */
+function drawCat(ctx: CanvasRenderingContext2D, art: Art, id: string, x: number, facing: Facing, lift = 0): void {
+  const { w, h } = assetDef(id);
+  const img = facing < 0 && !art.isPlaceholder(id) ? art.mirrored(id) : art.get(id);
+  ctx.drawImage(img, x - w / 2, CAT_Y - h - lift, w, h);
+}
+
+/** The street's cats: none, one that strolls and sits (`count` 1), or two that play (`count` 2). */
+export function createCats(count: number): Wildlife {
+  if (count <= 0) return { update() {}, draw() {} };
+  return count === 1 ? createStrollingCat() : createPlayingCats();
+}
+
+/** The single cat: walks in from the right along the road's far edge, sits 6 to 12 s, walks off left, comes back later. */
+function createStrollingCat(): Wildlife {
   // It is already strolling somewhere on the road when the scene opens.
   let x = between(SIT_X_MIN + 100, W - 60), walkT = 0;
   let state: CatState = { kind: 'walk', sitAt: Math.random() < 0.6 ? between(SIT_X_MIN, Math.min(SIT_X_MAX, x)) : null };
@@ -79,8 +102,70 @@ export function createCat(present: boolean): Wildlife {
     },
     draw(ctx, art) {
       if (state.kind === 'away') return;
-      const id = state.kind === 'sit' ? 'cat-sit' : `cat-walk-${Math.floor(walkT * CAT_FPS) % 2}`, { w, h } = assetDef(id);
-      ctx.drawImage(art.get(id), x - w / 2, CAT_Y - h, w, h);
+      drawCat(ctx, art, state.kind === 'sit' ? 'cat-sit' : `cat-walk-${Math.floor(walkT * CAT_FPS) % 2}`, x, -1);
+    },
+  };
+}
+
+type Play =
+  | { kind: 'chase'; t: number; delay: number; ahead: boolean }   // t: seconds since the runner set off; ahead: it has pulled clear
+  | { kind: 'tumble'; t: number; mid: number; low: number } // low: the cat that rolls to the left
+  | { kind: 'rest'; left: number };
+
+/** Two cats taking turns: the runner sets off, the chaser follows, they close, tumble, sit a second or two, and the other one runs. */
+function createPlayingCats(): Wildlife {
+  const cats = [0, 1].map(() => ({ x: 0, facing: 1 as Facing, runT: 0 }));
+  let runner = Math.random() < 0.5 ? 0 : 1, dir: Facing = 1;
+  let play: Play = { kind: 'chase', t: 0, delay: 0, ahead: true };   // already mid-chase when the scene opens
+  const clamp = (x: number) => Math.min(PLAY_X_MAX, Math.max(PLAY_X_MIN, x));
+
+  /** The runner heads away from the other cat, unless the lane runs out that way first; then it doubles back past. */
+  const setOff = (from: number, away: Facing) => {
+    const room = away > 0 ? PLAY_X_MAX - from : from - PLAY_X_MIN;
+    dir = room >= MIN_RUN ? away : (-away as Facing);
+    for (const c of cats) c.facing = dir;
+  };
+  {
+    const start = between(PLAY_X_MIN + MIN_RUN, PLAY_X_MAX - MIN_RUN);
+    setOff(start, Math.random() < 0.5 ? 1 : -1);
+    cats[runner].x = start;
+    cats[1 - runner].x = clamp(start - dir * APART * 1.5);
+  }
+
+  return {
+    update(dt) {
+      const r = cats[runner], c = cats[1 - runner];
+      if (play.kind === 'chase') {
+        play.t += dt;
+        r.x = clamp(r.x + dir * RUN_SPEED * dt); r.runT += dt;
+        if (play.t >= play.delay) { c.x = clamp(c.x + dir * CHASE_SPEED * dt); c.runT += dt; }
+        const gap = (r.x - c.x) * dir;
+        if (gap > 2 * CATCH_GAP) play.ahead = true;
+        if (play.ahead && play.t >= play.delay && gap <= CATCH_GAP) {
+          const low = r.x < c.x ? runner : 1 - runner;
+          play = { kind: 'tumble', t: 0, mid: clamp((r.x + c.x) / 2), low };
+        }
+      } else if (play.kind === 'tumble') {
+        play.t = Math.min(TUMBLE_SECONDS, play.t + dt);
+        const k = play.t / TUMBLE_SECONDS, lo = cats[play.low], hi = cats[1 - play.low];
+        lo.x = play.mid - k * APART / 2; hi.x = play.mid + k * APART / 2;
+        if (k >= 0.5) { lo.facing = 1; hi.facing = -1; }   // halfway through they turn to face each other
+        if (play.t >= TUMBLE_SECONDS) play = { kind: 'rest', left: between(REST_MIN, REST_MAX) };
+      } else if ((play.left -= dt) <= 0) {
+        runner = 1 - runner;                                  // the one that was chased gives chase
+        const r = cats[runner], c = cats[1 - runner];
+        setOff(r.x, r.x >= c.x ? 1 : -1);
+        play = { kind: 'chase', t: 0, delay: between(DELAY_MIN, DELAY_MAX), ahead: false };
+      }
+    },
+    draw(ctx, art) {
+      cats.forEach((cat, i) => {
+        if (play.kind === 'rest') return drawCat(ctx, art, 'cat-sit', cat.x, cat.facing);
+        const moving = play.kind === 'tumble' || i === runner || play.t >= play.delay;
+        const lift = play.kind === 'tumble' ? Math.sin(Math.PI * play.t / TUMBLE_SECONDS) * TUMBLE_HOP : 0;
+        const id = moving ? `cat-walk-${Math.floor(cat.runT * RUN_FPS) % 2}` : 'cat-sit';
+        drawCat(ctx, art, id, cat.x, cat.facing, lift);
+      });
     },
   };
 }

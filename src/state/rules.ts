@@ -1,4 +1,4 @@
-import { TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CAT_LAST_DAY, LIVELINESS, AMBIENT_VOLUME, DAYS } from '../config';
+import { TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, LIVELINESS, AMBIENT_VOLUME, DAYS } from '../config';
 import type { GameState, Flower } from './game';
 
 // Villager ids are left-to-right positions in villagers.jpg; the elderly fade first, the child last.
@@ -31,12 +31,17 @@ export function butterflyCount(day: number): number {
   return BUTTERFLIES[dayIndex(day)];
 }
 
-export function catPresent(day: number): boolean {
-  return Math.min(Math.max(day, 1), DAYS) <= CAT_LAST_DAY;
+export function catCount(day: number): number {
+  return CATS[dayIndex(day)];
 }
 
 export function liveliness(villager: number, day: number): number {
   return LIVELINESS[dayIndex(day)] * (isWorn(villager, day) ? 0.3 : 1);
+}
+
+/** How far the street's foreground grass sways: the day's liveliness, and still on the last day. */
+export function grassSway(day: number): number {
+  return dayIndex(day) === DAYS - 1 ? 0 : LIVELINESS[dayIndex(day)];
 }
 
 export function ambientVolume(day: number): number {
