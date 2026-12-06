@@ -788,3 +788,83 @@ Revision 5 or from any earlier section, this revision wins.
   grey first town and no final rest.
 - Revision 5, "Suggested order", item 3: there is no return to the
   first town as an ending.
+
+## Revision 7: the owner's changes of 2026-12-06 (stories)
+
+Decided by the owner on 2026-12-06, later the same day as Revision 6.
+Where this revision differs from Revision 5, Revision 6 or any earlier
+section, this revision wins. Every word is in `src/story/script.ts`;
+this section says who the eight are now and what code came with them.
+
+### Decided by the owner: the eight stories
+
+- **Tom and Sally** marry on day five. Tom is learning his late
+  father's fiddle; he gives it up on day three. On day five he hands
+  his flower to Sally in the queue.
+- **Mary** is Sally's mother. She knits baby booties for a baby nobody
+  is told about (Sally is expecting; the game never says so). Her
+  small gift is the mittens she knitted before the booties, and her
+  treasured thing is the booties, one finished, the needles still in
+  the other. The window box in the meadow is hers.
+- **Peter**, the beekeeper, is Tom's brother and his best man. His last
+  jar of honey was meant for the wedding cake. He sets flowers by the
+  hives so the bees need not fly so far.
+- **John** is a widower; his wife is Sara (a short name, so that it fits
+  on the grave stone). They were married in this meadow fifty summers
+  ago, and he promised her she would never be without flowers. On day
+  two, in the meadow, he tells Tom "Bring her flowers even when
+  there's no reason", which Tom acts on when he gives Sally his flower
+  on day five. The apple is from the tree Sara planted; the watch is
+  the one she gave him on their wedding day.
+- **Anne** is the schoolteacher. Lucy is one of her pupils, not her
+  daughter. She has pressed and named every flower of the town in one
+  book over twenty years. That book is her treasured thing, and it is
+  the book the player reads at the end. The paper flower is made by
+  the schoolchildren.
+- **Rose** is a painter who moved here for the light and has sold
+  almost nothing. She gives up her paint set on day three, and on day
+  four says she will move back to the city.
+- **Lucy** grows her own flower for her mom, who is sad. Her mother
+  gave her the kite. On day five she finds her flower gone ("Somebody
+  took my flower") and trades the kite.
+- The gift id `knitting` is now `booties` (`gift-booties`).
+
+### Decided by the owner: three additions in code
+
+- **Longer lines.** A line at the cart or an apology may run to 130
+  characters (three rows in the dialogue box), a speech bubble in the
+  meadow to 100 (`BUBBLE_WRAP` is 28 characters a row), a reason under
+  a plate to 40. Nobody is in two conversations in the meadow at once
+  (`src/life/people.ts`). The blame check in `tests/story.test.ts` no
+  longer catches a plain "you should" (Peter's "You should have it."),
+  only "you should have left", "known" or "stopped", and "you
+  shouldn't".
+- **Peter's bee hive.** A hive, `prop-hive`, 44x50, stands beside Peter
+  in every town (its base centre is `TownMap.hive`, placed in
+  `src/world/meadow.ts`; solid underfoot), a labelled placeholder
+  until its picture is made. A few bees, drawn in code
+  (`src/life/bees.ts`, `BEES_MAX` in `src/config.ts`), go between it
+  and the flowers still standing within `BEES_NEAR` of Peter, by the
+  same rule as the bees' hum (`beeFlowers` in `src/story/sound.ts`), so
+  they are gone when the hum is.
+- **Lucy's kite.** While she stands at her post with her kite she tries
+  to fly it (`src/life/kite.ts`, pure and tested; `KITE_*` in
+  `src/config.ts`): it goes up on its string, hangs, flutters down to
+  the grass, and she gathers it up. It is drawn with the existing
+  `gift-kite` picture; no new art.
+- **The words on screen** gain one: the name SARA carved on the grave
+  stone, in its picture.
+
+### What this revision overrides
+
+- Revision 5, the cast: Margaret (John's wife is Sara), Beth (there is
+  no sister), Mary's unmet grandchild (the baby is Sally's, and untold),
+  Anne as Lucy's mother (she teaches Lucy), "Anne's book of stories"
+  (a book of pressed, named flowers), Rose as the schoolteacher (she
+  paints), and the window box being Peter's mother's (it is Mary's).
+  Revision 5 also made the grave stone carry no lettering; it now
+  carries SARA.
+- Revision 6, the small gifts: the apple is from the tree Sara planted,
+  the paper flower is made by the schoolchildren, not by Beth.
+- Revision 5 and 6, the length of a line: sixty characters is no longer
+  the limit; see above.

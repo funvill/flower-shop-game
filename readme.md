@@ -15,7 +15,7 @@ npm run dev
 
 Then open http://localhost:5173. A welcome screen over the still meadow shows the title and one button, "Open a flower shop". Click or tap to walk, click or tap a flower to pick it; arrow keys or WASD walk and Space picks or moves the conversation on. `M` mutes. A faint "i" in the top right corner opens the about panel (the game's name, what the project is, a sound switch reading "Sound on" or "Sound off" that `M` also turns and that is remembered between visits, the version from `package.json`, credits).
 
-What the player sees, in Revisions 5 and 6 of the design (`docs/superpowers/specs/2026-12-05-flower-shop-rebuild-design.md`; every villager's line is in `docs/01.script.md`): eight named villagers stand at their places in the meadow with their treasured things, talking in small speech bubbles on day one, fewer on day two; they step back from greyed ground and go indoors, and nobody is out on the last morning. Picked flowers fly to the top right and leave a hole of turned earth; three of them belong to someone (a grave, a window box, Lucy's patch, whose flower blooms on day three and can only be picked last). Each kind of flower has butterflies of its colour, which leave when the last of that kind is picked. On the street the eight queue in the script's order, each named beside their head in the dialogue box at the bottom; a served villager may give a gift, which stays on the cart, and from day three their treasured thing; when the cart is empty the seller looks concerned and apologises first, and a small sad face rises over each villager who goes without; the cottage windows light at dusk, fewer each evening. Cats play by day (`CATS` in `src/config.ts`) and the grass sways less as the town fades. The book carries the reason under each plate and ends on "There are no more flowers."; "Move on to the next town" plays the leaving shot (the eight wave the cart out of the grey town) and starts a fresh five days in the next town (`TOWNS` in `src/world/towns.ts`, one for each town map; the second is the first mirrored, the third waits for its own meadow), with the same eight and the same lines and nothing carried over. After the third town comes the first again, fresh; the towns repeat for ever and the game never ends.
+What the player sees, in Revisions 5 to 7 of the design (`docs/superpowers/specs/2026-12-05-flower-shop-rebuild-design.md`; every villager's line is in `docs/01.script.md`): eight named villagers stand at their places in the meadow with their treasured things, talking in small speech bubbles on day one, fewer on day two; they step back from greyed ground and go indoors, and nobody is out on the last morning. Lucy tries to fly her kite at her post while she still has it (`KITE_*` in `src/config.ts`), and a few bees go between Peter's hive and the flowers still standing near him (`BEES_MAX`, `BEES_NEAR`). Picked flowers fly to the top right and leave a hole of turned earth; three of them belong to someone (Sara's grave, Mary's window box, Lucy's patch, whose flower blooms on day three and can only be picked last). Each kind of flower has butterflies of its colour, which leave when the last of that kind is picked. On the street the eight queue in the script's order, each named beside their head in the dialogue box at the bottom; a served villager may give a gift, which stays on the cart, and from day three their treasured thing; when the cart is empty the seller looks concerned and apologises first, and a small sad face rises over each villager who goes without; the cottage windows light at dusk, fewer each evening. Cats play by day (`CATS` in `src/config.ts`) and the grass sways less as the town fades. The book carries the reason under each plate and ends on "There are no more flowers."; "Move on to the next town" plays the leaving shot (the eight wave the cart out of the grey town) and starts a fresh five days in the next town (`TOWNS` in `src/world/towns.ts`, one for each town map; the second is the first mirrored, the third waits for its own meadow), with the same eight and the same lines and nothing carried over. After the third town comes the first again, fresh; the towns repeat for ever and the game never ends.
 
 Progress is saved in the browser's local storage after every pick and every sale; nothing within a town is ever restored. If the page is opened again after a town has ended, it replays the book and offers the next town; during the leaving shot it plays the shot again from the start.
 
@@ -41,7 +41,7 @@ npm run typecheck
 ## Changing things
 
 - **The words**: `src/story/script.ts`, then `npm run script`; see "Changing the words" below.
-- **A timing, distance, speed, volume or count**: `src/config.ts`, grouped by scene (the arrival, the meadow, the cart, the dark between scenes, the dialogue box, the book, the leaving shot, sound). The fades of the dark, the buttons and the book are set from there too; `index.html` has no copy. Drawing geometry, colours, the motion of the butterflies, cats and grass, and the recipes of the sounds made in code stay beside their code.
+- **A timing, distance, speed, volume or count**: `src/config.ts`, grouped by scene (the arrival, the meadow, the cart, the dark between scenes, the dialogue box, the book, the leaving shot, sound; Lucy's kite is `KITE_*` and the bees round Peter's hive `BEES_MAX` and `BEES_NEAR`). The fades of the dark, the buttons and the book are set from there too; `index.html` has no copy. Drawing geometry, colours, the motion of the butterflies, cats, bees and grass, and the recipes of the sounds made in code stay beside their code.
 - **A placeholder swapped for art**: generate the sheet, save it in `assets/generated/`, run `npm run cut`; see "Add art" below. No code changes.
 - **A recording added**: put the file in `public/audio/` under the name "Waiting on art" gives it, with a `.txt` beside it recording its source and licence, then run `npm run cut` so `public/available.json` lists it.
 - **A town layout added**: its meadow picture in `assets/generated/` and in the backgrounds table of `scripts/cut-sprites.mjs`; its asset id in `src/art/manifest.ts`; its map (a `TownMap`, as `TOWN_A` in `src/world/meadow.ts`); and that map added to `TOWN_MAPS` in `src/world/towns.ts`. `TOWNS` follows, and `npm test` checks every town's map.
@@ -52,7 +52,7 @@ Every villager's line, the seller's apologies, the speech bubbles in the meadow 
 
 1. Edit the words in `src/story/script.ts`.
 2. Run `npm run script`. It rewrites the generated part of `docs/01.script.md` from that file.
-3. Run `npm test`. It fails if a line is longer than sixty characters, or if `docs/01.script.md` was not rewritten.
+3. Run `npm test`. It fails if a line is longer than its place allows (130 characters at the cart, 100 in a meadow bubble, 40 for a reason under a plate), or if `docs/01.script.md` was not rewritten.
 
 ## Build
 
@@ -86,16 +86,16 @@ No source code changes are needed: the game picks up any art listed in `public/a
 
 ## Waiting on art
 
-These still show as placeholders or interims. The prompts for all of them are under "To generate" in `assets/generated/prompts.md`, where the owner ranks them: there are twelve images and about six a week of quota, so two weeks at the least.
+These still show as placeholders or interims. The prompts for all of them are under "To generate" in `assets/generated/prompts.md`, where the owner ranks them: there are twelve images (the hive is in the props image) and about six a week of quota, so two weeks at the least.
 
 Placeholders (a labelled shape of the right size, drawn in code):
 
 - `decay.jpg`: `decay-window`, `decay-door`, `decay-roof`, `decay-fence`, `decay-pond`, `decay-path`, `decay-grass`, the run-down overlays in the meadow and on the street.
 - `cart.jpg`: `cart-travel`, `cart-closed`, `cart-open`, the flower cart in the meadow and on the street.
 - `critters.jpg`: `butterfly-0`, `butterfly-1`, `cat-walk-0`, `cat-walk-1`, `cat-sit`, the butterflies and the cats.
-- `treasures.jpg`: `gift-kite`, `gift-paintbox`, `gift-fiddle`, `gift-honey`, `gift-book`, `gift-watch`, `gift-knitting`, `gift-ribbon`, the eight treasured things, held beside each person in the meadow and the queue, on the cart once given, and pressed in the book.
+- `treasures.jpg`: `gift-kite`, `gift-paintbox`, `gift-fiddle`, `gift-honey`, `gift-book`, `gift-watch`, `gift-booties`, `gift-ribbon`, the eight treasured things, held beside each person in the meadow and the queue, on the cart once given, and pressed in the book.
 - `gifts.jpg`: `gift-invitation`, `gift-sugar-rose`, `gift-apple`, `gift-mittens`, `gift-painting`, `gift-paper-flower`, `gift-candle`, `gift-seeds`, the eight small gifts on the cart.
-- `props.jpg`: `prop-grave`, `prop-box`, `prop-patch-0`, `prop-patch-1`, Margaret's grave stone, Peter's mother's window box, and Lucy's patch seeded and then bare. The holes where flowers stood and the lit windows are drawn in code and need no art.
+- `props.jpg`: `prop-grave`, `prop-box`, `prop-patch-0`, `prop-patch-1`, `prop-hive`, Sara's grave stone (to carry the one carved word SARA), Mary's window box, Lucy's patch seeded and then bare, and Peter's bee hive (44x50; a labelled "bee hive" placeholder stands in until then, and the cutter's props row in `scripts/cut-sprites.mjs` gains `prop-hive` when the picture is made). The holes where flowers stood and the lit windows are drawn in code and need no art.
 
 Interims (an existing image shown instead):
 
@@ -111,7 +111,7 @@ Sound:
 - `public/audio/ambient.mp3` is a 45-second birdsong loop that thins out day by day, cut from a public-domain dawn chorus recording on Wikimedia Commons; `public/audio/ambient.txt` beside it records its source and licence. Nobody has yet listened to it in the game. Run `npm run cut` after replacing it so `public/available.json` lists it.
 - The town's sound is in layers that live at places in the meadow and drop out as its life goes (`src/story/sound.ts`). The wind, the far-off bell, John's watch ticking and Peter's bees are made in code; nobody has yet listened to them in the game. Six layers wait on recordings and stay silent until their file is in `public/audio/` and listed in `public/available.json` (run `npm run cut`). Each must be public domain or CC0, approved by the owner before it is downloaded, and have a `.txt` beside it recording its source and licence, as `ambient.txt` does:
   - `fiddle.mp3`: Tom practising a simple tune on his fiddle, outdoors, with mistakes; at his doorstep until he gives the fiddle away.
-  - `needles.mp3`: knitting needles clicking softly; Mary on her bench until she gives her knitting away.
+  - `needles.mp3`: knitting needles clicking softly; Mary on her bench until she gives her booties away.
   - `singing.mp3`: a small girl singing to herself, wordless or nearly; Lucy at her patch on days one to three.
   - `murmur.mp3`: two people talking quietly a little way off, no words to be made out; between each pair who talk that morning.
   - `water.mp3`: still water lapping gently at a pond's edge; by the pond.

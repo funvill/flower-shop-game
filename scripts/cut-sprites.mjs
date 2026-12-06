@@ -47,7 +47,7 @@ const SHEETS = [
   ['treasures.jpg', ['kite', 'paintbox', 'fiddle', 'honey', 'book', 'watch', 'booties', 'ribbon'].map(g => `gift-${g}`)],
   ['gifts.jpg', ['invitation', 'sugar-rose', 'apple', 'mittens', 'painting', 'paper-flower', 'candle', 'seeds']
     .map(g => `gift-${g}`)],
-  ['props.jpg', ['prop-grave', 'prop-box', 'prop-patch-0', 'prop-patch-1']],
+  ['props.jpg', ['prop-grave', 'prop-box', 'prop-patch-0', 'prop-patch-1', 'prop-hive']],
 ];
 
 /** Slice a sheet into `cols` x `rows` equal cells, each less `inset` pixels on every side. Cell edges round down, so the cells cover the sheet with no pixel lost. */

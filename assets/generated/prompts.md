@@ -110,7 +110,7 @@ renumber this list, top first, and make them in that order.
 9. `meadow-c.jpg`, the third town's meadow
 10. `treasures.jpg`, the eight treasured things
 11. `gifts.jpg`, the eight small gifts
-12. `props.jpg`, the grave stone, the window box and Lucy's patch
+12. `props.jpg`, the grave stone, the window box, Lucy's patch and the bee hive
 
 The tool always returns one 16:9 1376x768 JPG. Every sprite sheet except
 the plates is a single evenly spaced horizontal row on flat pure magenta
@@ -502,14 +502,14 @@ is); then the third town's map is authored, as above.
 ### 10. treasures.jpg (the eight treasured things)
 
 Ids, left to right: `gift-kite`, `gift-paintbox`, `gift-fiddle`,
-`gift-honey`, `gift-book`, `gift-watch`, `gift-knitting`, `gift-ribbon`
+`gift-honey`, `gift-book`, `gift-watch`, `gift-booties`, `gift-ribbon`
 (until each exists the game shows a labelled placeholder).
 
 Must show: the one thing each of the eight villagers treasures
 (`docs/01.script.md`), each a single object on its own: Lucy's kite,
 Rose's paint box, Tom's fiddle, Peter's last jar of honey, Anne's book of
-stories, John's pocket watch, Mary's knitting, Sally's mother's lace
-ribbon. Each is drawn 44x44 game pixels, square, beside the person who
+pressed flowers, John's pocket watch, Mary's baby booties, Sally's
+mother's lace ribbon. Each is drawn 44x44 game pixels, square, beside the person who
 holds it, on the cart once it is given, and pressed in the book at 40%
 opacity; so each must read at that size and fit a square, and none may
 be long and thin (lay the fiddle and the kite on a diagonal). Loved, a
@@ -531,10 +531,12 @@ Prompt:
     cloth bows, laid on a diagonal; 2) an open wooden paint box with a
     row of little watercolour pans and a brush; 3) an old wooden fiddle
     with its bow laid across it, on a diagonal; 4) a glass jar of golden
-    honey with a cloth cover tied with string; 5) a worn storybook with a
-    plain green cloth cover; 6) a round gold pocket watch, lid open, with
-    its chain coiled beside it; 7) a half-finished blue knitted scarf
-    with two knitting needles still in it and a ball of blue wool; 8) a
+    honey with a cloth cover tied with string; 5) a thick worn book of
+    pressed flowers with a plain green cloth cover and a pressed flower
+    showing between its pages; 6) a round gold pocket watch, lid open, with
+    its chain coiled beside it; 7) a pair of tiny knitted baby
+    booties in pale yellow wool, one finished and two knitting needles
+    still in the other; 8) a
     coiled length of cream lace ribbon. Each looks loved, a little worn
     and well kept. No people, no hands, no hot pink or purple. Flat solid
     pure magenta (#FF00FF) background, no ground, no shadows. Style: cozy
@@ -556,9 +558,9 @@ Ids, left to right: `gift-invitation`, `gift-sugar-rose`, `gift-apple`,
 Must show: the small gift each villager gives once, on day one or two
 (`docs/01.script.md`): Tom's hand-written invitation to the wedding, a
 sugar rose off the wedding cake Sally is practising, an apple from the
-tree John's wife Margaret planted, mittens Mary knitted, Rose's small
-painting of the flower cart, a paper flower Anne's sister Beth folded in
-bed, a beeswax candle from Peter's hives, and a twist of paper holding
+tree John's wife Sara planted, mittens Mary knitted before she began
+the booties, Rose's small
+painting of the flower cart, a paper flower the schoolchildren made, a beeswax candle from Peter's hives, and a twist of paper holding
 Lucy's flower seeds. Each is drawn 44x44 game pixels on the cart, so
 each must read at that size and fit a square. They sit in one row
 spread evenly across the whole width of the sheet, as in
@@ -596,28 +598,32 @@ Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
 root, and check `public/art/gift-invitation.png` and the other seven
 small gifts.
 
-### 12. props.jpg (the grave stone, the window box and Lucy's patch)
+### 12. props.jpg (the grave stone, the window box, Lucy's patch and the bee hive)
 
 Ids, left to right: `prop-grave`, `prop-box`, `prop-patch-0`,
-`prop-patch-1` (until each exists the game shows a labelled
-placeholder).
+`prop-patch-1`, `prop-hive` (until each exists the game shows a
+labelled placeholder).
 
 Must show: the three places in the meadow where a flower belongs to
-someone (`src/world/meadow.ts`), seen from the same high top-down
+someone, and Peter's bee hive (`src/world/meadow.ts`), seen from the same high top-down
 three-quarter view as `meadow.jpg` and drawn at the meadow's small
-scale. 1) Margaret's grave: a small, plain, rounded headstone of pale
-grey stone, a little mossy, upright, with no lettering or symbol; drawn
-34x44, a little taller than wide. Its flower is drawn in front of it.
-2) Peter's mother's window box: a long, low wooden planter box full of
+scale. 1) Sara's grave: a small, plain, rounded headstone of pale
+grey stone, a little mossy, upright, carved with the single word SARA
+and no other lettering or symbol; drawn 34x44, a little taller than
+wide. Its flower is drawn in front of it.
+2) The window box at Mary's: a long, low wooden planter box full of
 dark soil, empty of plants; drawn 62x22, about three times as wide as
 tall. Its flower is drawn growing from it. 3) Lucy's patch, seeded: a
 small oblong bed of freshly turned dark earth in neat little rows, a
 few seeds visible, a child's small stick marker at one end; drawn 64x28,
 about twice as wide as tall. 4) The same patch, bare: the same bed with
 no seeds and no marker, plain turned earth; it lies under her flower
-once it blooms and stays after the flower is picked. All four fade with
-the meadow's ground in the game, so draw them in full colour. No
-flowers, no plants, no people, no writing.
+once it blooms and stays after the flower is picked. 5) Peter's bee hive: a small old-fashioned wooden box hive on short
+legs, with a little pitched roof and a dark slot entrance, seen from the
+front; drawn 44x50, a little taller than wide. All five fade with the
+meadow's ground in the game, so draw them in full colour. No flowers, no
+plants, no bees, no people, and no writing except the word SARA on the
+headstone.
 
 Prompt:
 
@@ -625,19 +631,23 @@ Prompt:
     create exactly one image named props. Do not end your turn until
     generation has finished. Do not run shell commands or create other
     files; just reply with the path of the generated image. Image
-    description: A sprite sheet of exactly four small village map props,
+    description: A sprite sheet of exactly five small village map props,
     seen from a high top-down three-quarter view, each drawn large and
     simple, arranged evenly spaced in a single horizontal row with clear
     space between them, left to right: 1) a small plain rounded
     headstone of pale grey stone, a little mossy, upright, a little
-    taller than wide, with no lettering and no symbol; 2) a long low
+    taller than wide, with the single word SARA carved on it and no other lettering or
+    symbol; 2) a long low
     wooden window planter box full of dark soil with no plants in it,
     about three times as wide as it is tall; 3) a small oblong garden
     bed of freshly turned dark earth in neat little rows with a few
     seeds visible and a child's small wooden stick marker at one end,
     about twice as wide as it is tall; 4) the same garden bed, the same
-    size and shape, plain bare turned earth with no seeds and no marker.
-    No flowers, no plants, no people, no writing. Flat solid pure magenta
+    size and shape, plain bare turned earth with no seeds and no marker; 5) a small
+    old-fashioned wooden box beehive on short legs, with a little
+    pitched roof and a dark slot entrance, seen from the front, a
+    little taller than wide, with no bees. No flowers, no plants, no
+    people, no writing except the word SARA on the headstone. Flat solid pure magenta
     (#FF00FF) background, no ground around the props, no shadows. Style:
     cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG
     look, warm pastel palette, dark brown pixel outlines, crisp
@@ -646,4 +656,4 @@ Prompt:
 
 Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
 `assets/generated/props.jpg`, run `npm run cut` from the repository
-root, and check `public/art/prop-*.png` (four files).
+root, and check `public/art/prop-*.png` (five files).
