@@ -12,10 +12,16 @@ export const FLOWER_H = 56, SELLER_H = 108;
 const FLOWER_W = 50, SELLER_W = 70, SELLER_PAD = 10;
 const ANCHOR_SEARCH = 180, ANCHOR_TRIES = 200, FILL_TRIES = 20000;
 
-/** Places exactly TOTAL flowers inside the town's planting bounds, the same for the same seed and map; first near every decay spot's anchor, then anywhere. */
+/**
+ * Places exactly TOTAL flowers, the same for the same seed and map: first the
+ * town's owned three on their own points (flowers 0, 1, 2), then inside the
+ * planting bounds near every decay spot's anchor, then anywhere.
+ */
 export function placeFlowers(seed: number, map: TownMap): Flower[] {
   const random = rng(seed);
-  const points: { x: number; y: number }[] = [];
+  // The owned three are placed by hand, so the planting rules do not apply to them; only that she could stand on them.
+  for (const o of map.owned) if (blocked(o.x, o.y, map)) throw new Error(`placeFlowers: the ${o.kind} at ${o.x}, ${o.y} is on blocked ground`);
+  const points: { x: number; y: number }[] = map.owned.map(o => ({ x: o.x, y: o.y }));
   const [bx0, by0, bx1, by1] = map.plantBounds;
   const { cartSolid, start } = map;
 

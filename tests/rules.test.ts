@@ -1,4 +1,5 @@
-import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catCount, strollerCount, grassSway, liveliness, ambientVolume } from '../src/state/rules';
+import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catCount, strollerCount, grassSway, liveliness, ambientVolume, bloomed, canPick } from '../src/state/rules';
+import { LUCY_FLOWER, LUCY_BLOOM_DAY } from '../src/config';
 const state = (day: number, pickedDays: (number | null)[]) => ({ version: 3 as const, town: 0, townsPlayed: 0, day, phase: 'morning' as const, basket: [], queue: [], served: 0,
   flowers: Array.from({ length: 30 }, (_, i) => ({ id: i, x: i * 40, y: 400, type: 0, pickedDay: pickedDays[i] ?? null, pickedSlot: null })) });
 test('full colour on day 1, even after picking', () => { expect(colourLevel(state(1, [1, 1, 1]))).toBe(1); });
@@ -20,4 +21,23 @@ test('life drains', () => {
   expect([1, 2, 3, 4, 5, 6].map(strollerCount)).toEqual([4, 4, 3, 2, 1, 0]);
   expect([1, 2, 3, 4, 5].map(grassSway)).toEqual([1, 1, 0.8, 0.5, 0]);
   expect(ambientVolume(5)).toBe(0); expect(liveliness(6, 3)).toBeCloseTo(0.8 * 0.3, 5); expect(liveliness(0, 3)).toBeCloseTo(0.8, 5);
+});
+test('Lucy\'s flower is flower 0 and blooms on day 3', () => {
+  expect([LUCY_FLOWER, LUCY_BLOOM_DAY]).toEqual([0, 3]);
+  expect([1, 2, 3, 4, 5, 6].map(bloomed)).toEqual([false, false, true, true, true, true]);
+});
+describe('canPick', () => {
+  const others = (n: number) => Array.from({ length: 30 }, (_, i) => (i !== LUCY_FLOWER && i <= n ? 1 : null));   // flowers 1 to n picked
+  test('any other flower that is still standing can be picked', () => {
+    const s = state(1, others(3));
+    expect(canPick(s, 4)).toBe(true); expect(canPick(s, 29)).toBe(true);
+  });
+  test('a picked flower cannot be picked again', () => { expect(canPick(state(1, others(3)), 2)).toBe(false); });
+  test('Lucy\'s flower only when every other flower is gone, on any day', () => {
+    for (let day = 1; day <= 5; day++) for (const n of [0, 6, 28]) expect(canPick(state(day, others(n)), LUCY_FLOWER)).toBe(false);   // 0, 6 and 28 others picked
+    expect(canPick(state(5, others(29)), LUCY_FLOWER)).toBe(true);
+  });
+  test('Lucy\'s flower, once picked, cannot be picked again', () => {
+    expect(canPick(state(5, others(29).map((d, i) => (i === LUCY_FLOWER ? 5 : d))), LUCY_FLOWER)).toBe(false);
+  });
 });

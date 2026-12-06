@@ -1,6 +1,8 @@
 export const W = 1376, H = 768;
 export const DAYS = 5, PER_DAY = 6, QUEUE = 8, TOTAL = DAYS * PER_DAY;
 export const FLOWER_TYPES = 6;
+export const LUCY_FLOWER = 0;      // the flower in Lucy's patch: it can only be picked last
+export const LUCY_BLOOM_DAY = 3;   // the day it is in bloom from
 export const FADE_CURVE = 0.7;
 export const PATCH_RADIUS = 200, PATCH_FADE_SECONDS = 2.5;
 export const FADED = { contrast: 0.82, brightness: 0.8 };

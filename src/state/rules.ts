@@ -1,5 +1,17 @@
-import { TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, STROLLERS, LIVELINESS, AMBIENT_VOLUME, DAYS } from '../config';
+import { TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, STROLLERS, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
 import type { GameState } from './game';
+
+/** Whether Lucy's flower is in bloom on `day`. */
+export function bloomed(day: number): boolean {
+  return day >= LUCY_BLOOM_DAY;
+}
+
+/** Whether flower `flowerId` may be picked now: not if it is gone; Lucy's only once every other flower is. */
+export function canPick(s: GameState, flowerId: number): boolean {
+  const flower = s.flowers.find(f => f.id === flowerId);
+  if (!flower || flower.pickedDay !== null) return false;
+  return flowerId !== LUCY_FLOWER || s.flowers.every(f => f.id === LUCY_FLOWER || f.pickedDay !== null);
+}
 
 // Villager ids are left-to-right positions in villagers.jpg; the elderly fade first, the child last.
 export const WORN_ORDER: number[] = [6, 5, 4, 3, 7, 1, 2, 0];

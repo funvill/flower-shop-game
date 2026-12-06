@@ -2,12 +2,12 @@
  * The whole game: five days of mornings in the meadow and afternoons on the
  * street, saved on every change, from the arrival to the book at the end.
  */
-import { PER_DAY, QUEUE, TOWNS, FLOWER_SEED } from './config';
+import { QUEUE, TOWNS, FLOWER_SEED } from './config';
 import { loadArt } from './art/loader';
 import { startLoop, type Scene } from './render/loop';
 import { bindInput } from './input';
-import { rng, shuffle } from './rng';
-import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown, type GameState } from './state/game';
+import { newGame, arrive, nextMorning, finish, leave, nextTown, nextTownIndex, type GameState } from './state/game';
+import { playedUntil, afternoonOf } from './state/dev';
 import { save, restore, reset, rehydrate, safeLocalStorage } from './state/save';
 import { placeFlowers } from './world/placement';
 import { townMap } from './world/towns';
@@ -20,7 +20,6 @@ import { mountAbout } from './ui/about';
 import { ambientVolume } from './state/rules';
 import { unlock, setAmbient } from './audio/sound';
 
-const DEV_DAY_SEED = 11;
 const DARK_PAUSE_MS = 1200;                  // between days, in the dark (from the spike's evening())
 const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served'];
 
@@ -32,39 +31,6 @@ const flowersFor = (town: number) => placeFlowers(FLOWER_SEED + town, townMap(to
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-/**
- * DEVELOPMENT ONLY (`?day=N`, 1 to 6): a game in `town` whose earlier days
- * are already played, a seeded choice of six flowers picked on each, built
- * with the real day functions.
- */
-function playedUntil(day: number, town: number): GameState {
-  const random = rng(DEV_DAY_SEED);
-  let s = arrive(newGame(flowersFor(town), town));
-  while (s.day < day && s.phase === 'morning') {
-    const unpicked = s.flowers.filter(f => f.pickedDay === null).map(f => f.id);
-    for (const id of shuffle(unpicked, random).slice(0, PER_DAY)) s = pick(s, id);
-    s = openShop(s);
-    for (let i = 0; i < QUEUE; i++) s = serveNext(s).state;
-    s = nextMorning(closeShop(s));
-  }
-  return s;
-}
-
-/**
- * DEVELOPMENT ONLY (`&phase=afternoon`, with `?day=N`): the morning's six
- * flowers already picked and the shop open; `&served=N` (0 to 8) also serves
- * N, to land in the middle of the queue.
- */
-function afternoonOf(morning: GameState, served: number): GameState {
-  const random = rng(DEV_DAY_SEED + morning.day);
-  let s = morning;
-  const unpicked = s.flowers.filter(f => f.pickedDay === null).map(f => f.id);
-  for (const id of shuffle(unpicked, random).slice(0, PER_DAY)) s = pick(s, id);
-  s = openShop(s);
-  for (let i = 0; i < served; i++) s = serveNext(s).state;
-  return s;
-}
-
 /** DEVELOPMENT ONLY (`?town=N`, 0 to TOWNS - 1): the town asked for, or null. */
 function devTown(params: URLSearchParams): number | null {
   if (!params.has('town')) return null;
@@ -75,7 +41,8 @@ function devTown(params: URLSearchParams): number | null {
 function devGame(params: URLSearchParams): GameState | null {
   if (!params.has('day')) return null;
   const day = Math.min(6, Math.max(1, Math.round(Number(params.get('day')) || 1)));
-  const s = playedUntil(day, devTown(params) ?? 0);
+  const town = devTown(params) ?? 0;
+  const s = playedUntil(flowersFor(town), day, town);
   if (params.get('phase') !== 'afternoon' || s.phase !== 'morning') return s;
   const served = Math.min(QUEUE, Math.max(0, Math.round(Number(params.get('served')) || 0)));
   return afternoonOf(s, served);
@@ -173,8 +140,7 @@ async function start(canvas: HTMLCanvasElement) {
 
   // Leaving: the arrival in the next town, with no welcome; after the last town, the rest (for now the dark).
   const moveOn = async () => {
-    const last = state.townsPlayed + 1 >= TOWNS;
-    game.set(nextTown(state, flowersFor(last ? 0 : (state.town + 1) % TOWNS)));   // saved: a reload is mid-arrival
+    game.set(nextTown(state, flowersFor(nextTownIndex(state))));   // saved: a reload is mid-arrival
     setAmbient(ambientVolume(state.day));
     if (state.phase === 'rest') { scene = dark; return; }
     scene = meadow;

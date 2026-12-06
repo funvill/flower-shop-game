@@ -8,7 +8,7 @@
  */
 import { W, H, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, STROLLER_SEED } from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
-import { butterflyCount, colourLevel, isRunDown, isWorn } from '../state/rules';
+import { butterflyCount, canPick, colourLevel, isRunDown, isWorn } from '../state/rules';
 import type { Rect } from '../world/meadow';
 import { townMap, type TownMap } from '../world/towns';
 import { step, FEET_HALF_WIDTH, FEET_DEPTH } from '../world/movement';
@@ -441,7 +441,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       if (!interactive()) return;
       let best: Flower | null = null, bestD = PICK_RADIUS;
       for (const f of game.state.flowers) {
-        if (f.pickedDay !== null) continue;
+        if (!canPick(game.state, f.id)) continue;   // Lucy's flower, until it is the last, never takes the press from one in reach
         const d = Math.hypot(f.x - pos.x, f.y - pos.y);
         if (d <= bestD) { bestD = d; best = f; }
       }

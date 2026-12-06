@@ -1,15 +1,19 @@
 import { save, restore, reset, rehydrate } from '../src/state/save';
-import { SAVE_KEY, DAYS, TOWNS } from '../src/config';
+import { SAVE_KEY, DAYS, TOWNS, PER_DAY, QUEUE } from '../src/config';
 import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown } from '../src/state/game';
 import { queueFor } from '../src/story/story';
+import { canPick } from '../src/state/rules';
+import type { GameState } from '../src/state/game';
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m }; };
 const flowers = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));
+/** The lowest-id pickable flower, one at a time, until the basket is full. */
+const pickDay = (s: GameState) => { for (let i = 0; i < PER_DAY; i++) { const f = s.flowers.find(x => canPick(s, x.id)); if (f) s = pick(s, f.id); } return s; };
 test('the save key is version 3', () => { expect(SAVE_KEY).toBe('flower-shop-save-v3'); });
 test('round trip mid-morning keeps the picked flowers and the basket', () => {
   const st = mem(); let s = arrive(newGame(flowers())); s = pick(pick(s, 4), 9); save(s, st); expect(restore(st)).toEqual(s);
 });
 test('round trip mid-queue keeps who is still waiting', () => {
-  const st = mem(); let s = arrive(newGame(flowers())); for (let i = 0; i < 6; i++) s = pick(s, i);
+  const st = mem(); let s = arrive(newGame(flowers())); for (let i = 1; i <= 6; i++) s = pick(s, i);
   s = openShop(s); s = serveNext(serveNext(s).state).state; save(s, st);
   const r = restore(st)!; expect(r.served).toBe(2); expect(r.queue).toEqual(queueFor(1)); expect(r.basket).toHaveLength(4);
 });
@@ -30,7 +34,7 @@ test('a town-1 mid-morning state round-trips', () => {
 test('the leaving and the rest round-trip', () => {
   let s = arrive(newGame(flowers(), 2, TOWNS - 1));
   for (let d = 0; d < DAYS; d++) {
-    for (const f of s.flowers.filter(x => x.pickedDay === null).slice(0, 6)) s = pick(s, f.id);
+    s = pickDay(s);
     s = openShop(s); for (let i = 0; i < 8; i++) s = serveNext(s).state; s = nextMorning(closeShop(s));
   }
   const leaving = leave(finish(s));
@@ -105,7 +109,7 @@ describe('a saved game that does not fit the rules gives null', () => {
   });
   test('the wrong number of flowers', () => { const s = base(); rejects({ ...s, flowers: s.flowers.slice(1) }); });
   test('a full queue mid-afternoon is still accepted', () => {
-    const st = mem(); let s = arrive(newGame(flowers())); for (let i = 0; i < 6; i++) s = pick(s, i);
+    const st = mem(); let s = arrive(newGame(flowers())); for (let i = 1; i <= 6; i++) s = pick(s, i);
     s = openShop(s); for (let i = 0; i < 8; i++) s = serveNext(s).state; save(s, st); expect(restore(st)).toEqual(s);
   });
 });
@@ -116,4 +120,23 @@ test('rehydrate takes the positions from the layout and keeps what was picked wh
   const r = rehydrate(s, layout);
   expect(r.flowers).toEqual(layout.map(f => ({ ...f, pickedDay: f.id === 4 || f.id === 9 ? 1 : null, pickedSlot: f.id === 4 ? 0 : f.id === 9 ? 1 : null })));
   expect({ ...r, flowers: [] }).toEqual({ ...s, flowers: [] });
+});
+
+test('a whole town round-trips after every step', () => {
+  const steps: GameState[] = [];
+  let s = newGame(flowers()); steps.push(s);
+  s = arrive(s); steps.push(s);
+  for (let d = 0; d < DAYS; d++) {
+    for (let i = 0; i < PER_DAY; i++) { const f = s.flowers.find(x => canPick(s, x.id))!; s = pick(s, f.id); steps.push(s); }
+    expect(s.phase).toBe('return');
+    s = openShop(s); steps.push(s);
+    for (let i = 0; i < QUEUE; i++) { s = serveNext(s).state; steps.push(s); }
+    s = closeShop(s); expect(s.phase).toBe('evening'); steps.push(s);
+    s = nextMorning(s); steps.push(s);
+  }
+  expect(s.phase).toBe('lastMorning');
+  s = finish(s); expect(s.phase).toBe('ended'); steps.push(s);
+  s = leave(s); expect(s.phase).toBe('leaving'); steps.push(s);
+  for (const step of steps) { const st = mem(); save(step, st); expect(restore(st)).toEqual(step); }
+  expect(new Set(steps.map(x => x.phase))).toEqual(new Set(['arrival', 'morning', 'return', 'afternoon', 'evening', 'lastMorning', 'ended', 'leaving']));
 });

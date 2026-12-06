@@ -5,7 +5,15 @@ import { newGame, nextTown, finish, leave } from '../src/state/game';
 import { W, TOWNS, FLOWER_SEED } from '../src/config';
 for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   const m = townMap(t), f = placeFlowers(FLOWER_SEED + t, m);
-  test('thirty flowers, none blocked, none on no-plant ground', () => { expect(f).toHaveLength(30); for (const x of f) { expect(blocked(x.x, x.y, m)).toBe(false); expect(m.noPlant.some(r => x.x > r[0] && x.x < r[2] && x.y > r[1] && x.y < r[3])).toBe(false); } });
+  // The owned three are placed by hand on their own points, which may lie on the coarse no-plant ground; never on blocked ground.
+  test('thirty flowers, none blocked, none but the owned three on no-plant ground', () => { expect(f).toHaveLength(30); for (const x of f) { expect(blocked(x.x, x.y, m)).toBe(false); if (x.id >= 3) expect(m.noPlant.some(r => x.x > r[0] && x.x < r[2] && x.y > r[1] && x.y < r[3])).toBe(false); } });
+  test('three owned places: Lucy\'s patch, John\'s grave for Margaret, Peter\'s window box', () => {
+    expect(m.owned.map(o => [o.kind, o.person])).toEqual([['patch', 0], ['grave', 5], ['box', 3]]);
+  });
+  test('the owned three are flowers 0, 1 and 2, on their points', () => { expect(f.slice(0, 3).map(x => [x.id, x.x, x.y])).toEqual(m.owned.map((o, i) => [i, o.x, o.y])); });
+  test('five of each type, types cycling by id', () => { for (let k = 0; k < 6; k++) expect(f.filter(x => x.type === k)).toHaveLength(5); for (const x of f) expect(x.type).toBe(x.id % 6); });
+  test('none crowd each other, the owned three included', () => { for (const a of f) for (const b of f) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(78); });
+  test('none under the cart', () => { const c = m.cartSolid; for (const x of f) expect(x.x > c[0] - 40 && x.x < c[2] + 40 && x.y > c[1] - 90 && x.y < c[3] + 40).toBe(false); });
   test('every decay spot anchor is within reach of a flower', () => { for (const s of m.decaySpots) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= 200)).toBe(true); });
   test('no flower stands beside her at the cart', () => {
     // Her standing rectangle (70 x 108, base centre on the start) padded by 10, against each flower's (50 x 56, base centre on the flower).
@@ -30,7 +38,9 @@ test('each field is reflected', () => {
   expect(b.solids[0]).toEqual([W - x1, y0, W - x0, y1]);
   const i = a.decaySpots.findIndex(s => s.kind === 'window' && s.ax !== s.x);
   expect([b.decaySpots[i].x, b.decaySpots[i].ax, b.decaySpots[i].ay]).toEqual([W - a.decaySpots[i].x, W - a.decaySpots[i].ax, a.decaySpots[i].ay]);
+  expect(b.owned).toEqual(a.owned.map(o => ({ ...o, x: W - o.x })));
 });
+test('the third town keeps the first town\'s owned places', () => { expect(townMap(2).owned).toEqual(townMap(0).owned); });
 const fl = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));
 test('next town only while leaving, and after the last town comes the rest', () => {
   const s = newGame(fl()); expect(nextTown(s, fl())).toBe(s);
@@ -45,11 +55,11 @@ test('a town never goes past the last, even from a later start', () => {
   const n = nextTown(leave(e), fl()); expect([n.town, n.townsPlayed, n.phase]).toEqual([0, 1, 'arrival']);
 });
 
-// Town 0's thirty flowers exactly as placed (FLOWER_SEED), since no flower may stand beside her at the cart (Task 18).
+// Town 0's thirty flowers exactly as placed (FLOWER_SEED): the owned three first (patch, grave, box), then the rest (Revision 5, Task 3).
 const TOWN_0_LAYOUT = [
-  [209, 261], [567, 334], [1158, 409], [1051, 384], [230, 349], [362, 680], [405, 345], [144, 705], [597, 646], [694, 562],
-  [794, 630], [1110, 508], [1206, 578], [1008, 599], [1269, 737], [1308, 434], [617, 727], [864, 517], [222, 609], [63, 585],
-  [952, 700], [1192, 322], [931, 566], [1050, 740], [822, 722], [455, 464], [1308, 321], [617, 426], [328, 577], [1153, 639],
+  [1182, 250], [330, 660], [788, 236], [209, 261], [485, 461], [63, 568], [357, 408], [597, 600], [916, 516], [1191, 656],
+  [1058, 658], [732, 681], [1144, 535], [1289, 600], [417, 509], [234, 364], [412, 733], [844, 576], [55, 308], [875, 729],
+  [1048, 381], [1307, 328], [906, 656], [723, 578], [1324, 438], [170, 588], [599, 715], [612, 399], [1153, 744], [136, 289],
 ];
 test('town 0 keeps its pinned flower layout', () => {
   expect(placeFlowers(FLOWER_SEED, townMap(0))).toEqual(TOWN_0_LAYOUT.map(([x, y], id) => ({ id, x, y, type: id % 6, pickedDay: null, pickedSlot: null })));

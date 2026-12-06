@@ -14,6 +14,14 @@ for (const t of [0, 1, 2]) describe(`town ${t}`, () => {
       [m.start, ...path].slice(1).forEach((p, i, legs) => expect(segmentClear(i ? legs[i - 1] : m.start, p, m)).toBe(true));
     }
   });
+  test('the owned three are among them, and each can be stood beside', () => {
+    for (const [i, o] of m.owned.entries()) {
+      const f = flowers[i];
+      expect([f.id, f.x, f.y]).toEqual([i, o.x, o.y]);
+      const path = findPath(m.start, besideFlower(f), m), end = path[path.length - 1];
+      expect(Math.hypot(end.x - f.x, end.y - f.y)).toBeLessThanOrEqual(PICK_RADIUS);
+    }
+  });
   test('every open cell is reachable from the start', () => {
     const open = openCells(m), reached = reachableCells(m.start, m);
     const stranded = [...open.keys()].filter(i => open[i] && !reached[i]);

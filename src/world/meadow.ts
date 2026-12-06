@@ -1,6 +1,7 @@
 // Hand-authored map data for assets/generated/meadow.jpg (1376x768), in picture pixels: the first town.
 import { W, H } from '../config';
 import type { TownMap } from './towns';
+import type { PersonId } from '../story/script';
 
 export type Rect = [x0: number, y0: number, x1: number, y1: number];
 export type DecayKind = 'window' | 'door' | 'roof' | 'fence' | 'pond' | 'path' | 'grass';
@@ -13,6 +14,9 @@ export type DecayKind = 'window' | 'door' | 'roof' | 'fence' | 'pond' | 'path' |
  * other kind it equals `x, y`. The meadow calls `isRunDown({ x: s.ax, y: s.ay }, state)`.
  */
 export interface DecaySpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; ax: number; ay: number; }
+
+/** A flower whose place belongs to someone: Lucy's patch, Margaret's grave (John's), Peter's mother's window box. */
+export interface OwnedSpot { kind: 'patch' | 'grave' | 'box'; x: number; y: number; person: PersonId; }
 
 /** Drawn over her when her feet are above `baseY` (a tree's trunk base, a cottage's wall base). */
 export interface Occluder { poly: [number, number][]; baseY: number; }
@@ -149,11 +153,22 @@ const STROLL_ROUTES: [number, number][][] = [
   [[1140, 290], [1120, 380], [1150, 480], [1260, 520], [1300, 700]],        // from the end of the path, past the big rock, down the grass
 ];
 
+/**
+ * The three flowers whose places belong to someone; they are flowers 0, 1 and 2, in this order.
+ * The patch and the box stand on the strip of grass between a cottage wall and the path, which
+ * the coarse no-plant rectangles cover; they are placed by hand, not by those rules.
+ */
+const OWNED: OwnedSpot[] = [
+  { kind: 'patch', x: 1182, y: 250, person: 0 },   // Lucy's, on the grass right of the yellow cottage's door
+  { kind: 'grave', x: 330, y: 660, person: 5 },    // Margaret's, in open grass below the pond, left of the path
+  { kind: 'box', x: 788, y: 236, person: 3 },      // under the blue cottage's right window, at the foot of the wall
+];
+
 /** The first town, as painted. */
 export const TOWN_A: TownMap = {
   background: 'meadow',
   walkBounds: WALK_BOUNDS, plantBounds: PLANT_BOUNDS, solids: SOLIDS, noPlant: NO_PLANT,
   decaySpots: DECAY_SPOTS, occluders: OCCLUDERS,
   cartSpot: CART_SPOT, cartSolid: CART_SOLID, start: START,
-  arrivalPath: ARRIVAL_PATH, strollRoutes: STROLL_ROUTES,
+  arrivalPath: ARRIVAL_PATH, strollRoutes: STROLL_ROUTES, owned: OWNED,
 };

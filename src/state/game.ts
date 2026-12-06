@@ -1,5 +1,6 @@
 import { PER_DAY, DAYS, TOWNS } from '../config';
 import { queueFor } from '../story/story';
+import { canPick } from './rules';
 
 export type Phase = 'arrival' | 'morning' | 'return' | 'afternoon' | 'evening' | 'lastMorning' | 'ended' | 'leaving' | 'rest';
 export interface Flower {
@@ -26,9 +27,8 @@ export function arrive(s: GameState): GameState {
 }
 
 export function pick(s: GameState, flowerId: number): GameState {
-  if (s.phase !== 'morning' || s.basket.length >= PER_DAY) return s;
-  const flower = s.flowers.find(f => f.id === flowerId);
-  if (!flower || flower.pickedDay !== null) return s;
+  if (s.phase !== 'morning' || s.basket.length >= PER_DAY || !canPick(s, flowerId)) return s;
+  const flower = s.flowers.find(f => f.id === flowerId)!;
   const pickedSlot = s.flowers.filter(f => f.pickedDay === s.day).length;
   const flowers = s.flowers.map(f => (f.id === flowerId ? { ...f, pickedDay: s.day, pickedSlot } : f));
   const basket = [...s.basket, flower.type];
@@ -75,10 +75,19 @@ export function leave(s: GameState): GameState {
 export function nextTown(s: GameState, flowers: Flower[]): GameState {
   if (s.phase !== 'leaving') return s;
   const townsPlayed = s.townsPlayed + 1;
-  return townsPlayed < TOWNS ? newGame(flowers, (s.town + 1) % TOWNS, townsPlayed) : rest(s, flowers);
+  return townsPlayed < TOWNS ? newGame(flowers, nextTownIndex(s), townsPlayed) : rest(s, flowers);
 }
 
-/** The final picture: the first town, every flower gone, nothing more to do. */
+/** The town `nextTown` moves on to from `s`, whose flowers it is given: the next one, or 0 when the rest comes next. */
+export function nextTownIndex(s: GameState): number {
+  return s.townsPlayed + 1 < TOWNS ? (s.town + 1) % TOWNS : 0;
+}
+
+/**
+ * The final picture: the first town, every flower gone, nothing more to do.
+ * The `pickedSlot` values are filler, not a real picking order: they are there
+ * only because every picked flower must have one to pass the save check.
+ */
 export function rest(s: GameState, flowers: Flower[]): GameState {
   return {
     ...s, version: 3, town: 0, townsPlayed: TOWNS, day: DAYS + 1, phase: 'rest',
