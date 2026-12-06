@@ -1,6 +1,7 @@
 import { ASSETS, resolve } from '../src/art/manifest';
 import { townMap } from '../src/world/towns';
 import { TOWNS } from '../src/config';
+import { CAST, SCRIPT, SMALL_GIFTS } from '../src/story/script';
 test('ids are unique', () => { expect(new Set(ASSETS.map(a => a.id)).size).toBe(ASSETS.length); });
 test('every interim points at a real asset', () => { const ids = new Set(ASSETS.map(a => a.id)); for (const a of ASSETS) if (a.interim) expect(ids.has(a.interim)).toBe(true); });
 test('every mirror image is of a real asset', () => { const ids = new Set(ASSETS.map(a => a.id)); for (const a of ASSETS) if (a.mirrorOf) expect(ids.has(a.mirrorOf)).toBe(true); });
@@ -24,3 +25,9 @@ test('an interim may itself fall back to its own interim', () => { expect(resolv
 test('missing art with no interim becomes a placeholder', () => { expect(resolve('cart-open', new Set(['meadow']))).toEqual({ use: 'cart-open', placeholder: true }); });
 test('missing art whose interim is also missing becomes a placeholder', () => { expect(resolve('street', new Set())).toEqual({ use: 'street', placeholder: true }); });
 test('an unknown id is a programming error', () => { expect(() => resolve('nope', new Set())).toThrow(); });
+test('every gift in the script, and every treasured thing, has a picture', () => {
+  const ids = new Set(ASSETS.map(a => a.id));
+  const gifts = [...SCRIPT.flatMap(d => d.queue.map(t => t.gift)).filter((g): g is string => g !== null), ...SMALL_GIFTS, ...CAST.map(p => p.treasure)];
+  for (const g of gifts) expect(ids.has(`gift-${g}`), g).toBe(true);
+  expect(ids.has('gift-heap')).toBe(true);
+});

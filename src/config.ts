@@ -16,6 +16,7 @@ export const CATS = [2, 1, 1, 0, 0];
 export const STROLLERS = [4, 4, 3, 2, 1];   // villagers strolling the meadow each morning
 export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
 export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
+export const LIT_WINDOWS = [5, 4, 3, 2, 1];   // cottage windows lit at dusk: all, most, half, two, one
 export const TOWNS = 3;
 export const SAVE_KEY = 'flower-shop-save-v3';
 export const FLOWER_SEED = 5;     // a town's flowers are placed with FLOWER_SEED + town

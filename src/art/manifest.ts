@@ -32,6 +32,14 @@ const DECAY: [kind: string, w: number, h: number, label: string][] = [
   ['fence', 170, 50, 'broken fence'], ['pond', 240, 170, 'murky pond'], ['path', 80, 50, 'cracked path'],
   ['grass', 70, 50, 'weeds'],
 ];
+// What the villagers give her (src/story/script.ts): the fourteen small gifts and the eight treasured things.
+const GIFTS: [id: string, label: string][] = [
+  ['drawing', 'drawing'], ['whistle', 'penny whistle'], ['loaf', 'loaf'], ['apple', 'apple'], ['mittens', 'mittens'],
+  ['jam', 'jam'], ['bird', 'wooden bird'], ['painting', 'painting'], ['seedcake', 'seed cake'], ['honeycake', 'honey cake'],
+  ['stone', 'stone'], ['buns', 'buns'], ['daisychain', 'daisy chain'], ['candle', 'candle'],
+  ['kite', 'kite'], ['paintbox', 'paint box'], ['fiddle', 'fiddle'], ['honey', 'honey'], ['book', 'book'],
+  ['watch', 'watch'], ['knitting', 'knitting'], ['ribbon', 'ribbon'],
+];
 
 export const ASSETS: AssetDef[] = [
   // Exist now, cut from the five generated JPGs.
@@ -56,6 +64,10 @@ export const ASSETS: AssetDef[] = [
   ...DIRS.map(d => sprite(`seller-empty-${d}`, SELLER_W[d], 250, `seller empty ${d}`, `seller-${d}`)),
   sprite('seller-concerned-front', SELLER_W.front, 250, 'seller concerned', 'seller-empty-front'),
   ...DIRS.flatMap(d => [0, 1].map(f => sprite(`seller-walk-${d}-${f}`, SELLER_W[d], 250, `seller walk ${d} ${f}`, `seller-${d}`))),
+
+  // The gifts left on her cart, and the heap of the earlier towns' gifts beside it.
+  ...GIFTS.map(([id, label]) => sprite(`gift-${id}`, 64, 64, label)),
+  sprite('gift-heap', 160, 110, 'old gifts'),
 
   // The book's botanical plates, one per flower, cut from one 3 by 2 sheet; until then the pixel flowers.
   ...FLOWER_NAMES.map((name, i) => sprite(`plate-${i}`, PLATE_W, PLATE_H, `${name} plate`, `flower-${i}`)),

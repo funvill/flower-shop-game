@@ -8,7 +8,7 @@ Read `docs/00.design_pillars.md` and `docs/00.forbidden_features.md` before chan
 
 ## Rules
 
-- Never add an on-screen number, score, counter, meter, hint, instruction or explanation. The only words in the game are the title, the welcome button "Open a flower shop", villagers' lines, the seller's apology lines, flower names and botanical names in the book, "There are no more flowers.", the end button "Move to the next town?", and the about panel's text (name, short description, version, credits); the version there is the only number on screen. Placeholder art may carry a short label.
+- Never add an on-screen number, score, counter, meter, hint, instruction or explanation. The only words in the game are the title, the welcome button "Open a flower shop", villagers' lines, a villager's name beside their head in the dialogue box, the seller's apology lines, flower names and botanical names in the book, "There are no more flowers.", the end button "Move to the next town?", and the about panel's text (name, short description, version, credits); the version there is the only number on screen. Placeholder art may carry a short label.
 - Every tunable number lives in `src/config.ts`. Pure rules live in `src/state` and `src/world`, tested in `tests/`.
 - Development-only URL parameters (`?reset`, `?town=N`, `?day=N`, `&phase=afternoon`, `&served=N`, `?debug`; see `readme.md`) must stay behind `import.meta.env.DEV`.
 - Never use canvas `ctx.filter`. Never give a UI element a coloured bar down one side.

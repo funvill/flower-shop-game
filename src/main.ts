@@ -21,7 +21,7 @@ import { ambientVolume } from './state/rules';
 import { unlock, setAmbient } from './audio/sound';
 
 const DARK_PAUSE_MS = 1200;                  // between days, in the dark (from the spike's evening())
-const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served'];
+const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served', 'played'];
 
 const cv = document.querySelector<HTMLCanvasElement>('#cv');
 if (cv) start(cv).catch(console.error);
@@ -37,12 +37,20 @@ function devTown(params: URLSearchParams): number | null {
   return Math.min(TOWNS - 1, Math.max(0, Math.round(Number(params.get('town')) || 0)));
 }
 
-/** DEVELOPMENT ONLY: the game `?day=N` (with `&phase=afternoon`, `&served=N`, `&town=N`) asks for, or null. */
+/** DEVELOPMENT ONLY (`&played=N`, 0 to TOWNS - 1): how many towns to count as already left, or null. */
+function devPlayed(params: URLSearchParams): number | null {
+  if (!params.has('played')) return null;
+  return Math.min(TOWNS - 1, Math.max(0, Math.round(Number(params.get('played')) || 0)));
+}
+
+/** DEVELOPMENT ONLY: the game `?day=N` (with `&phase=afternoon`, `&served=N`, `&town=N`, `&played=N`) asks for, or null. */
 function devGame(params: URLSearchParams): GameState | null {
   if (!params.has('day')) return null;
   const day = Math.min(6, Math.max(1, Math.round(Number(params.get('day')) || 1)));
   const town = devTown(params) ?? 0;
-  const s = playedUntil(flowersFor(town), day, town);
+  let s = playedUntil(flowersFor(town), day, town);
+  const played = devPlayed(params);
+  if (played !== null) s = { ...s, townsPlayed: played };
   if (params.get('phase') !== 'afternoon' || s.phase !== 'morning') return s;
   const served = Math.min(QUEUE, Math.max(0, Math.round(Number(params.get('served')) || 0)));
   return afternoonOf(s, served);

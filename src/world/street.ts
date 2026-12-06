@@ -52,3 +52,30 @@ const SPECS: Spec[] = [
 
 /** Shown when `streetStage(day) >= stage`. */
 export const STREET_SPOTS: StreetSpot[] = SPECS.map(([kind, x, y, w, h, stage], id) => ({ id, kind, x, y, w, h, stage }));
+
+/**
+ * Where each gift she is given comes to rest, in the order they are given in a town: first on the
+ * cart's counter under the shelf, then in front of the cart, then on the road to her right.
+ * A gift is drawn about 44 px across, centred on its place; none covers her or a shelf flower.
+ */
+export const GIFT_SPOTS: { x: number; y: number }[] = [
+  ...[0, 1, 2, 3, 4, 5].map(i => ({ x: 70 + i * 50, y: 422 })),
+  ...[0, 1, 2, 3, 4].map(i => ({ x: 95 + i * 50, y: 472 })),
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ x: 70 + i * 50, y: 522 })),
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ x: 95 + i * 50, y: 572 })),
+];
+
+/** The base centre of the heap of the earlier towns' gifts: on the road behind her, right of the cart. */
+export const HEAP = { x: 560, y: 470 };
+
+/**
+ * The cottage windows in the street picture (centres and sizes, picture pixels), in the order they
+ * stay lit as the evenings darken: the last to be boarded up first. The same windows as STREET_SPOTS.
+ */
+export const STREET_WINDOWS: { x: number; y: number; w: number; h: number }[] = [
+  { x: 1185, y: 86, w: 42, h: 46 },
+  { x: 1094, y: 210, w: 40, h: 48 },
+  { x: 1272, y: 208, w: 42, h: 48 },
+  { x: 838, y: 208, w: 42, h: 48 },
+  { x: 660, y: 208, w: 42, h: 48 },
+];

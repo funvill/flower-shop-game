@@ -1,6 +1,6 @@
 /**
- * The dialogue box (`#say` in index.html): the speaker's head on the left, and
- * their line typing itself out, then waiting for the player. A press while it is typing only finishes the
+ * The dialogue box (`#say` in index.html): the speaker's head on the left, a
+ * villager's name above their line, and the line typing itself out, then waiting for the player. A press while it is typing only finishes the
  * typing; a press once the whole line has been up for a moment moves on.
  */
 import { mumble } from '../audio/sound';
@@ -17,6 +17,7 @@ const HEAD_SHARE = 0.4;       // the top of a standing sprite that holds the hea
 
 const box = (): HTMLElement | null => document.getElementById('say');
 const words = (): HTMLElement | null => document.getElementById('say-text');
+const nameTag = (): HTMLElement | null => document.getElementById('say-name');
 
 /** Draws the head of a standing sprite into the box's face, or hides the face when nobody is given. */
 function showFace(sprite?: CanvasImageSource): void {
@@ -39,11 +40,15 @@ function showAll(l: Line): void {
   if (l.full === null) l.full = performance.now();
 }
 
-/** Types `text` into the box beside the speaker's head (`face` is their standing sprite); resolves when the player advances past it. */
-export function say(text: string, pitch: number, face?: CanvasImageSource): Promise<void> {
+/**
+ * Types `text` into the box beside the speaker's head (`face` is their standing sprite), with
+ * `name` above it if given (the seller's is never shown); resolves when the player advances past it.
+ */
+export function say(text: string, pitch: number, face?: CanvasImageSource, name?: string): Promise<void> {
   if (line) { const old = line; showAll(old); line = null; old.done(); }   // never two lines at once
-  const b = words(), frame = box();
+  const b = words(), frame = box(), n = nameTag();
   showFace(face);
+  if (n) { n.textContent = name ?? ''; n.hidden = !name; }
   if (b) b.textContent = '';
   frame?.classList.add('on');
   return new Promise(resolve => {

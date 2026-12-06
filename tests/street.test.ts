@@ -1,10 +1,9 @@
-import { SELLER, SHELF, STREET_SPOTS, slot } from '../src/world/street';
-import { LINES, NONE_LEFT, stageFor } from '../src/content/lines';
+import { GIFT_SPOTS, HEAP, SELLER, SHELF, STREET_SPOTS, STREET_WINDOWS, slot } from '../src/world/street';
+import { giftsGiven } from '../src/story/story';
+import { DAYS, QUEUE, W, H } from '../src/config';
 import { assetDef } from '../src/art/manifest';
 test('street decay grows by stage', () => { expect([1, 2, 3].map(s => STREET_SPOTS.filter(x => x.stage === s).length)).toEqual([4, 6, 6]); });
 test('queue places run rightwards off the screen', () => { expect(slot(0)).toBe(640); expect(slot(7)).toBeGreaterThan(1376); });
-test('line stage by day', () => { expect([1, 2, 3, 4, 5].map(stageFor)).toEqual(['early', 'early', 'mid', 'mid', 'late']); });
-test('there are lines for every stage', () => { for (const s of ['early', 'mid', 'late'] as const) { expect(LINES[s].length).toBeGreaterThanOrEqual(6); expect(NONE_LEFT[s].length).toBeGreaterThanOrEqual(2); } });
 
 test('six shelf places on the cart, left to right', () => {
   expect(SHELF).toHaveLength(6);
@@ -18,4 +17,30 @@ const meet = (a: ReturnType<typeof rect>, b: ReturnType<typeof rect>) => a.x0 < 
 test('no flower on the shelf overlaps the seller', () => {
   const her = rect(SELLER.x, SELLER.y, HER);
   for (const p of SHELF) expect(meet(rect(p.x, p.y, FLOWER), her)).toBe(false);
+});
+
+// A gift on the cart is drawn about this big, centred on its spot.
+const GIFT = { w: 44, h: 44 };
+const giftRect = (p: { x: number; y: number }) => rect(p.x, p.y + GIFT.h / 2, GIFT);
+test('there is a place on the cart for every gift a town gives', () => {
+  expect(GIFT_SPOTS.length).toBeGreaterThanOrEqual(22);
+  expect(GIFT_SPOTS.length).toBeGreaterThanOrEqual(giftsGiven(DAYS, QUEUE).length);
+});
+test('no gift place covers the seller or a shelf flower', () => {
+  const her = rect(SELLER.x, SELLER.y, HER);
+  for (const g of GIFT_SPOTS) {
+    expect(meet(giftRect(g), her), `${g.x},${g.y} meets her`).toBe(false);
+    for (const p of SHELF) expect(meet(giftRect(g), rect(p.x, p.y, FLOWER)), `${g.x},${g.y} meets a flower`).toBe(false);
+  }
+});
+test('gift places are at least 48 px apart', () => {
+  for (let i = 0; i < GIFT_SPOTS.length; i++) for (let j = i + 1; j < GIFT_SPOTS.length; j++) {
+    const a = GIFT_SPOTS[i], b = GIFT_SPOTS[j];
+    expect(Math.hypot(a.x - b.x, a.y - b.y), `${i} and ${j}`).toBeGreaterThanOrEqual(48);
+  }
+});
+test('gift places, the heap and the windows are on screen', () => {
+  for (const g of [...GIFT_SPOTS, HEAP]) { expect(g.x).toBeGreaterThan(0); expect(g.x).toBeLessThan(W); expect(g.y).toBeGreaterThan(0); expect(g.y).toBeLessThan(H); }
+  expect(STREET_WINDOWS.length).toBeGreaterThanOrEqual(5);
+  for (const w of STREET_WINDOWS) { expect(w.x - w.w / 2).toBeGreaterThanOrEqual(0); expect(w.x + w.w / 2).toBeLessThanOrEqual(W); }
 });
