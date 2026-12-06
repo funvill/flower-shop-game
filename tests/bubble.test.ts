@@ -2,9 +2,9 @@ import { wrapText, bubbleBox, KEEP_OUT } from '../src/ui/bubble';
 import { SCRIPT } from '../src/story/script';
 import { W, BUBBLE_WRAP } from '../src/config';
 
-test('lines are wrapped to rows of at most 22 characters, words kept whole', () => {
-  expect(BUBBLE_WRAP).toBe(22);
-  expect(wrapText("I planted flowers! Right here. They'll be the best ones.")).toEqual(['I planted flowers!', "Right here. They'll be", 'the best ones.']);
+test('lines are wrapped to rows of at most BUBBLE_WRAP characters, words kept whole', () => {
+  expect(BUBBLE_WRAP).toBeGreaterThanOrEqual(16);
+  expect(wrapText("I planted flowers! Right here. They'll be the best ones.", 22)).toEqual(['I planted flowers!', "Right here. They'll be", 'the best ones.']);
   for (const d of SCRIPT) for (const b of d.bubbles) {
     const rows = wrapText(b.line);
     expect(rows.join(' ')).toBe(b.line);

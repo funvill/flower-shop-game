@@ -13,7 +13,7 @@ const flowersOf = (town: number) => placeFlowers(FLOWER_SEED + town, townMap(tow
 const morning = (day: number, town = 0) => playedUntil(flowersOf(town), day, town);
 const ids = (s: GameState, town = s.town) => new Set(sourcesFor(s, townMap(town)).map(x => x.id));
 const ownerOf = (treasure: string): PersonId => CAST.find(p => p.treasure === treasure)!.id;
-const TOM = ownerOf('fiddle'), MARY = ownerOf('knitting'), JOHN = ownerOf('watch'), PETER = ownerOf('honey');
+const TOM = ownerOf('fiddle'), MARY = ownerOf('booties'), JOHN = ownerOf('watch'), PETER = ownerOf('honey');
 
 /** Every morning and every point of every afternoon before the last day, with its day and how many are served. */
 const beforeTheLastDay = (() => {

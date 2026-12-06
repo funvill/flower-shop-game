@@ -85,12 +85,14 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
     if (t.near) {
       const w = byId(t.who[0])!, close = Math.hypot(seller.x - w.x, seller.y - w.y) <= NEAR_BUBBLE;
       if (t.at >= 0 && (t.left -= dt) <= 0) t.at = -1;
-      if (t.at < 0 && close && t.armed) { t.at = 0; t.left = readSeconds(t.lines[0]); t.armed = false; }
+      if (t.at < 0 && close && t.armed && !talks.some(k => k !== t && k.at >= 0 && k.who.includes(t.who[0]))) { t.at = 0; t.left = readSeconds(t.lines[0]); t.armed = false; }
       if (!close) t.armed = true;                    // said again only once she has gone and come back
       return;
     }
     if (t.at < 0) {
-      if ((t.wait -= dt) <= 0) { t.at = 0; t.left = readSeconds(t.lines[0]); t.beat = false; }
+      // Nobody is in two conversations at once: it waits while another talk with one of the same people is going on.
+      const busy = talks.some(k => k !== t && k.at >= 0 && k.who.some(id => t.who.includes(id)));
+      if ((t.wait -= dt) <= 0 && !busy) { t.at = 0; t.left = readSeconds(t.lines[0]); t.beat = false; }
       return;
     }
     if ((t.left -= dt) > 0) return;

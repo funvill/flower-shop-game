@@ -52,7 +52,7 @@ export const TALK_GAP_MIN = 12, TALK_GAP_MAX = 20;   // seconds between one exch
 // Speech bubbles (src/ui/bubble.ts, src/life/people.ts).
 export const BUBBLE_READ = 2, BUBBLE_READ_PER_CHAR = 0.06, BUBBLE_BEAT = 0.6;   // a bubble shows for 2 s + 0.06 s a letter; a beat before the reply
 export const NEAR_BUBBLE = 150;       // a bubble said only when the seller is this close
-export const BUBBLE_WRAP = 22;        // characters a row in a speech bubble
+export const BUBBLE_WRAP = 28;        // characters a row in a speech bubble
 
 // ---- The cart in the afternoon: one turn in the queue (src/scenes/street.ts) ----
 export const VILLAGER_SPEED = 330;    // px a second: the queue walking in, shuffling up and leaving

@@ -24,7 +24,7 @@ const ownerOf = (treasure: string): PersonId => {
   if (!p) throw new Error(`nobody's treasure is ${treasure}`);
   return p.id;
 };
-const TOM = ownerOf('fiddle'), JOHN = ownerOf('watch'), MARY = ownerOf('knitting'), PETER = ownerOf('honey');
+const TOM = ownerOf('fiddle'), JOHN = ownerOf('watch'), MARY = ownerOf('booties'), PETER = ownerOf('honey');
 
 const everywhere = (id: LayerId): Source => ({ id, x: null, y: null, reach: 0 });
 const at = (id: Exclude<LayerId, 'birds' | 'wind' | 'bell'>, p: Point): Source => ({ id, x: p.x, y: p.y, reach: SOUND_REACH[id] });

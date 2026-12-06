@@ -144,6 +144,23 @@ describe('talk on day one', () => {
   });
 });
 
+test('someone in two conversations is only ever in one at a time, and every line still gets said', () => {
+  const days = [1, 2, 3, 4].filter(d => bubblesFor(d).some(b => b.to !== null && bubblesFor(d).some(c => c !== b && c.to !== null && [c.person, c.to].includes(b.person) && !(c.person === b.to || c.to === b.to))));
+  expect(days.length).toBeGreaterThan(0);                  // the script has such a day
+  for (const day of days) {
+    const people = createPeople(day, 0, townMap(0), 3), lines = bubblesFor(day), said = new Set<string>();
+    for (let i = 0; i < 3000; i++) {
+      people.update(0.1, [], FAR);
+      const showing = people.list().filter(v => v.bubble).map(v => lines.find(b => b.person === v.person && b.line === v.bubble)!);
+      for (const b of showing) said.add(b.line);
+      // Everyone a showing line involves (speaker and listener) is in that one line only.
+      const involved = showing.flatMap(b => (b.to === null ? [b.person] : [b.person, b.to]));
+      expect(new Set(involved).size, `day ${day}`).toBe(involved.length);
+    }
+    for (const b of lines) if (!b.near) expect(said.has(b.line), b.line).toBe(true);
+  }
+});
+
 test('the same arguments give the same morning', () => {
   const a = createPeople(1, 0, townMap(1), 77), b = createPeople(1, 0, townMap(1), 77);
   for (let i = 0; i < 300; i++) { a.update(0.1, [], FAR); b.update(0.1, [], FAR); }

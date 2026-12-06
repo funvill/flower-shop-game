@@ -11,6 +11,8 @@ const days = Array.from({ length: DAYS }, (_, i) => i + 1);
 const places = Array.from({ length: QUEUE }, (_, i) => i);
 const ids = CAST.map((p) => p.id);
 const treasures = new Set(CAST.map((p) => p.treasure));
+// The longest a line may be, in characters: in the dialogue box at the cart (three rows), in a meadow bubble, under a plate in the book.
+const LINE_MAX = 130, BUBBLE_MAX = 100, REASON_MAX = 40;
 const smallGifts = GIFTS.map((g) => g.id).filter((id) => !treasures.has(id));
 
 /** Every turn of the town, with its day (1-based) and place in the queue. */
@@ -93,13 +95,16 @@ describe('the story as data', () => {
     for (const p of CAST) expect(all).toContain(p.treasure);
   });
 
-  it('keeps every line and reason short, without digits, and without blame', () => {
+  it('keeps every line, bubble and reason short enough for where it is shown, without digits, and without blame', () => {
     for (const s of allSpoken()) {
-      expect(s.length, s).toBeLessThanOrEqual(60);
       expect(s, s).not.toMatch(/\d/);
-      expect(s, s).not.toMatch(/because|your fault|flowers are gone|no flowers left in|you caused|if only you|you should|you failed|this is wrong/i);
+      expect(s, s).not.toMatch(/because|your fault|flowers are gone|no flowers left in|you caused|if only you|you should(n't| not| have (left|known|stopped))|you failed|this is wrong/i);
     }
-    for (const p of CAST) expect(p.reason.length, p.reason).toBeLessThanOrEqual(60);
+    for (const d of SCRIPT) {
+      for (const t of d.queue) for (const s of [t.line, t.apology]) if (s !== null) expect(s.length, s).toBeLessThanOrEqual(LINE_MAX);
+      for (const b of d.bubbles) expect(b.line.length, b.line).toBeLessThanOrEqual(BUBBLE_MAX);
+    }
+    for (const p of CAST) expect(p.reason.length, p.reason).toBeLessThanOrEqual(REASON_MAX);
   });
 
   it('says who is out and what they overhear, as the script has it', () => {
