@@ -3,7 +3,7 @@
  * street, saved on every change, from the arrival to the book at the end and
  * the leaving shot; then the next town, and the next, for as long as she goes on.
  */
-import { QUEUE, TOWNS, FLOWER_SEED } from './config';
+import { QUEUE, FLOWER_SEED } from './config';
 import { loadArt } from './art/loader';
 import { startLoop, type Scene } from './render/loop';
 import { bindInput } from './input';
@@ -11,7 +11,7 @@ import { newGame, arrive, nextMorning, finish, leave, nextTown, nextTownIndex, t
 import { playedUntil, afternoonOf } from './state/dev';
 import { save, restore, reset, rehydrate, safeLocalStorage } from './state/save';
 import { placeFlowers } from './world/placement';
-import { townMap } from './world/towns';
+import { townMap, TOWNS } from './world/towns';
 import { createMeadow, type Game } from './scenes/meadow';
 import { createStreet } from './scenes/street';
 import { createDark, playEnding } from './scenes/ending';
@@ -95,7 +95,7 @@ async function start(canvas: HTMLCanvasElement) {
   const meadow = createMeadow(game, { onReturned() { void toStreet(); } });
   const leaving = createLeaving(game);
 
-  /** The game is over, or is ending: the player never gets control back. */
+  /** A town is ending (its last morning, the book, the leaving shot): the player has no control until the next town's arrival is over. */
   const finished = () => state.phase === 'lastMorning' || state.phase === 'ended' || state.phase === 'leaving';
 
   /** Runs one scripted stretch with the player locked out; never two at once. */

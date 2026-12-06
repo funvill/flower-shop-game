@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DAYS, FLOWER_SEED, TOTAL, BEES_NEAR, LUCY_FLOWER } from '../src/config';
+import { W, DAYS, FLOWER_SEED, TOTAL, BEES_NEAR, LUCY_FLOWER, QUEUE, CART_SOUND, AMBIENT_VOLUME, SINGING_DAYS, SOUND_REACH } from '../src/config';
 import { playedUntil, afternoonOf } from '../src/state/dev';
 import { leave, finish, type GameState } from '../src/state/game';
-import { hasTreasure } from '../src/story/story';
+import { hasTreasure, outToday } from '../src/story/story';
+import { CAST, type PersonId } from '../src/story/script';
 import { placeFlowers } from '../src/world/placement';
 import { townMap } from '../src/world/towns';
 import { sourcesFor, gainAt, levelsFor, type LayerId, type Source } from '../src/story/sound';
@@ -11,53 +12,59 @@ const ALL: LayerId[] = ['birds', 'wind', 'fiddle', 'needles', 'singing', 'murmur
 const flowersOf = (town: number) => placeFlowers(FLOWER_SEED + town, townMap(town));
 const morning = (day: number, town = 0) => playedUntil(flowersOf(town), day, town);
 const ids = (s: GameState, town = s.town) => new Set(sourcesFor(s, townMap(town)).map(x => x.id));
+const ownerOf = (treasure: string): PersonId => CAST.find(p => p.treasure === treasure)!.id;
+const TOM = ownerOf('fiddle'), MARY = ownerOf('knitting'), JOHN = ownerOf('watch'), PETER = ownerOf('honey');
+
+/** Every morning and every point of every afternoon before the last day, with its day and how many are served. */
+const beforeTheLastDay = (() => {
+  const out: { s: GameState; day: number; served: number }[] = [];
+  for (let day = 1; day < DAYS; day++) {
+    const m = morning(day);
+    out.push({ s: m, day, served: 0 });
+    for (let served = 0; served <= QUEUE; served++) out.push({ s: afternoonOf(m, served), day, served });
+  }
+  return out;
+})();
 
 describe('which layers are alive', () => {
   it('has every layer on day one in town 0', () => {
     expect([...ids(morning(1))].sort()).toEqual([...ALL].sort());
   });
 
-  it("drops the fiddle once Tom has given it: from day three's afternoon on, and on day four's morning", () => {
-    expect(ids(morning(3)).has('fiddle')).toBe(true);
-    expect(ids(afternoonOf(morning(3), 0)).has('fiddle')).toBe(true);    // Tom's turn is first
-    expect(ids(afternoonOf(morning(3), 1)).has('fiddle')).toBe(false);
-    expect(ids(afternoonOf(morning(3), 8)).has('fiddle')).toBe(false);
-    expect(ids(morning(4)).has('fiddle')).toBe(false);
+  it('has the fiddle while Tom is out and still has it', () => {
+    for (const { s, day, served } of beforeTheLastDay) {
+      expect(ids(s).has('fiddle'), `day ${day}, ${served} served`).toBe(outToday(day).includes(TOM) && hasTreasure(TOM, day, served));
+    }
+    expect(beforeTheLastDay.some(({ s }) => ids(s).has('fiddle'))).toBe(true);
+    expect(beforeTheLastDay.some(({ s }) => !ids(s).has('fiddle'))).toBe(true);
   });
 
-  it("has the needles while Mary is out with her knitting; from day three she is not out, so the out rule takes them", () => {
-    expect(ids(morning(2)).has('needles')).toBe(true);
-    expect(ids(afternoonOf(morning(2), 8)).has('needles')).toBe(true);
-    expect(ids(morning(3)).has('needles')).toBe(false);
-    expect(ids(afternoonOf(morning(3), 2)).has('needles')).toBe(false);
-    expect(ids(morning(4)).has('needles')).toBe(false);
-  });
-
-  it("knows Mary has given her knitting once her turn on day three is served (the rule the needles also follow)", () => {
-    expect(hasTreasure(6, 3, 1)).toBe(true);
-    expect(hasTreasure(6, 3, 2)).toBe(false);
-    expect(hasTreasure(6, 4, 0)).toBe(false);
+  it('has the needles while Mary is out and still has her knitting', () => {
+    for (const { s, day, served } of beforeTheLastDay) {
+      expect(ids(s).has('needles'), `day ${day}, ${served} served`).toBe(outToday(day).includes(MARY) && hasTreasure(MARY, day, served));
+    }
+    expect(beforeTheLastDay.some(({ s }) => ids(s).has('needles'))).toBe(true);
   });
 
   it("ticks at John's post while he has the watch, out or not, and never again once he has given it", () => {
-    expect(ids(morning(1)).has('ticking')).toBe(true);
-    expect(ids(morning(3)).has('ticking')).toBe(true);     // John is not out on day three
-    expect(ids(morning(4)).has('ticking')).toBe(true);
-    expect(ids(afternoonOf(morning(4), 1)).has('ticking')).toBe(true);
-    expect(ids(afternoonOf(morning(4), 2)).has('ticking')).toBe(false);   // his turn is second on day four
-    expect(ids(afternoonOf(morning(4), 8)).has('ticking')).toBe(false);
-    expect(ids(morning(5)).has('ticking')).toBe(false);
-    const tick = sourcesFor(morning(3), townMap(0)).find(x => x.id === 'ticking')!, post = townMap(0).posts.find(p => p.person === 5)!;
-    expect([tick.x, tick.y, tick.reach]).toEqual([post.x, post.y, 90]);
+    for (const { s, day, served } of beforeTheLastDay) {
+      expect(ids(s).has('ticking'), `day ${day}, ${served} served`).toBe(hasTreasure(JOHN, day, served));
+    }
+    expect(beforeTheLastDay.some(({ s, day }) => ids(s).has('ticking') && !outToday(day).includes(JOHN))).toBe(true);
+    expect(beforeTheLastDay.some(({ s }) => !ids(s).has('ticking'))).toBe(true);
+    const tick = sourcesFor(morning(1), townMap(0)).find(x => x.id === 'ticking')!, post = townMap(0).posts.find(p => p.person === JOHN)!;
+    expect([tick.x, tick.y, tick.reach]).toEqual([post.x, post.y, SOUND_REACH.ticking]);
   });
 
-  it('stops the singing after day three', () => {
-    expect(ids(morning(3)).has('singing')).toBe(true);
-    expect(ids(morning(4)).has('singing')).toBe(false);
+  it('has the singing at her patch on the singing days while she is out', () => {
+    const patch = townMap(0).owned.find(o => o.kind === 'patch')!;
+    for (let day = 1; day < DAYS; day++) {
+      expect(ids(morning(day)).has('singing'), `day ${day}`).toBe(day <= SINGING_DAYS && outToday(day).includes(patch.person));
+    }
   });
 
   it("stops the bees once no flower but Lucy's stands within reach of Peter's post, while hers still stands", () => {
-    const s = morning(1), post = townMap(0).posts.find(p => p.person === 3)!;
+    const s = morning(1), post = townMap(0).posts.find(p => p.person === PETER)!;
     const near = (f: { id: number; x: number; y: number }) => f.id !== LUCY_FLOWER && Math.hypot(f.x - post.x, f.y - post.y) <= BEES_NEAR;
     const lucy = s.flowers.find(f => f.id === LUCY_FLOWER)!;
     expect(Math.hypot(lucy.x - post.x, lucy.y - post.y)).toBeLessThanOrEqual(BEES_NEAR);   // hers is near the hives, and does not count
@@ -72,38 +79,46 @@ describe('which layers are alive', () => {
     expect(ids(left).has('bees')).toBe(true);   // one other flower near the hives keeps them
   });
 
-  it("has no murmur, cat or bell on day five's morning", () => {
-    const five = ids(morning(5));
-    for (const id of ['murmur', 'cat', 'bell'] as LayerId[]) expect(five.has(id)).toBe(false);
-    expect(five.has('wind')).toBe(true);
+  it('hears the water at the map\'s pond', () => {
+    for (const town of [0, 1, 2]) {
+      const water = sourcesFor(morning(1, town), townMap(town)).find(x => x.id === 'water')!;
+      expect([water.x, water.y]).toEqual([townMap(town).pond.x, townMap(town).pond.y]);
+    }
   });
 
-  it('keeps only the wind with 29 picked, and after', () => {
-    const s = morning(5);
+  it('keeps only the wind on the last day, morning and afternoon', () => {
+    const last = morning(DAYS);
+    expect([...ids(last)]).toEqual(['wind']);
+    for (let served = 0; served <= QUEUE; served++) expect([...ids(afternoonOf(last, served))]).toEqual(['wind']);
+  });
+
+  it('keeps only the wind with one flower left, and after', () => {
+    const s = morning(DAYS);
     let picked = 0;
-    const hushed: GameState = { ...s, flowers: s.flowers.map(f => (f.pickedDay === null && f.id !== 0 ? { ...f, pickedDay: 5, pickedSlot: picked++ % 6 } : f)) };
+    const hushed: GameState = { ...s, flowers: s.flowers.map(f => (f.pickedDay === null && f.id !== LUCY_FLOWER ? { ...f, pickedDay: DAYS, pickedSlot: picked++ % 6 } : f)) };
     expect(hushed.flowers.filter(f => f.pickedDay !== null).length).toBe(TOTAL - 1);
     expect([...ids(hushed)]).toEqual(['wind']);
     expect([...ids({ ...hushed, phase: 'return' })]).toEqual(['wind']);   // nothing comes back once she has walked on
   });
 
-  it('keeps only the wind on the last morning, in the dark and the leaving shot (day six never throws)', () => {
+  it('keeps only the wind on the last morning, in the dark and the leaving shot (the morning after the last day never throws)', () => {
     const last = morning(DAYS + 1);
     expect(last.phase).toBe('lastMorning');
     const ended = finish(last), leaving = leave(ended);
     for (const s of [last, ended, leaving]) {
       expect([...ids(s)]).toEqual(['wind']);
-      expect(levelsFor(s, townMap(s.town), null)).toEqual({ wind: 0.5 });
+      expect(levelsFor(s, townMap(s.town), null)).toEqual({ wind: CART_SOUND });
       expect(levelsFor(s, townMap(s.town), townMap(s.town).cartSpot)).toEqual({ wind: 1 });
     }
   });
 
-  it("follows the mirrored map in town 1: the fiddle is at Tom's post there", () => {
-    const fiddle = sourcesFor(morning(1, 1), townMap(1)).find(x => x.id === 'fiddle')!;
-    const post = townMap(1).posts.find(p => p.person === 2)!;
+  it('follows the mirrored map in town 1: every placed layer but the bees is where town 0 has it, reflected', () => {
+    const mirrored = sourcesFor(morning(1, 1), townMap(1)).filter(x => x.x !== null && x.id !== 'bees');
+    const first = sourcesFor(morning(1, 0), townMap(0)).filter(x => x.x !== null && x.id !== 'bees');
+    expect(mirrored.length).toBeGreaterThan(0);
+    expect(mirrored).toEqual(first.map(x => ({ ...x, x: W - x.x! })));
+    const fiddle = mirrored.find(x => x.id === 'fiddle')!, post = townMap(1).posts.find(p => p.person === TOM)!;
     expect([fiddle.x, fiddle.y]).toEqual([post.x, post.y]);
-    const placed = sourcesFor(morning(1, 1), townMap(1)).filter(x => x.x !== null);
-    for (const x of placed) expect(x.x).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -128,11 +143,11 @@ describe('how loud a layer is where she stands', () => {
     expect(gainAt({ id: 'wind', x: null, y: null, reach: 0 }, { x: 9999, y: -50 })).toBe(1);
   });
 
-  it('gives the birds the day volume and the cart half of every alive layer', () => {
+  it('gives the birds the day volume and the cart its share of every alive layer', () => {
     const one = levelsFor(morning(1), townMap(0), null), two = levelsFor(morning(2), townMap(0), null);
-    expect(one.birds).toBe(0.5);
-    expect(two.birds).toBe(0.5 * 0.75);
-    expect(one.fiddle).toBe(0.5);
+    expect(one.birds).toBe(CART_SOUND * AMBIENT_VOLUME[0]);
+    expect(two.birds).toBe(CART_SOUND * AMBIENT_VOLUME[1]);
+    expect(one.fiddle).toBe(CART_SOUND);
     expect(Object.keys(one).sort()).toEqual([...ALL].sort());
   });
 });

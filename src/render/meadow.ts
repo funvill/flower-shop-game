@@ -90,6 +90,11 @@ export function arrivalPose(m: TownMap, t: number): { cart: Point & { id: string
   return { cart: { x: at.x, y: at.y, id }, her: { x: at.x + beside.dx, y: at.y + beside.dy }, rolling: u < 1 };
 }
 
+/** The grey round every picked flower, as the fade draws it: each at `strength(f)`, 0 to 1, full unless told otherwise. */
+export function patchesOf(flowers: Flower[], strength: (f: Flower) => number = () => 1): Patch[] {
+  return flowers.filter(f => f.pickedDay !== null).map(f => ({ x: f.x, y: f.y, strength: strength(f) }));
+}
+
 /** A sprite drawn as the ground is at its base: by `groundFadeAt`, with its base centre at (x, y). */
 export function drawProp(ctx: CanvasRenderingContext2D, art: Art, id: string, x: number, y: number, amount: number, ps: Patch[]): void {
   const { w, h } = assetDef(id);
@@ -143,8 +148,10 @@ export function createGround(art: Art): {
       }
       const patch = m.owned.find(o => o.kind === 'patch');
       if (patch) drawProp(gctx, art, `prop-patch-${patchStage(s)}`, patch.x, patch.y + 6, amount, ps);
-      const box = m.owned.findIndex(o => o.kind === 'box');   // the owned three are flowers 0, 1, 2: an emptied window box shows no hole
-      for (const f of s.flowers) if (f.pickedDay !== null && f.id !== box) drawHole(gctx, f);
+      // An emptied window box shows no hole: its flower is the one standing on the box's point.
+      const box = m.owned.find(o => o.kind === 'box');
+      const inBox = (f: Flower) => !!box && f.x === box.x && f.y === box.y;
+      for (const f of s.flowers) if (f.pickedDay !== null && !inBox(f)) drawHole(gctx, f);
     },
     reset() { key = ''; },
   };

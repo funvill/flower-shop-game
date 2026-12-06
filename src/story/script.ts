@@ -29,6 +29,30 @@ export const CAST: Person[] = [
   { id: 7, name: 'Sally', reason: 'for my bouquet', treasure: 'ribbon', home: 'yellow' },
 ];
 
+/** How each person looks and sounds on the street, by id. Never shown as words. */
+export interface Bearing {
+  /** Their voice in the dialogue box, Hz. */
+  pitch: number;
+  /** A child fidgets twice as fast. */
+  child: boolean;
+  /** 0 wears first: the oldest look worn soonest, the child last (WORN_COUNT says how many a day). */
+  wornRank: number;
+  /** Seconds a breath takes, and a slow shift of weight; all different, so nobody moves in step. */
+  breathPeriod: number;
+  shiftPeriod: number;
+}
+
+export const BEARING: Bearing[] = [
+  { pitch: 420, child: true, wornRank: 7, breathPeriod: 2.4, shiftPeriod: 5.0 },     // Lucy
+  { pitch: 330, child: false, wornRank: 5, breathPeriod: 3.3, shiftPeriod: 6.2 },    // Rose
+  { pitch: 250, child: false, wornRank: 6, breathPeriod: 2.7, shiftPeriod: 4.6 },    // Tom
+  { pitch: 200, child: false, wornRank: 3, breathPeriod: 3.6, shiftPeriod: 6.8 },    // Peter
+  { pitch: 300, child: false, wornRank: 2, breathPeriod: 2.55, shiftPeriod: 5.5 },   // Anne
+  { pitch: 180, child: false, wornRank: 1, breathPeriod: 3.15, shiftPeriod: 4.9 },   // John
+  { pitch: 280, child: false, wornRank: 0, breathPeriod: 2.85, shiftPeriod: 6.5 },   // Mary
+  { pitch: 360, child: false, wornRank: 4, breathPeriod: 3.45, shiftPeriod: 5.8 },   // Sally
+];
+
 export interface Gift {
   id: string;
   /** Placeholder art label. */
@@ -57,9 +81,6 @@ export const GIFTS: Gift[] = [
   { id: 'ribbon', label: 'ribbon', note: 'the lace ribbon' },
 ];
 
-/** One small gift with a purpose from each person, given before their treasured thing. */
-export const SMALL_GIFTS: string[] = GIFTS.map((g) => g.id).filter((id) => !CAST.some((p) => p.treasure === id));
-
 export interface Turn {
   person: PersonId;
   /** What they say; null means a nod. */
@@ -67,7 +88,8 @@ export interface Turn {
   gift: string | null;
   /** The seller's apology; set only for the two who go without. */
   apology: string | null;
-  note?: 'gives-flower-to-sally';
+  /** Someone further back in the queue they hand their flower to; skipped if that person is not still waiting. */
+  passesTo?: PersonId;
   /** A stage direction for the script document only; never shown in the game. */
   stage?: string;
 }
@@ -183,7 +205,7 @@ export const SCRIPT: DayScript[] = [
       T(4, null, null),
       T(6, null, null),
       T(1, null, null),
-      { person: 2, line: 'For Sally.', gift: null, apology: null, note: 'gives-flower-to-sally', stage: 'he gives his flower to Sally in the queue' },
+      { person: 2, line: 'For Sally.', gift: null, apology: null, passesTo: 7, stage: 'he gives his flower to Sally in the queue' },
       W(7, "I'm sorry.", 'One is plenty.', "holding Tom's flower"),
       W(5, "I'm sorry, John.", 'Thank you for all of them.'),
     ],
@@ -196,15 +218,16 @@ export const SCRIPT: DayScript[] = [
 export const DOC = {
   queue: 'The queue is in this order every day it is played. The last two go without.',
   afterQueue: [
-    'Everyone goes without at least once. Peter and John go without twice. Sally, the bride, goes without on her wedding day. John goes without on the last day there are flowers.',
+    // Said first, from the queues above: who goes without, and who more than once (src/story/render.ts).
+    'Sally, the bride, goes without on her wedding day. John goes without on the last day there are flowers.',
     'Each person gives her exactly two things in a town: first one small gift with a purpose, on day one or two, then their treasured thing. Any other time they are served, they give nothing.',
   ],
   /** One per day: how the day feels, and what the meadow is like when nobody speaks. */
   days: [
     { intro: 'The fullest day. Everyone has their treasured thing. The meadow is loud with small talk.', silent: '' },
     { intro: 'Still warm. A little less talk in the meadow.', silent: '' },
-    { intro: "Lucy's flower has bloomed. Nobody else talks in the meadow now; they are there, but quieter. The first treasured things are given.", silent: '' },
-    { intro: 'Shorter lines. The doorstep where Tom played is silent. Mary\'s hands are empty. Rose stands where her easel was.', silent: 'Nobody speaks.' },
+    { intro: "Lucy's flower has bloomed. Mary and John stay indoors; the others are out, but only Lucy talks in the meadow now. The first treasured things are given.", silent: '' },
+    { intro: "Shorter lines. Only Lucy, Anne and Peter are out; Tom's doorstep and Rose's easel are empty. At the cart Rose, Tom and Mary have nothing left to give, and hold out empty hands.", silent: 'Nobody speaks.' },
     { intro: 'The wedding day. Fewer words still; three of them only nod.', silent: 'Nobody is out. One flower is left when she comes to it.' },
   ],
   book: 'Under each plate, in small script, the reason one of them gave:',

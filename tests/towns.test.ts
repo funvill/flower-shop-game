@@ -1,8 +1,8 @@
-import { townMap, mirrorMap } from '../src/world/towns';
-import { placeFlowers, FLOWER_H, SELLER_H } from '../src/world/placement';
+import { townMap, mirrorMap, TOWNS } from '../src/world/towns';
+import { placeFlowers, FLOWER_H, SELLER_H, CART_PAD_SIDES, CART_PAD_TOP } from '../src/world/placement';
 import { blocked, step } from '../src/world/movement';
 import { newGame, nextTown, finish, leave } from '../src/state/game';
-import { W, TOWNS, FLOWER_SEED, LUCY_FLOWER } from '../src/config';
+import { W, FLOWER_SEED, FLOWER_SPACING, LUCY_FLOWER, PATCH_RADIUS } from '../src/config';
 for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   const m = townMap(t), f = placeFlowers(FLOWER_SEED + t, m);
   // The owned three are placed by hand on their own points, which may lie on the coarse no-plant ground; never on blocked ground.
@@ -12,11 +12,11 @@ for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   });
   test('the owned three are flowers 0, 1 and 2, on their points', () => { expect(f.slice(0, 3).map(x => [x.id, x.x, x.y])).toEqual(m.owned.map((o, i) => [i, o.x, o.y])); });
   test('five of each type, types cycling by id', () => { for (let k = 0; k < 6; k++) expect(f.filter(x => x.type === k)).toHaveLength(5); for (const x of f) expect(x.type).toBe(x.id % 6); });
-  test('none crowd each other, the owned three included', () => { for (const a of f) for (const b of f) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(78); });
-  test('none under the cart', () => { const c = m.cartSolid; for (const x of f) expect(x.x > c[0] - 40 && x.x < c[2] + 40 && x.y > c[1] - 90 && x.y < c[3] + 40).toBe(false); });
-  test('every decay spot anchor is within reach of a flower', () => { for (const s of m.decaySpots) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= 200)).toBe(true); });
+  test('none crowd each other, the owned three included', () => { for (const a of f) for (const b of f) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(FLOWER_SPACING); });
+  test('none under the cart', () => { const c = m.cartSolid; for (const x of f) expect(x.x > c[0] - CART_PAD_SIDES && x.x < c[2] + CART_PAD_SIDES && x.y > c[1] - CART_PAD_TOP && x.y < c[3] + CART_PAD_SIDES).toBe(false); });
+  test('every decay spot anchor is within reach of a flower', () => { for (const s of m.decaySpots) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= PATCH_RADIUS)).toBe(true); });
   // Lucy's flower is picked last of all, so every spot also needs another flower near enough to wear it.
-  test('every decay spot anchor is within reach of a flower other than Lucy\'s', () => { for (const s of m.decaySpots) expect(f.some(x => x.id !== LUCY_FLOWER && Math.hypot(x.x - s.ax, x.y - s.ay) <= 200)).toBe(true); });
+  test('every decay spot anchor is within reach of a flower other than Lucy\'s', () => { for (const s of m.decaySpots) expect(f.some(x => x.id !== LUCY_FLOWER && Math.hypot(x.x - s.ax, x.y - s.ay) <= PATCH_RADIUS)).toBe(true); });
   test('every owned point lies outside every solid and every occluder box', () => {
     const inside = (x: number, y: number, r: number[]) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
     for (const o of m.owned) {
@@ -49,6 +49,7 @@ test('each field is reflected', () => {
   expect([b.decaySpots[i].x, b.decaySpots[i].ax, b.decaySpots[i].ay]).toEqual([W - a.decaySpots[i].x, W - a.decaySpots[i].ax, a.decaySpots[i].ay]);
   expect(b.owned).toEqual(a.owned.map(o => ({ ...o, x: W - o.x })));
   expect(b.posts).toEqual(a.posts.map(p => ({ ...p, x: W - p.x, door: { x: W - p.door.x, y: p.door.y } })));
+  expect(b.pond).toEqual({ x: W - a.pond.x, y: a.pond.y });
 });
 test('the third town keeps the first town\'s owned places', () => { expect(townMap(2).owned).toEqual(townMap(0).owned); });
 const fl = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));

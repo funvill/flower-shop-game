@@ -11,8 +11,8 @@ export interface TownMap {
   decaySpots: DecaySpot[]; occluders: Occluder[];
   cartSpot: { x: number; y: number }; cartSolid: Rect; start: { x: number; y: number };
   arrivalPath: [number, number][];
-  /** Waypoint lists on the paths and open grass, clear of solids and of the cart's road in. Kept as data: nobody strolls them since the eight keep to their posts. */
-  strollRoutes: [number, number][][];
+  /** Where the pond's water is heard from: standable ground at its edge. */
+  pond: { x: number; y: number };
   /** Exactly three, in the order patch, grave, box: flowers 0, 1 and 2 stand on these points. */
   owned: OwnedSpot[];
   /** Eight, one per person: where they stand in the morning and the door they go in by. */
@@ -23,7 +23,7 @@ const flipX = (x: number) => W - x;
 const flipRect = (r: Rect): Rect => [flipX(r[2]), r[1], flipX(r[0]), r[3]];   // keeps x0 < x1
 const flipPoint = (p: { x: number; y: number }) => ({ x: flipX(p.x), y: p.y });
 
-/** `m` reflected left to right about W / 2, shown over `background`. Order is kept: the pond stays first, the cart solid last. */
+/** `m` reflected left to right about W / 2, shown over `background`. Order is kept: the pond's solid stays first, the cart solid last. */
 export function mirrorMap(m: TownMap, background: string): TownMap {
   return {
     background,
@@ -37,7 +37,7 @@ export function mirrorMap(m: TownMap, background: string): TownMap {
     cartSolid: flipRect(m.cartSolid),
     start: flipPoint(m.start),
     arrivalPath: m.arrivalPath.map(([x, y]): [number, number] => [flipX(x), y]),
-    strollRoutes: m.strollRoutes.map(r => r.map(([x, y]): [number, number] => [flipX(x), y])),
+    pond: flipPoint(m.pond),
     owned: m.owned.map(o => ({ ...o, x: flipX(o.x) })),
     posts: m.posts.map(p => ({ ...p, x: flipX(p.x), door: flipPoint(p.door) })),
   };
@@ -49,6 +49,9 @@ const TOWN_MAPS: TownMap[] = [
   // Interim: the first town's map under its own background id; authored afresh when its picture is painted.
   { ...TOWN_A, background: 'meadow-c' },
 ];
+
+/** How many towns there are; after the last comes the first again. */
+export const TOWNS = TOWN_MAPS.length;
 
 /** Town 0 is the meadow as painted, town 1 its mirror image, town 2 the first town again until it has its own picture. */
 export function townMap(town: number): TownMap {

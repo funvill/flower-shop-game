@@ -4,7 +4,8 @@
  * short burst of filtered noise. The town's layers (the birdsong, the wind and
  * the rest) are in layers.ts, which builds them on this context once it is made.
  * Everything goes through one master gain, so mute silences all of it.
- * Nothing plays until `unlock()`, which browsers require a press for.
+ * Nothing plays until `unlock()`, which browsers require a press for. While
+ * the page is hidden the context sleeps, so nothing plays in a tab out of view.
  */
 const MUTE_KEY = 'flower-shop-sound-off';   // the player's choice, kept apart from the saved game
 
@@ -46,6 +47,7 @@ export function unlock(): void {
       master = ac.createGain();
       master.gain.value = muted ? 0 : 1;
       master.connect(ac.destination);
+      document.addEventListener('visibilitychange', followVisibility);
       for (const ready of readyHeard.splice(0)) {
         try { ready(ac, master); } catch { /* that part stays silent; the rest goes on */ }
       }
@@ -56,6 +58,17 @@ export function unlock(): void {
     failed = true;
     ac?.close().catch(() => {});
     ac = null; master = null;
+  }
+}
+
+/** Puts the context to sleep while the page is hidden and wakes it when it is shown again; mute is left as it is. */
+function followVisibility(): void {
+  try {
+    if (!ac) return;
+    if (document.hidden) ac.suspend().catch(() => {});
+    else if (ac.state !== 'running') ac.resume().catch(() => {});
+  } catch {
+    // The context could not be put to sleep or woken: it stays as it is.
   }
 }
 

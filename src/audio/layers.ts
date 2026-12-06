@@ -12,6 +12,7 @@ import { availableAudio } from '../art/loader';
 import { BELL_MAX, BELL_MIN, LAYER_FADE, LAYER_LEVEL, SOUND_TICK } from '../config';
 import type { LayerId } from '../story/sound';
 import { onAudioReady } from './sound';
+import { DEBUG } from '../debug';
 
 const LAYERS: LayerId[] = ['birds', 'wind', 'fiddle', 'needles', 'singing', 'murmur', 'ticking', 'bees', 'water', 'cat', 'bell'];
 const RECORDED: LayerId[] = ['fiddle', 'needles', 'singing', 'murmur', 'water', 'cat'];   // played from `audio/<id>.mp3`
@@ -23,8 +24,6 @@ const BIRDS_LOOP_START = 0.5;
 const BIRDS_LOOP_SECONDS = 45;
 
 const SETTLE = 0.0005;     // a level this close to the one already set is left alone
-
-const DEBUG = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
 
 let ac: AudioContext | null = null;
 const gains = new Map<LayerId, GainNode>();
@@ -73,7 +72,11 @@ function logLevels(): void {
   console.debug('setLayers', now);
 }
 
-/** Moves every layer's gain towards what is wanted, and rings the bell when it is due. */
+/**
+ * Moves every layer's gain towards what is wanted, and rings the bell when it
+ * is due. While the bell is not wanted its next strike keeps moving on, so
+ * when a new town brings it back the first comes after a whole wait.
+ */
 function apply(): void {
   if (!ac) return;
   const now = ac.currentTime;
@@ -85,7 +88,9 @@ function apply(): void {
     gain.gain.cancelScheduledValues(now);
     gain.gain.setTargetAtTime(target, now, LAYER_FADE / 3);   // smooth from wherever it is: about there in LAYER_FADE
   }
-  if (ac.state === 'running' && (wanted.get('bell') ?? 0) > 0 && now >= nextBell) {
+  if ((wanted.get('bell') ?? 0) <= 0) {
+    if (nextBell < now + BELL_MIN) nextBell = now + bellGap();
+  } else if (ac.state === 'running' && now >= nextBell) {
     strikeBell(ac, gains.get('bell'));
     nextBell = now + bellGap();
   }

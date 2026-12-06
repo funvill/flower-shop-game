@@ -1,4 +1,5 @@
-import { PER_DAY, DAYS, TOWNS } from '../config';
+import { PER_DAY, DAYS } from '../config';
+import { TOWNS } from '../world/towns';
 import { queueFor } from '../story/story';
 import { canPick } from './rules';
 

@@ -18,23 +18,29 @@ export interface Source { id: LayerId; x: number | null; y: number | null /* nul
 
 type Point = { x: number; y: number };
 
-const TOM: PersonId = 2, JOHN: PersonId = 5, MARY: PersonId = 6, PETER: PersonId = 3;
+/** Whose sound is whose, found by the treasured thing that makes it, so the cast's order does not matter. */
+const ownerOf = (treasure: string): PersonId => {
+  const p = CAST.find(c => c.treasure === treasure);
+  if (!p) throw new Error(`nobody's treasure is ${treasure}`);
+  return p.id;
+};
+const TOM = ownerOf('fiddle'), JOHN = ownerOf('watch'), MARY = ownerOf('knitting'), PETER = ownerOf('honey');
 
 const everywhere = (id: LayerId): Source => ({ id, x: null, y: null, reach: 0 });
 const at = (id: Exclude<LayerId, 'birds' | 'wind' | 'bell'>, p: Point): Source => ({ id, x: p.x, y: p.y, reach: SOUND_REACH[id] });
 
-/** Phases in which the town has nothing left but the wind: the last morning, the dark and the leaving shot. */
+/** Phases in which the town has nothing left but the wind: the last morning, the dark and the leaving shot (and all of the last day, by its number). */
 const STILL = new Set<GameState['phase']>(['lastMorning', 'ended', 'leaving']);
 
 /**
- * Which layers are alive and where, for the town `s` is in. With the last
- * flower standing alone, and from then on, only the wind. People's sounds sit
+ * Which layers are alive and where, for the town `s` is in. On the last day,
+ * and with the last flower standing alone, and from then on, only the wind. People's sounds sit
  * at their posts while they are out that day, even once they have stepped back;
  * John's watch is heard from his post until he gives it, out or not.
  */
 export function sourcesFor(s: GameState, map: TownMap): Source[] {
   const picked = s.flowers.filter(f => f.pickedDay !== null).length;
-  if (hush(s) || picked >= TOTAL - 1 || STILL.has(s.phase) || s.day < 1 || s.day > DAYS) return [everywhere('wind')];
+  if (hush(s) || picked >= TOTAL - 1 || STILL.has(s.phase) || s.day < 1 || s.day >= DAYS) return [everywhere('wind')];
 
   const out: Source[] = [everywhere('wind')];
   if (ambientVolume(s.day) > 0) out.push(everywhere('birds'));
@@ -67,29 +73,13 @@ export function sourcesFor(s: GameState, map: TownMap): Source[] {
     out.push(at('bees', { x: nearHives.reduce((t, f) => t + f.x, 0) / nearHives.length, y: nearHives.reduce((t, f) => t + f.y, 0) / nearHives.length }));
   }
 
-  const water = pondStop(map);
-  if (water) out.push(at('water', water));
+  out.push(at('water', map.pond));
 
   const red = map.posts.find(p => CAST[p.person].home === 'red');
   if (red && catCount(s.day) > 0) out.push(at('cat', { x: red.door.x, y: red.door.y - CAT_BEHIND }));
 
   if (s.day <= BELL_DAYS) out.push(everywhere('bell'));
   return out;
-}
-
-/** The place by the pond where the water is heard: the stroll routes' stop nearest the pond (the map's first solid). */
-function pondStop(map: TownMap): Point | null {
-  const pond = map.solids[0];
-  if (!pond) return null;
-  const cx = (pond[0] + pond[2]) / 2, cy = (pond[1] + pond[3]) / 2;
-  let best: Point | null = null, bestD = Infinity;
-  for (const route of map.strollRoutes) {
-    for (const [x, y] of route) {
-      const d = Math.hypot(x - cx, y - cy);
-      if (d < bestD) { bestD = d; best = { x, y }; }
-    }
-  }
-  return best;
 }
 
 /** How loud `source` is for someone at `listener`: 1 within a quarter of its reach, falling evenly to 0 at its reach; 1 everywhere for a source with no place. */

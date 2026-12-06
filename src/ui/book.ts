@@ -157,3 +157,8 @@ export async function playBook(entries: Plate[], art: Art): Promise<void> {
   }
   book.classList.remove('on');
 }
+
+/** Takes the book's pages off the page once it has faded out; the next playBook builds them afresh. */
+export function clearBook(): void {
+  document.getElementById('book')?.replaceChildren();
+}

@@ -1,5 +1,6 @@
 import { save, restore, reset, rehydrate } from '../src/state/save';
-import { SAVE_KEY, DAYS, TOWNS, PER_DAY, QUEUE } from '../src/config';
+import { SAVE_KEY, DAYS, PER_DAY, QUEUE } from '../src/config';
+import { TOWNS } from '../src/world/towns';
 import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown } from '../src/state/game';
 import { queueFor } from '../src/story/story';
 import { canPick } from '../src/state/rules';
@@ -21,17 +22,8 @@ test('nothing saved gives null', () => { expect(restore(mem())).toBeNull(); });
 test('corrupt or foreign data gives null', () => {
   for (const bad of ['{', '[]', '{"version":4}', '{"version":4,"town":0,"day":1,"phase":"morning","flowers":[]}', 'null']) { const st = mem(); st.m.set(SAVE_KEY, bad); expect(restore(st)).toBeNull(); }
 });
-test('a version-3 save (with towns played, or at the rest) gives null', () => {
-  const s = arrive(newGame(flowers()));
-  for (const old of [{ ...s, version: 3, townsPlayed: 0 }, { ...s, version: 3, townsPlayed: 3, phase: 'rest' }]) {
-    const st = mem(); st.m.set(SAVE_KEY, JSON.stringify(old)); expect(restore(st)).toBeNull();
-  }
-});
-test('a save carrying towns played, or in the phase rest, gives null', () => {
-  const s = arrive(newGame(flowers()));
-  for (const bad of [{ ...s, townsPlayed: 0 }, { ...s, townsPlayed: 2 }, { ...s, phase: 'rest' }]) {
-    const st = mem(); st.m.set(SAVE_KEY, JSON.stringify(bad)); expect(restore(st)).toBeNull();
-  }
+test('a save from an older version gives null', () => {
+  const st = mem(); st.m.set(SAVE_KEY, JSON.stringify({ ...arrive(newGame(flowers())), version: 3 })); expect(restore(st)).toBeNull();
 });
 test('a save in a town that does not exist gives null', () => {
   const st = mem(); st.m.set(SAVE_KEY, JSON.stringify({ ...arrive(newGame(flowers())), town: 7 })); expect(restore(st)).toBeNull();

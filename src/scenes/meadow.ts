@@ -22,7 +22,7 @@ import type { Patch } from '../render/fade';
 import { toGame, type Scene } from '../render/loop';
 import {
   ARRIVAL_TOTAL, WALK_FPS, arrivalPose, createGround, drawCart as drawMeadowCart, drawPerson as drawFigure, drawSeller as drawHer,
-  facing, ownedProps, personSize, scaledTo, type Dir, type Item, type Point,
+  facing, ownedProps, patchesOf, personSize, scaledTo, type Dir, type Item, type Point,
 } from '../render/meadow';
 import { createButterflies, type Wildlife } from '../life/wildlife';
 import { createPeople, type Villager } from '../life/people';
@@ -31,6 +31,7 @@ import { drawBubble } from '../ui/bubble';
 import { pluck } from '../audio/sound';
 import { tickLayers } from '../audio/layers';
 import { levelsFor } from '../story/sound';
+import { DEBUG } from '../debug';
 
 export interface Game {
   state: GameState; set(next: GameState): void; art: Art;
@@ -63,8 +64,6 @@ const FLIGHT_SECONDS = 0.6, FLIGHT_ARC = 0.18;  // a pick's flight up to its pla
 const BUTTERFLY_SEED = 301;                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, clear of the screen's edges and below the gathered flowers
 const PERSON_BOB = 3;
-
-const DEBUG = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
 
 export function createMeadow(game: Game, events: { onReturned(): void }): Scene & {
   playArrival(done: () => void): void;
@@ -158,11 +157,12 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     if (f && f.pickedDay === null && Math.hypot(f.x - pos.x, f.y - pos.y) <= PICK_RADIUS) pickFlower(f.id);
   };
 
+  /** Today's picks grey in over PATCH_FADE_SECONDS; earlier days' are full. */
   const patches = (s: GameState): Patch[] => {
     const now = game.time();
-    return s.flowers.filter(f => f.pickedDay !== null).map(f => {
+    return patchesOf(s.flowers, f => {
       const at = f.pickedDay === s.day ? pickedAt.get(f.id) : undefined;
-      return { x: f.x, y: f.y, strength: at === undefined ? 1 : Math.min(1, Math.max(0, (now - at) / PATCH_FADE_SECONDS)) };
+      return at === undefined ? 1 : Math.min(1, Math.max(0, (now - at) / PATCH_FADE_SECONDS));
     });
   };
 

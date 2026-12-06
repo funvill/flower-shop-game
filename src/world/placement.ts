@@ -5,7 +5,8 @@ import type { TownMap } from './towns';
 import { blocked, FEET_HALF_WIDTH, FEET_DEPTH } from './movement';
 
 const NO_PLANT_PAD = 28, START_CLEARANCE = 70;
-const CART_PAD_SIDES = 40, CART_PAD_TOP = 90;
+/** No flower within this far of the cart's solid at the sides and below, or this far above it. */
+export const CART_PAD_SIDES = 40, CART_PAD_TOP = 90;
 // No flower beside her at the cart: its rectangle (base centre on the point) must stay clear of hers (base centre on the start), padded.
 /** How tall a growing flower and she are drawn in the meadow, in game pixels. */
 export const FLOWER_H = 56, SELLER_H = 108;

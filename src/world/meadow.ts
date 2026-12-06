@@ -144,17 +144,8 @@ const ARRIVAL_PATH: [number, number][] = [
   [490, 800], [492, 620], [505, 560], [560, 515], [650, 485], [700, 440], [CART_SPOT.x, CART_SPOT.y],
 ];
 
-/**
- * Walks back and forth across the meadow, kept as data (villagers strolled them before the eight had posts). Door stops sit just below
- * the wall base (feet at y 240); the third route starts beside the far left tree, behind its crown.
- * All keep clear of the cart's road in (the lower path and the stem), so nobody is ever under the rolling cart.
- */
-const STROLL_ROUTES: [number, number][][] = [
-  [[334, 240], [334, 268], [700, 268], [679, 240]],                         // red door, along the path to beside the blue door (left of the next route's end, so two never stand together)
-  [[709, 240], [709, 266], [1110, 266], [1110, 240]],                       // blue door to yellow door
-  [[100, 238], [200, 268], [372, 340], [372, 470]],                         // beside the far left tree, to the pond
-  [[1140, 290], [1120, 380], [1150, 480], [1260, 520], [1300, 700]],        // from the end of the path, past the big rock, down the grass
-];
+/** On the grass at the pond's right-hand edge, where the water is heard from. */
+const POND = { x: 372, y: 470 };
 
 /**
  * The three flowers whose places belong to someone; they are flowers 0, 1 and 2, in this order.
@@ -172,7 +163,7 @@ const DOOR = { red: { x: 334, y: 240 }, blue: { x: 709, y: 240 }, yellow: { x: 1
 
 /**
  * Where each of the eight spends the morning (feet), clear of every flower's sprite in towns 0 and 1,
- * and clear of each other. The pairs who talk on day one stand within TALK_PAIR_GAP of each other:
+ * and clear of each other. The pairs who talk on day one stand close (tests/posts.test.ts):
  * Tom and Sally, John and Mary (in the gap between the red and blue cottages), Rose and Anne.
  */
 const POSTS: Post[] = [
@@ -192,5 +183,5 @@ export const TOWN_A: TownMap = {
   walkBounds: WALK_BOUNDS, plantBounds: PLANT_BOUNDS, solids: SOLIDS, noPlant: NO_PLANT,
   decaySpots: DECAY_SPOTS, occluders: OCCLUDERS,
   cartSpot: CART_SPOT, cartSolid: CART_SOLID, start: START,
-  arrivalPath: ARRIVAL_PATH, strollRoutes: STROLL_ROUTES, owned: OWNED, posts: POSTS,
+  arrivalPath: ARRIVAL_PATH, pond: POND, owned: OWNED, posts: POSTS,
 };

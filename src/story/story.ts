@@ -39,6 +39,28 @@ export function hasTreasure(person: PersonId, day: number, served: number): bool
   return !giftsGiven(day, served).includes(treasure);
 }
 
+/** Who the turn at `place` of `queue` hands its flower to: the one it names, if they are still waiting behind the giver; else null. */
+export function passTarget(queue: Turn[], place: number): PersonId | null {
+  const to = queue[place]?.passesTo;
+  if (to === undefined) return null;
+  return queue.slice(place + 1).some((t) => t.person === to) ? to : null;
+}
+
+/** Who the turn at `place` of `day` hands its flower to in the queue, or null. */
+export function passesTo(day: number, place: number): PersonId | null {
+  turnFor(day, place);   // throws on a day or place out of range
+  return passTarget(dayScript(day).queue, place);
+}
+
+/**
+ * Whether the person at `place` of `day` holds out empty hands after their sale:
+ * served, giving nothing, not passing the flower on, and with their treasured thing already given.
+ */
+export function holdsOutEmptyHands(day: number, place: number): boolean {
+  const turn = turnFor(day, place);
+  return place < PER_DAY && turn.gift === null && turn.passesTo === undefined && !hasTreasure(turn.person, day, place);
+}
+
 /** Who is out in the meadow on the morning of `day`. */
 export function outToday(day: number): PersonId[] {
   return dayScript(day).out.slice();

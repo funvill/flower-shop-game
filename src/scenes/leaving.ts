@@ -16,7 +16,7 @@ import { besideCart, wavingPlaces } from '../world/farewell';
 import type { Patch } from '../render/fade';
 import type { Scene } from '../render/loop';
 import {
-  along, arrivalRoute, createGround, drawCart, drawPerson, drawSeller, facing, ownedProps, type Dir, type Item, type Point,
+  along, arrivalRoute, createGround, drawCart, drawPerson, drawSeller, facing, ownedProps, patchesOf, type Dir, type Item, type Point,
 } from '../render/meadow';
 import type { Game } from './meadow';
 import { tickLayers } from '../audio/layers';
@@ -48,7 +48,7 @@ export function createLeaving(game: Game): Scene & {
   const standing = (): Waver[] => wavingPlaces(map()).map((p, person) => ({ person: person as PersonId, x: p.x, y: p.y }));
 
   /** Every flower is gone and the town is fully grey: the patches all at full strength. */
-  const patches = (): Patch[] => game.state.flowers.filter(f => f.pickedDay !== null).map(f => ({ x: f.x, y: f.y, strength: 1 }));
+  const patches = (): Patch[] => patchesOf(game.state.flowers);
 
   /** Moves `her` to `to`, walking if she went anywhere. */
   const moveHer = (to: Point, dt: number) => {

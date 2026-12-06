@@ -1,7 +1,7 @@
 import { playedUntil, afternoonOf } from '../src/state/dev';
 import { placeFlowers } from '../src/world/placement';
-import { townMap } from '../src/world/towns';
-import { FLOWER_SEED, TOWNS, DAYS, PER_DAY, QUEUE, LUCY_FLOWER } from '../src/config';
+import { townMap, TOWNS } from '../src/world/towns';
+import { FLOWER_SEED, DAYS, PER_DAY, QUEUE, LUCY_FLOWER } from '../src/config';
 
 // The development-only `?day=N` games are built with the real day functions; a refused pick would leave them short.
 for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {

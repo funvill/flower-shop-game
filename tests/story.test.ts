@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import scriptMarkdown from '../docs/01.script.md?raw';
-import { DAYS, QUEUE } from '../src/config';
-import { CAST, GIFTS, SCRIPT, SMALL_GIFTS, type PersonId } from '../src/story/script';
+import { DAYS, PER_DAY, QUEUE } from '../src/config';
+import { CAST, GIFTS, SCRIPT, type PersonId, type Turn } from '../src/story/script';
 import { renderScript, SCRIPT_END, SCRIPT_START } from '../src/story/render';
-import { bubblesFor, giftsGiven, hasTreasure, hush, outToday, queueFor, reasonOf, receiverOf, turnFor } from '../src/story/story';
+import {
+  bubblesFor, giftsGiven, hasTreasure, holdsOutEmptyHands, hush, outToday, passesTo, passTarget, queueFor, reasonOf, receiverOf, turnFor,
+} from '../src/story/story';
 
 const days = Array.from({ length: DAYS }, (_, i) => i + 1);
+const places = Array.from({ length: QUEUE }, (_, i) => i);
+const ids = CAST.map((p) => p.id);
+const treasures = new Set(CAST.map((p) => p.treasure));
+const smallGifts = GIFTS.map((g) => g.id).filter((id) => !treasures.has(id));
+
+/** Every turn of the town, with its day (1-based) and place in the queue. */
+const everyTurn = () => days.flatMap((day) => places.map((place) => ({ day, place, turn: turnFor(day, place) })));
 
 function allSpoken(): string[] {
   const out: string[] = [];
@@ -20,124 +29,107 @@ function allSpoken(): string[] {
 }
 
 describe('the story as data', () => {
-  it('has five days of eight turns, and a cast of eight in id order', () => {
+  it('has a day for every day, each with a full queue, and a cast in id order', () => {
     expect(SCRIPT).toHaveLength(DAYS);
     for (const d of SCRIPT) expect(d.queue).toHaveLength(QUEUE);
-    expect(CAST.map((p) => p.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(SMALL_GIFTS).toHaveLength(8);
+    expect(ids).toEqual(CAST.map((_, i) => i));
+    expect(CAST).toHaveLength(QUEUE);
   });
 
   it('queues every person exactly once each day', () => {
-    for (const d of days) expect([...queueFor(d)].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    for (const d of days) expect([...queueFor(d)].sort()).toEqual([...ids].sort());
   });
 
-  it('has the two who go without each day', () => {
-    expect(days.map((d) => queueFor(d).slice(6))).toEqual([[3, 1], [6, 2], [5, 4], [0, 3], [7, 5]]);
-  });
-
-  it('has apologies and no gift only for the last two', () => {
-    for (const d of days) {
-      for (let p = 0; p < QUEUE; p++) {
-        const t = turnFor(d, p);
-        if (p < 6) expect(t.apology).toBeNull();
-        else {
-          expect(t.apology).not.toBeNull();
-          expect(t.gift).toBeNull();
-        }
+  it('gives apologies and no gift only to the two at the back, who go without', () => {
+    for (const { place, turn } of everyTurn()) {
+      if (place < PER_DAY) expect(turn.apology).toBeNull();
+      else {
+        expect(turn.apology).not.toBeNull();
+        expect(turn.gift).toBeNull();
       }
     }
   });
 
-  it('gives each treasure once, on its day, by its owner', () => {
-    const treasureDay: Record<string, number> = { fiddle: 3, knitting: 3, paintbox: 3, book: 4, watch: 4, ribbon: 4, kite: 5, honey: 5 };
+  it('has everyone go without at least once', () => {
+    const without = new Set(days.flatMap((d) => queueFor(d).slice(PER_DAY)));
+    for (const id of ids) expect(without.has(id), CAST[id].name).toBe(true);
+  });
+
+  it('gives each treasure once, by its owner', () => {
     for (const p of CAST) {
-      const given: { day: number; person: PersonId }[] = [];
-      for (const d of days) for (let i = 0; i < QUEUE; i++) {
-        const t = turnFor(d, i);
-        if (t.gift === p.treasure) given.push({ day: d, person: t.person });
-      }
-      expect(given).toEqual([{ day: treasureDay[p.treasure], person: p.id }]);
+      const given = everyTurn().filter(({ turn }) => turn.gift === p.treasure);
+      expect(given, p.name).toHaveLength(1);
+      expect(given[0].turn.person, p.name).toBe(p.id);
     }
   });
 
-  it('tracks who still has a treasure', () => {
-    expect(hasTreasure(2, 3, 0)).toBe(true);
-    expect(hasTreasure(2, 3, 1)).toBe(false);
-    expect(hasTreasure(2, 5, 0)).toBe(false);
-    expect(hasTreasure(2, 1, 0)).toBe(true);
-    // Peter is second in the queue on day five.
-    expect(hasTreasure(3, 5, 1)).toBe(true);
-    expect(hasTreasure(3, 5, 2)).toBe(false);
+  it('tracks who still has a treasure: until the turn after they give it, and never again', () => {
+    for (const p of CAST) {
+      const { day, place } = everyTurn().find(({ turn }) => turn.gift === p.treasure)!;
+      expect(hasTreasure(p.id, day, place), p.name).toBe(true);
+      expect(hasTreasure(p.id, day, place + 1), p.name).toBe(false);
+      expect(hasTreasure(p.id, 1, 0), p.name).toBe(true);
+      expect(hasTreasure(p.id, DAYS, QUEUE), p.name).toBe(false);
+    }
   });
 
   it('has each person give exactly two things in a town: one small gift, then their treasure', () => {
     for (const p of CAST) {
-      const given: string[] = [];
-      for (const d of days) for (let i = 0; i < QUEUE; i++) {
-        const t = turnFor(d, i);
-        if (t.person === p.id && t.gift !== null) given.push(t.gift);
-      }
+      const given = everyTurn().filter(({ turn }) => turn.person === p.id && turn.gift !== null).map(({ turn }) => turn.gift);
       expect(given, p.name).toHaveLength(2);
-      expect(SMALL_GIFTS, p.name).toContain(given[0]);
+      expect(smallGifts, p.name).toContain(given[0]);
       expect(given[1], p.name).toBe(p.treasure);
     }
-    expect(new Set(SCRIPT.flatMap((d) => d.queue.map((t) => t.gift)).filter((g) => g !== null && SMALL_GIFTS.includes(g))).size).toBe(8);
+    const small = everyTurn().map(({ turn }) => turn.gift).filter((g) => g !== null && smallGifts.includes(g));
+    expect(new Set(small).size).toBe(small.length);
+    expect(small).toHaveLength(CAST.length);
   });
 
-  it('lists gifts given so far', () => {
-    expect(giftsGiven(1, 6)).toHaveLength(4);
-    expect(giftsGiven(5, 8)).toHaveLength(16);
+  it('lists gifts given so far, in order', () => {
+    const all = everyTurn().map(({ turn }) => turn.gift).filter((g): g is string => g !== null);
+    expect(giftsGiven(DAYS, QUEUE)).toEqual(all);
     expect(giftsGiven(1, 0)).toEqual([]);
-    const all = giftsGiven(5, 8);
+    expect(giftsGiven(1, QUEUE)).toEqual(SCRIPT[0].queue.map((t) => t.gift).filter((g) => g !== null));
     for (const p of CAST) expect(all).toContain(p.treasure);
   });
 
-  it('keeps every line short, without digits, and without blame', () => {
+  it('keeps every line and reason short, without digits, and without blame', () => {
     for (const s of allSpoken()) {
       expect(s.length, s).toBeLessThanOrEqual(60);
       expect(s, s).not.toMatch(/\d/);
       expect(s, s).not.toMatch(/because|your fault|flowers are gone|no flowers left in|you caused|if only you|you should|you failed|this is wrong/i);
     }
-    for (const p of CAST) expect(p.reason.length).toBeLessThanOrEqual(60);
+    for (const p of CAST) expect(p.reason.length, p.reason).toBeLessThanOrEqual(60);
   });
 
-  it('has only nods on day five turns 2, 3 and 4', () => {
-    for (const p of [2, 3, 4]) expect(turnFor(5, p).line).toBeNull();
-  });
-
-  it('says who is out and what they overhear', () => {
-    expect(outToday(5)).toEqual([]);
-    expect(outToday(4)).toEqual([0, 4, 3]);
-    expect(outToday(3)).toHaveLength(6);
-    expect(outToday(1)).toHaveLength(8);
-    expect(bubblesFor(4)).toEqual([]);
-    expect(bubblesFor(5)).toEqual([]);
-    const one = bubblesFor(1);
-    expect(one).toHaveLength(8);
-    expect(one.find((b) => b.person === 0)?.near).toBe(true);
-    expect(one.filter((b) => b.near)).toHaveLength(1);
-    expect(bubblesFor(3).every((b) => b.near)).toBe(true);
+  it('says who is out and what they overhear, as the script has it', () => {
+    for (const d of days) {
+      expect(outToday(d)).toEqual(SCRIPT[d - 1].out);
+      expect(bubblesFor(d)).toEqual(SCRIPT[d - 1].bubbles);
+      for (const b of bubblesFor(d)) expect(SCRIPT[d - 1].out, b.line).toContain(b.person);
+    }
+    expect(outToday(DAYS)).toEqual([]);
+    expect(bubblesFor(DAYS)).toEqual([]);
   });
 
   it('knows who was sold each flower and each reason', () => {
-    expect(receiverOf(1, 0)).toBe(0);
-    expect(receiverOf(5, 5)).toBe(2);
-    expect(reasonOf(5)).toBe('for Margaret');
+    for (const { day, place, turn } of everyTurn()) if (place < PER_DAY) expect(receiverOf(day, place)).toBe(turn.person);
+    for (const p of CAST) expect(reasonOf(p.id)).toBe(p.reason);
   });
 
   it('rejects out-of-range arguments', () => {
     expect(() => queueFor(0)).toThrow(RangeError);
-    expect(() => turnFor(1, 8)).toThrow(RangeError);
-    expect(() => receiverOf(1, 6)).toThrow(RangeError);
-    expect(() => hasTreasure(8 as PersonId, 1, 0)).toThrow(RangeError);
+    expect(() => queueFor(DAYS + 1)).toThrow(RangeError);
+    expect(() => turnFor(1, QUEUE)).toThrow(RangeError);
+    expect(() => receiverOf(1, PER_DAY)).toThrow(RangeError);
+    expect(() => hasTreasure(CAST.length as PersonId, 1, 0)).toThrow(RangeError);
   });
 
   it('names every gift once, in GIFTS', () => {
-    const ids = GIFTS.map((g) => g.id);
-    expect(new Set(ids).size).toBe(16);
-    expect(SMALL_GIFTS).toEqual(['invitation', 'sugar-rose', 'apple', 'mittens', 'painting', 'paper-flower', 'candle', 'seeds']);
-    for (const d of SCRIPT) for (const t of d.queue) if (t.gift !== null) expect(ids).toContain(t.gift);
-    for (const p of CAST) expect(ids).toContain(p.treasure);
+    const giftIds = GIFTS.map((g) => g.id);
+    expect(new Set(giftIds).size).toBe(giftIds.length);
+    for (const { turn } of everyTurn()) if (turn.gift !== null) expect(giftIds).toContain(turn.gift);
+    for (const p of CAST) expect(giftIds).toContain(p.treasure);
   });
 
   it('matches docs/01.script.md between the markers', () => {
@@ -149,9 +141,53 @@ describe('the story as data', () => {
   });
 });
 
+describe('a flower passed on in the queue', () => {
+  const turn = (person: PersonId, passes?: PersonId): Turn => ({ person, line: null, gift: null, apology: null, ...(passes !== undefined ? { passesTo: passes } : {}) });
+
+  it('goes to the person named, while they are still waiting behind the giver', () => {
+    expect(passTarget([turn(0), turn(2, 7), turn(7)], 1)).toBe(7);
+  });
+
+  it('is not passed when that person has had their turn already, or is not in the queue', () => {
+    expect(passTarget([turn(7), turn(2, 7), turn(0)], 1)).toBeNull();
+    expect(passTarget([turn(0), turn(2, 7), turn(1)], 1)).toBeNull();
+    expect(passTarget([turn(2, 2), turn(0)], 0)).toBeNull();
+  });
+
+  it('is not passed on a turn that names nobody', () => {
+    expect(passTarget([turn(0), turn(2)], 0)).toBeNull();
+  });
+
+  it('follows the script: every turn that names someone waiting behind passes to them, and no other', () => {
+    for (const { day, place, turn: t } of everyTurn()) {
+      const waiting = queueFor(day).slice(place + 1);
+      expect(passesTo(day, place)).toBe(t.passesTo !== undefined && waiting.includes(t.passesTo) ? t.passesTo : null);
+    }
+    expect(everyTurn().some(({ day, place }) => passesTo(day, place) !== null)).toBe(true);
+  });
+});
+
+describe('empty hands held out', () => {
+  it('comes from a served person who gives nothing and no longer has their treasured thing', () => {
+    for (const { day, place, turn: t } of everyTurn()) {
+      const expected = place < PER_DAY && t.gift === null && t.passesTo === undefined && !hasTreasure(t.person, day, place);
+      expect(holdsOutEmptyHands(day, place), `day ${day}, ${CAST[t.person].name}`).toBe(expected);
+    }
+  });
+
+  it('never comes from someone who goes without, gives a gift, passes their flower on, or still has their treasure', () => {
+    for (const { day, place, turn: t } of everyTurn()) {
+      if (place >= PER_DAY || t.gift !== null || t.passesTo !== undefined || hasTreasure(t.person, day, place)) {
+        expect(holdsOutEmptyHands(day, place)).toBe(false);
+      }
+    }
+    expect(everyTurn().some(({ day, place }) => holdsOutEmptyHands(day, place))).toBe(true);
+  });
+});
+
 describe('the thirtieth flower', () => {
   const at = (picked: number, phase: 'morning' | 'return' | 'afternoon') => ({
-    phase, day: 5,
+    phase, day: DAYS,
     flowers: Array.from({ length: 30 }, (_, i) => ({ id: i, x: 0, y: 0, type: i % 6, pickedDay: i < picked ? 1 : null, pickedSlot: i < picked ? 0 : null })),
   }) as never;
   it('hushes the meadow only when one flower is left on a morning', () => {

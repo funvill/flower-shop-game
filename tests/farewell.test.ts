@@ -1,7 +1,7 @@
 import { wavingPlaces, besideCart } from '../src/world/farewell';
-import { townMap } from '../src/world/towns';
+import { townMap, TOWNS } from '../src/world/towns';
 import { blocked } from '../src/world/movement';
-import { TOWNS } from '../src/config';
+
 
 for (let t = 0; t < TOWNS; t++) describe(`town ${t}: where the eight wave from`, () => {
   const m = townMap(t), places = wavingPlaces(m);

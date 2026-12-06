@@ -1,18 +1,26 @@
 import { createPeople } from '../src/life/people';
-import { townMap } from '../src/world/towns';
+import { townMap, TOWNS } from '../src/world/towns';
 import { placeFlowers } from '../src/world/placement';
 import { blocked } from '../src/world/movement';
 import { rng, shuffle } from '../src/rng';
-import { outToday, hasTreasure } from '../src/story/story';
+import { outToday, hasTreasure, bubblesFor } from '../src/story/story';
 import { CAST, type PersonId } from '../src/story/script';
 import { standFor } from '../src/world/posts';
-import { TOWNS, FLOWER_SEED, GREY_AVOID_RADIUS, LUCY_FLOWER, NEAR_BUBBLE, PERSON_SPEED } from '../src/config';
+import { DAYS, FLOWER_SEED, GREY_AVOID_RADIUS, LUCY_FLOWER, NEAR_BUBBLE, PERSON_SPEED } from '../src/config';
 
 const FAR = { x: -1000, y: -1000 };
 const ids = (p: ReturnType<typeof createPeople>) => p.list().map(v => v.person).sort();
 
+const TOM = CAST.find(p => p.treasure === 'fiddle')!.id;
+/** The day's pairs who talk: two people, one with a line to the other (said away from her). */
+const pairsOn = (day: number) => {
+  const pairs: [PersonId, PersonId][] = [];
+  for (const b of bubblesFor(day)) if (b.to !== null && !b.near && !pairs.some(([a, c]) => (a === b.person && c === b.to) || (a === b.to && c === b.person))) pairs.push([b.person, b.to]);
+  return pairs;
+};
+
 test('only the people out today are in the meadow', () => {
-  for (let day = 1; day <= 4; day++) {
+  for (let day = 1; day < DAYS; day++) {
     const p = createPeople(day, 0, townMap(0), 1);
     p.update(0.1, [], FAR);
     expect(ids(p)).toEqual(outToday(day).slice().sort());
@@ -20,29 +28,27 @@ test('only the people out today are in the meadow', () => {
 });
 
 test('nobody is out on the last day, nor on the morning after it', () => {
-  for (const day of [5, 6]) {
+  for (const day of [DAYS, DAYS + 1]) {
     const p = createPeople(day, 0, townMap(0), 1);
     p.update(0.1, [], FAR);
     expect(p.list()).toEqual([]);
   }
 });
 
-test('a person who has given their treasured thing away is not seen with it', () => {
-  // Three turns into day three, Tom (fiddle) and Rose (paint box) have given theirs; Lucy still has her kite.
-  const p = createPeople(3, 3, townMap(0), 1);
-  p.update(0.1, [], FAR);
-  for (const v of p.list()) {
-    expect(v.treasure).toBe(hasTreasure(v.person as PersonId, 3, 3) ? CAST[v.person].treasure : null);
+test('each person out is seen with their treasured thing exactly while they still have it', () => {
+  // A morning: nobody has been served yet today.
+  for (let day = 1; day < DAYS; day++) {
+    const p = createPeople(day, 0, townMap(0), 1);
+    p.update(0.1, [], FAR);
+    for (const v of p.list()) expect(v.treasure, `day ${day}, ${CAST[v.person].name}`).toBe(hasTreasure(v.person, day, 0) ? CAST[v.person].treasure : null);
   }
-  expect(p.list().find(v => v.person === 2)!.treasure).toBeNull();
-  expect(p.list().find(v => v.person === 0)!.treasure).toBe('kite');
 });
 
 for (let t = 0; t < TOWNS; t++) test(`town ${t}: as the grey spreads nobody rests in it or stands on blocked ground`, () => {
   const m = townMap(t), flowers = placeFlowers(FLOWER_SEED + t, m).filter(f => f.id !== LUCY_FLOWER);
   let wentIn = 0;
   const wrong: string[] = [];
-  for (let day = 1; day <= 4; day++) {
+  for (let day = 1; day < DAYS; day++) {
     const order = shuffle(flowers, rng(day * 31 + t));
     const people = createPeople(day, 0, m, day);
     const cores: { x: number; y: number; r: number }[] = [];
@@ -63,11 +69,11 @@ for (let t = 0; t < TOWNS; t++) test(`town ${t}: as the grey spreads nobody rest
 
 test('picking beside Tom: he walks slowly back towards his door and stops on clear ground', () => {
   // Town 0's flower 3 is within the grey's reach of Tom's post; the clear point lies on the way to the red door.
-  const m = townMap(0), post = m.posts.find(p => p.person === 2)!, f3 = placeFlowers(FLOWER_SEED, m)[3];
+  const m = townMap(0), post = m.posts.find(p => p.person === TOM)!, f3 = placeFlowers(FLOWER_SEED, m)[3];
   const cores = [{ x: f3.x, y: f3.y, r: GREY_AVOID_RADIUS }], goal = standFor(post, cores, m)!;
   expect(goal).not.toBeNull();
   expect(Math.hypot(goal.x - post.x, goal.y - post.y)).toBeGreaterThan(5);
-  const people = createPeople(1, 0, m, 1), tom = () => people.list().find(v => v.person === 2)!;
+  const people = createPeople(1, 0, m, 1), tom = () => people.list().find(v => v.person === TOM)!;
   people.update(0.1, [], FAR);
   expect([tom().x, tom().y]).toEqual([post.x, post.y]);
   people.update(0.1, cores, FAR);
@@ -82,7 +88,7 @@ test('picking beside Tom: he walks slowly back towards his door and stops on cle
 
 test('someone who goes in close by their door fades out smoothly, never in a jump', () => {
   // Tom's post is within 40 px of the red door; grey over the post sends him in.
-  const m = townMap(0), post = m.posts.find(p => p.person === 2)!;
+  const m = townMap(0), post = m.posts.find(p => p.person === TOM)!;
   expect(Math.hypot(post.door.x - post.x, post.door.y - post.y)).toBeLessThan(40);
   const people = createPeople(1, 0, m, 1);
   people.update(0.1, [], FAR);
@@ -91,7 +97,7 @@ test('someone who goes in close by their door fades out smoothly, never in a jum
   let alpha = 1, steps = 0;
   for (let i = 0; i < 100; i++) {
     people.update(0.1, cores, FAR);
-    const tom = people.list().find(v => v.person === 2);
+    const tom = people.list().find(v => v.person === TOM);
     const now = tom ? tom.alpha : 0;
     expect(alpha - now).toBeLessThanOrEqual(0.05);
     if (now < alpha) steps++;
@@ -111,16 +117,20 @@ describe('talk on day one', () => {
     return said;
   };
 
-  test('each pair takes turns, and only the lines of the day are said', () => {
-    const said = seen(FAR);
-    for (const id of [2, 7, 5, 6, 1, 4, 3]) expect(said.has(id)).toBe(true);
-    expect([...said.get(2)!]).toEqual(["Listen. I've almost got the hard part."]);
+  test('everyone with a line that is not said only near her says it, and only the lines of the day', () => {
+    const said = seen(FAR), lines = bubblesFor(1);
+    for (const b of lines) if (!b.near) expect(said.get(b.person)?.has(b.line), b.line).toBe(true);
+    for (const [person, heard] of said) for (const line of heard) expect(lines.some(b => b.person === person && b.line === line && !b.near), line).toBe(true);
   });
 
-  test('Lucy speaks only when the seller comes near', () => {
-    expect(seen(FAR).has(0)).toBe(false);
-    const lucy = townMap(0).posts.find(p => p.person === 0)!;
-    expect(seen({ x: lucy.x + NEAR_BUBBLE - 20, y: lucy.y }, 2).has(0)).toBe(true);
+  test('a line said only near her is said only when the seller comes near', () => {
+    const near = bubblesFor(1).filter(b => b.near);
+    expect(near.length).toBeGreaterThan(0);
+    for (const b of near) {
+      expect(seen(FAR).get(b.person)?.has(b.line) ?? false, b.line).toBe(false);
+      const post = townMap(0).posts.find(p => p.person === b.person)!;
+      expect(seen({ x: post.x + NEAR_BUBBLE - 20, y: post.y }, 2).get(b.person)?.has(b.line), b.line).toBe(true);
+    }
   });
 
   test('never two lines from one pair at once', () => {
@@ -128,7 +138,8 @@ describe('talk on day one', () => {
     for (let i = 0; i < 600; i++) {
       people.update(0.1, [], FAR);
       const talking = new Set(people.list().filter(v => v.bubble).map(v => v.person));
-      for (const [a, b] of [[2, 7], [5, 6], [1, 4]] as const) expect(talking.has(a) && talking.has(b)).toBe(false);
+      expect(pairsOn(1).length).toBeGreaterThan(0);
+      for (const [a, b] of pairsOn(1)) expect(talking.has(a) && talking.has(b)).toBe(false);
     }
   });
 });

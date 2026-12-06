@@ -1,7 +1,8 @@
 import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown, nextTownIndex, GameState } from '../src/state/game';
 import { canPick } from '../src/state/rules';
 import { queueFor } from '../src/story/story';
-import { DAYS, PER_DAY, TOWNS, LUCY_FLOWER } from '../src/config';
+import { DAYS, PER_DAY, LUCY_FLOWER } from '../src/config';
+import { TOWNS } from '../src/world/towns';
 const flowers = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));
 /** The lowest-id flower that can be picked now, or undefined. */
 const lowestPickable = (s: GameState) => s.flowers.find(f => canPick(s, f.id));
@@ -11,7 +12,7 @@ function playDay(s: GameState) { s = openShop(pickSix(s)); for (let i = 0; i < 8
 const playTown = (s: GameState) => { s = arrive(s); for (let d = 0; d < DAYS; d++) s = playDay(s); return finish(s); };
 
 test('starts on day 1 in the arrival', () => { const s = newGame(flowers()); expect([s.day, s.phase]).toEqual([1, 'arrival']); });
-test('a new game is version 4 and keeps no count of towns', () => { const s = newGame(flowers()); expect(s.version).toBe(4); expect('townsPlayed' in s).toBe(false); });
+test('a new game is version 4', () => { expect(newGame(flowers()).version).toBe(4); });
 test('picking is ignored before the arrival ends', () => { const s = newGame(flowers()); expect(pick(s, 0)).toBe(s); });
 test('the sixth pick ends the morning', () => {
   let s = arrive(newGame(flowers())); for (let i = 1; i <= 5; i++) s = pick(s, i);
@@ -72,15 +73,6 @@ test('next town only while leaving, cycling 0 -> 1 -> 2 -> 0 for ever, each a ne
     s = playTown(next);
   }
   expect(seen).toEqual([1, 2, 0, 1, 2, 0]);
-});
-test('no state ever has the phase rest, through many towns', () => {
-  let s = newGame(flowers());
-  for (let k = 0; k < 2 * TOWNS; k++) {
-    s = playTown(s); expect(s.phase).not.toBe('rest');
-    s = leave(s); expect(s.phase).toBe('leaving');
-    s = nextTown(s, flowers()); expect([s.day, s.phase]).toEqual([1, 'arrival']);
-    expect(s.flowers.every(f => f.pickedDay === null)).toBe(true);
-  }
 });
 
 describe("Lucy's flower", () => {

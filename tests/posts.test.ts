@@ -1,13 +1,15 @@
 import { greyCores, standFor } from '../src/world/posts';
-import { townMap } from '../src/world/towns';
+import { townMap, TOWNS } from '../src/world/towns';
 import { placeFlowers } from '../src/world/placement';
 import { blocked } from '../src/world/movement';
 import { rng, shuffle } from '../src/rng';
 import { bubblesFor } from '../src/story/story';
 import { CAST } from '../src/story/script';
-import { TOWNS, FLOWER_SEED, GREY_AVOID_RADIUS, STAND_SEARCH, TALK_PAIR_GAP } from '../src/config';
+import { FLOWER_SEED, GREY_AVOID_RADIUS, STAND_SEARCH } from '../src/config';
 
 const DOOR_OF = { red: 0, blue: 1, yellow: 2 } as const;
+// The posts are placed by hand so that the pairs who talk on day one stand near enough to be seen talking.
+const TALK_PAIR_GAP = 90;
 
 for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   const m = townMap(t), flowers = placeFlowers(FLOWER_SEED + t, m);
@@ -65,30 +67,8 @@ for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
     }
   });
 
-  // The stroll routes are kept as data (moved here from the strollers' tests).
-  test('three or four stroll routes, every waypoint standable and nothing solid crossed', () => {
-    expect(m.strollRoutes.length).toBeGreaterThanOrEqual(3);
-    expect(m.strollRoutes.length).toBeLessThanOrEqual(4);
-    for (const route of m.strollRoutes) {
-      expect(route.length).toBeGreaterThanOrEqual(2);
-      for (const [x, y] of route) expect(blocked(x, y, m)).toBe(false);
-      for (let i = 1; i < route.length; i++) {
-        const [ax, ay] = route[i - 1], [bx, by] = route[i], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8);
-        for (let k = 0; k <= n; k++) expect(blocked(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, m)).toBe(false);
-      }
-    }
-  });
-
-  test('no stroll route passes under the cart on its road in', () => {
-    const road = [[m.arrivalPath[0][0], 768 + 155], ...m.arrivalPath], sweep: [number, number][] = [];
-    for (let i = 1; i < road.length; i++) for (let k = 0; k <= 40; k++) sweep.push([road[i - 1][0] + (road[i][0] - road[i - 1][0]) * k / 40, road[i - 1][1] + (road[i][1] - road[i - 1][1]) * k / 40]);
-    for (const route of m.strollRoutes) for (let i = 1; i < route.length; i++) {
-      const [ax, ay] = route[i - 1], [bx, by] = route[i], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8);
-      for (let k = 0; k <= n; k++) {
-        const x = ax + (bx - ax) * k / n, y = ay + (by - ay) * k / n;
-        expect(sweep.some(([cx, cy]) => x + 30 > cx - 75 && x - 30 < cx + 75 && y > cy - 135 && y - 100 < cy)).toBe(false);
-      }
-    }
+  test("the pond's point is standable ground by the pond", () => {
+    expect(blocked(m.pond.x, m.pond.y, m)).toBe(false);
   });
 });
 

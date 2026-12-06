@@ -1,5 +1,6 @@
 import { TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
 import type { GameState } from './game';
+import { BEARING, CAST } from '../story/script';
 
 /** Whether Lucy's flower is in bloom on `day`. */
 export function bloomed(day: number): boolean {
@@ -18,8 +19,8 @@ export function kindLeft(s: GameState, type: number): boolean {
   return s.flowers.some(f => f.type === type && f.pickedDay === null);
 }
 
-// Villager ids are left-to-right positions in villagers.jpg; the elderly fade first, the child last.
-export const WORN_ORDER: number[] = [6, 5, 4, 3, 7, 1, 2, 0];
+/** Villager ids in the order they look worn (BEARING's wornRank): the elderly first, the child last. */
+export const WORN_ORDER: number[] = CAST.map(p => p.id).sort((a, b) => BEARING[a].wornRank - BEARING[b].wornRank);
 
 const dayIndex = (day: number): number => Math.min(Math.max(Math.round(day), 1), DAYS) - 1;
 

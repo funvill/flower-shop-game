@@ -2,15 +2,22 @@
  * Writes the per-day part of docs/01.script.md from src/story/script.ts, so the
  * wording is edited in one place. `npm run script` puts it between the markers;
  * tests/story.test.ts fails if the document and the data differ.
- * Imports only ./script, so Node can run it with its built-in type stripping.
+ * Imports only ./script and ../config (neither imports anything), so Node can
+ * run it with its built-in type stripping.
  */
+import { DAYS, PER_DAY } from '../config';
 import { CAST, DOC, GIFTS, SCRIPT, type Bubble, type PersonId, type Turn } from './script';
 
 export const SCRIPT_START = '<!-- script:start (generated from src/story/script.ts by npm run script; do not edit by hand) -->';
 export const SCRIPT_END = '<!-- script:end -->';
 
-const DAY_NAMES = ['one', 'two', 'three', 'four', 'five'];
-const SERVED = 6;
+const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** "one" for the first day; a day past the words is written in digits rather than left out. */
+const dayName = (i: number): string => NUMBER_WORDS[i] ?? String(i + 1);
+const TIMES = ['', 'once', 'twice', 'three times'];
+const times = (n: number): string => TIMES[n] ?? `${n} times`;
+/** "Peter", "Peter and John", "Lucy, Peter and John". */
+const listOf = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 const name = (p: PersonId): string => CAST[p].name;
 const gift = (id: string) => {
@@ -21,7 +28,7 @@ const gift = (id: string) => {
 const isTreasure = (id: string | null): boolean => id !== null && CAST.some((p) => p.treasure === id);
 
 function treasuresColumn(day: number): string {
-  const served = SCRIPT[day].queue.slice(0, SERVED);
+  const served = SCRIPT[day].queue.slice(0, PER_DAY);
   const given = served.filter((t) => isTreasure(t.gift)).map((t) => `${name(t.person)}'s ${gift(t.gift!).label}`);
   const goneBefore = new Set(SCRIPT.slice(0, day).flatMap((d) => d.queue.map((t) => t.gift)).filter(isTreasure));
   const idle = served.filter((t) => t.gift === null);
@@ -30,14 +37,34 @@ function treasuresColumn(day: number): string {
   return restHaveNothing ? `${list}; the rest have nothing left` : list;
 }
 
+/** Who goes without, from the queues: everyone at least once, if so, then whoever goes without more than once. */
+function withoutSentences(): string {
+  const order: PersonId[] = [], count = new Map<PersonId, number>();
+  for (const d of SCRIPT) for (const t of d.queue.slice(PER_DAY)) {
+    if (!count.has(t.person)) order.push(t.person);
+    count.set(t.person, (count.get(t.person) ?? 0) + 1);
+  }
+  const out: string[] = [];
+  if (CAST.every((p) => count.has(p.id))) out.push('Everyone goes without at least once.');
+  const counts = [...new Set(order.map((p) => count.get(p)!))].filter((n) => n > 1).sort((a, b) => a - b);
+  for (const n of counts) {
+    const who = order.filter((p) => count.get(p) === n).map(name);
+    out.push(`${listOf(who)} ${who.length > 1 ? 'go' : 'goes'} without ${times(n)}.`);
+  }
+  return out.join(' ');
+}
+
 function queueSection(): string[] {
+  if (SCRIPT.length !== DAYS) throw new Error(`the script has ${SCRIPT.length} days, not ${DAYS}`);
   const out = ['## Who is served each day', '', DOC.queue, '',
     '| Day | Served, in order | Go without | Treasured things given |', '|---|---|---|---|'];
   SCRIPT.forEach((d, i) => {
     const people = d.queue.map((t) => name(t.person));
-    out.push(`| ${i + 1} | ${people.slice(0, SERVED).join(', ')} | ${people.slice(SERVED).join(', ')} | ${treasuresColumn(i)} |`);
+    out.push(`| ${i + 1} | ${people.slice(0, PER_DAY).join(', ')} | ${people.slice(PER_DAY).join(', ')} | ${treasuresColumn(i)} |`);
   });
-  for (const p of DOC.afterQueue) out.push('', p);
+  const [first, ...rest] = DOC.afterQueue;
+  out.push('', [withoutSentences(), first].filter(Boolean).join(' '));
+  for (const p of rest) out.push('', p);
   return out;
 }
 
@@ -65,7 +92,7 @@ function turnLines(t: Turn, place: number): string[] {
 
 function daySection(i: number): string[] {
   const d = SCRIPT[i];
-  const out = [`## Day ${DAY_NAMES[i]}`, '', DOC.days[i].intro, '',
+  const out = [`## Day ${dayName(i)}`, '', DOC.days[i].intro, '',
     i === 0 ? '### In the meadow (speech bubbles; the player only overhears)' : '### In the meadow', ''];
   if (d.bubbles.length) out.push(...d.bubbles.map(bubbleLine));
   else out.push(DOC.days[i].silent);
@@ -77,7 +104,7 @@ function daySection(i: number): string[] {
 /** Reasons in the order the plates first show them: the order each person is first served. */
 function bookSection(): string[] {
   const order: PersonId[] = [];
-  for (const d of SCRIPT) for (const t of d.queue.slice(0, SERVED)) if (!order.includes(t.person)) order.push(t.person);
+  for (const d of SCRIPT) for (const t of d.queue.slice(0, PER_DAY)) if (!order.includes(t.person)) order.push(t.person);
   return ['## The book', '', DOC.book, '', ...order.map((p) => `- "${CAST[p].reason}"`)];
 }
 

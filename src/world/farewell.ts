@@ -1,6 +1,6 @@
 /**
- * The cart's road through a town, and where the eight stand to wave her off
- * (and, at the very end, in): along the edges of that road, on ground anyone
+ * The cart's road through a town, and where the eight stand to wave her off:
+ * along the edges of that road, on ground anyone
  * could stand on, never under the cart or in the way of her walking beside it.
  * Pure.
  */
@@ -8,6 +8,7 @@ import { H, WAVE_FIRST, WAVE_STEP, WAVE_GAP, WAVE_SIDE_MIN, WAVE_SIDE_MAX, WAVE_
 import type { TownMap } from './towns';
 import { blocked } from './movement';
 import { CART_W, CART_H, SELLER_H, SELLER_W } from './placement';
+import { CAST } from '../story/script';
 
 type Point = { x: number; y: number };
 
@@ -41,6 +42,8 @@ function offRoad(p: Point, road: Point[], beside: { dx: number; dy: number }): b
   return true;
 }
 
+const EVERYONE = CAST.length;
+
 /**
  * Eight places, one per person (index = person id), along both edges of the
  * cart's road: back from the cart's spot every WAVE_STEP px, on each side the
@@ -52,25 +55,25 @@ export function wavingPlaces(m: TownMap): Point[] {
   const places: Point[] = [];
   const free = (p: Point) => !blocked(p.x, p.y, m) && places.every(q => Math.hypot(p.x - q.x, p.y - q.y) >= WAVE_GAP) && offRoad(p, road, beside);
   let back = WAVE_FIRST;
-  for (let i = road.length - 1; i > 0 && places.length < 8; i--) {
+  for (let i = road.length - 1; i > 0 && places.length < EVERYONE; i--) {
     const a = road[i], b = road[i - 1], len = Math.hypot(b.x - a.x, b.y - a.y);
     if (!len) continue;
     const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
-    for (; back <= len && places.length < 8; back += WAVE_STEP) {
+    for (; back <= len && places.length < EVERYONE; back += WAVE_STEP) {
       const at = { x: a.x + ux * back, y: a.y + uy * back };
       if (at.y > H) break;                     // the road below the bottom edge
       for (const side of [1, -1]) {
         for (let out = WAVE_SIDE_MIN; out <= WAVE_SIDE_MAX; out += WAVE_SIDE_STEP) {
           const p = { x: Math.round(at.x - uy * out * side), y: Math.round(at.y + ux * out * side) };
-          if (free(p)) { if (places.length < 8) places.push(p); break; }
+          if (free(p)) { if (places.length < EVERYONE) places.push(p); break; }
         }
       }
     }
     back -= len;
   }
-  if (places.length < 8) throw new Error(`wavingPlaces: only ${places.length} of 8 places fit beside the road`);
+  if (places.length < EVERYONE) throw new Error(`wavingPlaces: only ${places.length} of ${EVERYONE} places fit beside the road`);
   // Each person, nearest pair first, to the free place closest to their door.
-  const byPerson: Point[] = new Array(8);
+  const byPerson: Point[] = new Array(EVERYONE);
   const pairs = m.posts.flatMap(post => places.map((p, k) => ({ person: post.person, k, d: Math.hypot(p.x - post.door.x, p.y - post.door.y) })))
     .sort((a, b) => a.d - b.d || a.person - b.person || a.k - b.k);
   const used = new Set<number>();

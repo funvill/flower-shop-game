@@ -11,8 +11,8 @@
 import { W, H, PER_DAY, PEOPLE_FADE, VILLAGER_SPEED, LIT_WINDOWS } from '../config';
 import { openShop, serveNext, closeShop } from '../state/game';
 import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, streetStage } from '../state/rules';
-import { turnFor, giftsGiven, hasTreasure } from '../story/story';
-import { CAST, SCRIPT, type PersonId } from '../story/script';
+import { turnFor, giftsGiven, hasTreasure, holdsOutEmptyHands, passesTo } from '../story/story';
+import { BEARING, CAST, type PersonId } from '../story/script';
 import { CART, SELLER, SHELF, QUEUE_Y, STREET_SPOTS, GIFT_SPOTS, STREET_WINDOWS, slot } from '../world/street';
 import { GIFT_PX, giftPlace, drawGift as drawGiftAt, drawCartGifts } from '../render/gifts';
 import { assetDef } from '../art/manifest';
@@ -27,40 +27,39 @@ import { chime } from '../audio/sound';
 import { tickLayers } from '../audio/layers';
 import { levelsFor } from '../story/sound';
 import { townMap } from '../world/towns';
+import { WALK_FPS } from '../render/meadow';
+import { DEBUG } from '../debug';
 
-const CART_W = 420, CART_H = 380, SELLER_H = 250, FLOWER_H = 130;
+const { w: CART_W, h: CART_H } = assetDef('cart-open');
+const SELLER_H = 250, FLOWER_H = 130;
 const PLACEHOLDER_CART_ALPHA = 0.55;
 const ENTER_X = 1460;                                        // where a fresh queue walks in from
 const EXIT = { x: -160, y: 700 };
-const PITCH = [420, 330, 250, 200, 300, 180, 280, 360];      // each villager's voice, Hz (from the spike)
-const SELLER_PITCH = 130;                                    // hers, lower than any villager's
+const SELLER_PITCH = 130;                                    // hers, lower than any villager's (theirs: BEARING)
 
 // Timing, from the spike's afternoon().
 const FIRST_BEAT = 0.4, SAD_BEAT = 0.7, GONE_BEAT = 0.35, HAPPY_SECONDS = 1.5, AFTER_SALE = 1.6, AFTER_NONE = 0.3, LEAVE_BEAT = 1.0;
 // After the last one leaves: a beat, then the windows light and hold before the dusk.
 const CLOSE_BEAT = 0.6, LIT_HOLD = 2, LIGHT_UP = 0.8;
 const PANE_W = 0.84, PANE_H = 0.8;                           // the glass, as a share of a window spot (sized to its boards)
-const HOP_HAPPY = 26, WALK_FPS = 7, WALK_BOB = 6;
+const HOP_HAPPY = 26, WALK_BOB = 6;
 const HELD_DX = 5, HELD_ABOVE_FEET = 20;                     // the flower in hand: its stem's centre from the sprite's left edge
 
 // Gifts: drawn GIFT_PX across, in the hand (a treasured thing) and on the cart. After the heart a gift rises from
 // the giver's hands and arcs to its place in FLIGHT_SECONDS; the turn goes on AFTER_GIFT later.
 const HAND_SHARE = 0.42, HEART_BEAT = 0.6, FLIGHT_SECONDS = 0.9, FLIGHT_ARC = 90, AFTER_GIFT = 0.3;
-// A nod: the head dips, no words. Empty hands (days four and five, no gift): a lean towards her.
-const NOD_SECONDS = 0.7, NOD_PX = 10, OFFER_SECONDS = 0.6, OFFER_LEAN_PX = 10, OFFER_STEP_PX = 4, EMPTY_HANDS_DAY = 4;
-// Tom's flower for Sally: he stops this far short of her, and it passes from his hand to hers.
+// A nod: the head dips, no words. Empty hands (nothing left to give: holdsOutEmptyHands): a lean towards her.
+const NOD_SECONDS = 0.7, NOD_PX = 10, OFFER_SECONDS = 0.6, OFFER_LEAN_PX = 10, OFFER_STEP_PX = 4;
+// A flower passed on in the queue (a turn's passesTo): the giver stops this far short, and it goes from hand to hand.
 const PASS_GAP = 78, PASS_SECONDS = 0.6, AFTER_PASS = 0.4;
-const SALLY = CAST.find(c => c.name === 'Sally')!.id;
 const SETTLE_SECONDS = 0.3;                                  // the weight shift eases out and back in over this
 
 // Idle life at full liveliness.
-const BREATH = 0.025, SHIFT_PX = 5, QUIET = 0.3;             // at liveliness QUIET or less, only breathing
-const BREATH_PERIOD = [2.4, 3.3, 2.7, 3.6, 2.55, 3.15, 2.85, 3.45];   // seconds, one per villager, all different
-const SHIFT_PERIOD = [5.0, 6.2, 4.6, 6.8, 5.5, 4.9, 6.5, 5.8];
+const BREATH = 0.025, SHIFT_PX = 5, QUIET = 0.3;             // at liveliness QUIET or less, only breathing; each one's periods: BEARING
 // Fidgets: a hop every HOP_MIN to HOP_MAX seconds, and on its own timer a toe bounce or a lean (the head tipped aside).
 const HOP_MIN = 3, HOP_MAX = 6, HOP_PX = 12, HOP_SECONDS = 0.4;
 const OTHER_MIN = 4, OTHER_MAX = 8, TOE_PX = 5, TOE_SECONDS = 0.5, LEAN_PX = 3, LEAN_SECONDS = 1.4;
-const CHILD = 0, CHILD_RATE = 2;
+const CHILD_RATE = 2;                                        // a child (BEARING) fidgets this many times as fast
 const BUTTERFLY_SEED = 501;                                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 170, x1: W - 40, y1: 540 };   // over the road, above the dialogue box
 
@@ -71,8 +70,6 @@ const SAD_ROWS = ['.xxxxx.', 'xoxxxox', 'xxxxxxx', 'xxoooxx', 'xoxxxox', '.xxxxx
 // The seller: a lean towards the villager while she speaks; once the cart is empty, lower and stiller.
 const SPEAK_LEAN_PX = 6, SPEAK_EASE = 6;
 const BREATH_RATE = 2, BREATH_PX = 2, CONCERN_DROP = 4, CONCERN_BREATH = 0.5;
-
-const DEBUG = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
 
 type Fidget = { kind: 'hop' | 'toe' | 'lean'; t: number; side: 1 | -1 };
 const FIDGET_SECONDS = { hop: HOP_SECONDS, toe: TOE_SECONDS, lean: LEAN_SECONDS };
@@ -117,7 +114,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   const until = (ready: () => boolean) => new Promise<void>(resolve => { waiters.push({ ready, resolve }); });
   const wait = (seconds: number) => { const end = clock + seconds; return until(() => clock >= end); };
 
-  const secondsTo = (v: number, min: number, max: number) => (min + Math.random() * (max - min)) / (v === CHILD ? CHILD_RATE : 1);
+  const secondsTo = (v: number, min: number, max: number) => (min + Math.random() * (max - min)) / (BEARING[v].child ? CHILD_RATE : 1);
 
   const person = (v: number, x: number, tx: number): Person => ({
     v, x, y: QUEUE_Y, tx, ty: QUEUE_Y, walking: false, walkT: 0, leaving: false, alpha: 1, held: null, happy: 0, sad: 0, nod: 0, offer: 0, settle: 1,
@@ -125,6 +122,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   });
 
   const byVillager = (v: number) => people.find(p => p.v === v)!;
+  /** Someone still standing in the queue, or undefined. */
+  const waiting = (v: number) => people.find(p => p.v === v && !p.leaving);
   const atFront = (p: Person) => !p.walking && p.x === slot(0) && p.y === QUEUE_Y;
 
   /** Where a person's hands are: the left of the sprite (towards her), at hand height. */
@@ -147,7 +146,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       const face = game.art.get(isWorn(p.v, s.day) ? `villager-worn-${p.v}` : `villager-${p.v}`), name = CAST[p.v].name;
       // Nothing changes in the state until the words are done, so a reload replays all of this.
       if (turn.apology === null) {
-        if (turn.line !== null) await say(turn.line, PITCH[p.v], face, name);
+        if (turn.line !== null) await say(turn.line, BEARING[p.v].pitch, face, name);
         else { p.nod = NOD_SECONDS; await wait(NOD_SECONDS); }   // a nod: no box at all
       } else {
         speaking = true;
@@ -157,7 +156,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
         p.sad = HAPPY_SECONDS;
         await wait(SAD_BEAT);
         if (!alive()) return;
-        if (turn.line !== null) await say(turn.line, PITCH[p.v], face, name);
+        if (turn.line !== null) await say(turn.line, BEARING[p.v].pitch, face, name);
       }
       if (!alive()) return;
 
@@ -180,7 +179,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
           await until(() => flight === null);
           if (!alive()) return;
           await wait(AFTER_GIFT);
-        } else if (s.day >= EMPTY_HANDS_DAY && !turn.note) {
+        } else if (holdsOutEmptyHands(s.day, i)) {
           p.offer = OFFER_SECONDS;                              // nothing left to give: empty hands held out
           await wait(OFFER_SECONDS);
           if (!alive()) return;
@@ -194,9 +193,10 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       }
       if (!alive()) return;
 
-      if (turn.note === 'gives-flower-to-sally' && p.held !== null) {
-        // He walks the short step to her in the queue and the flower passes to her hand; then he goes.
-        const her = byVillager(SALLY);
+      // A flower passed on: the giver walks the short step to them in the queue and it goes from hand to hand; then the giver goes.
+      // Skipped, quietly, if the one it is for is not standing in the queue.
+      const passTo = passesTo(s.day, i), her = passTo === null ? undefined : waiting(passTo);
+      if (her && p.held !== null) {
         p.tx = her.x - PASS_GAP;
         await until(() => p.x === p.tx && p.y === p.ty);
         if (!alive()) return;
@@ -259,10 +259,10 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   const idle = (p: Person, t: number) => {
     const day = game.state.day, life = liveliness(p.v, day);
     const extra = Math.max(0, (life - QUIET) / (1 - QUIET));   // shifting and hopping, gone at QUIET
-    const rate = p.v === CHILD ? CHILD_RATE : 1;
-    const breath = Math.sin(2 * Math.PI * t / BREATH_PERIOD[p.v] + p.breathPhase) * BREATH * life;
+    const { child, breathPeriod, shiftPeriod } = BEARING[p.v], rate = child ? CHILD_RATE : 1;
+    const breath = Math.sin(2 * Math.PI * t / breathPeriod + p.breathPhase) * BREATH * life;
     // The weight shift fades out and in with `settle` (updatePerson), so it never snaps to the middle.
-    const shift = Math.sin(2 * Math.PI * t * rate / SHIFT_PERIOD[p.v] + p.shiftPhase) * SHIFT_PX * extra * p.settle;
+    const shift = Math.sin(2 * Math.PI * t * rate / shiftPeriod + p.shiftPhase) * SHIFT_PX * extra * p.settle;
     let lift = 0, lean = 0;
     if (extra > 0 && !p.walking && p.happy <= 0) {
       // A hop already in the air lands (no new one starts: updatePerson's `still`).
@@ -464,12 +464,11 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       closed = false;
       // A fresh queue walks in from the right; a resumed one is already standing in line.
       people = s.queue.slice(s.served).map((v, k) => person(v, fresh ? ENTER_X + slot(k) - slot(0) : slot(k), slot(k)));
-      // A reload after Tom has given Sally his flower: she still has it.
-      const gave = SCRIPT[s.day - 1].queue.findIndex(t => t.note === 'gives-flower-to-sally');
-      const sally = people.find(p => p.v === SALLY);
-      if (gave >= 0 && s.served > gave && sally) {
-        const flower = s.flowers.find(f => f.pickedDay === s.day && f.pickedSlot === gave);
-        if (flower) sally.held = flower.type;
+      // A reload after a flower was passed on in the queue: whoever it went to and is still waiting has it.
+      for (let place = 0; place < s.served; place++) {
+        const to = passesTo(s.day, place), holder = to === null ? undefined : waiting(to);
+        const flower = s.flowers.find(f => f.pickedDay === s.day && f.pickedSlot === place);
+        if (holder && flower) holder.held = flower.type;
       }
       void serveAll(run);
     },
