@@ -13,7 +13,7 @@
  * pixel flower, shown unsmoothed at a whole-number scale so it still looks
  * deliberate.
  */
-import { BOOK_LINE_MS } from '../config';
+import { BOOK_LINE_MS, PRESSED_TILT } from '../config';
 import { imageSize, type Art } from '../art/loader';
 import { FLOWER_NAMES, BOTANICAL_NAMES } from '../content/names';
 import { rng } from '../rng';
@@ -26,7 +26,6 @@ import { sleep } from './sleep';
 const PER_PAGE = 6, PER_SPREAD = 2 * PER_PAGE;
 const LOOK_SEED = 21;                       // the same fading, blur and tilt every time
 const PRESSED_SEED = 22;                    // the same slight turn of each pressed gift every time
-const PRESSED_TILT = 24;                    // degrees: a pressed gift lies turned up to half this either way
 const FIRST_SPREAD_MS = 7500, FLIP_MS = 2300, READ_MS = 6000, LAST_READ_MS = 4500;
 const FLIP = 'transform 2.2s ease-in-out';
 const LAST_LINE = 'There are no more flowers.';

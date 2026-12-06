@@ -4,18 +4,16 @@
  * could stand on, never under the cart or in the way of her walking beside it.
  * Pure.
  */
-import { H, WAVE_FIRST, WAVE_STEP, WAVE_GAP } from '../config';
+import { H, WAVE_FIRST, WAVE_STEP, WAVE_GAP, WAVE_SIDE_MIN, WAVE_SIDE_MAX, WAVE_SIDE_STEP } from '../config';
 import type { TownMap } from './towns';
 import { blocked } from './movement';
-import { CART_W, CART_H, SELLER_H } from './placement';
+import { CART_W, CART_H, SELLER_H, SELLER_W } from './placement';
 
 type Point = { x: number; y: number };
 
-const SELLER_W = 70;                         // her width in the meadow, as placement.ts keeps flowers clear of it
 const PERSON_HALF_W = 30, PERSON_H = 100;    // one of the eight in the meadow, roughly
 const CLEAR_PAD = 6;                         // px more than touching
 const SAMPLE = 4;                            // px between the points of the road tested
-const SIDE_MIN = 20, SIDE_MAX = 240, SIDE_STEP = 8;   // px out from the road's middle tried for a place
 
 /** The cart's road in, from wholly below the bottom edge to its spot; out is the same road backwards. */
 export function cartRoad(m: TownMap): Point[] {
@@ -62,7 +60,7 @@ export function wavingPlaces(m: TownMap): Point[] {
       const at = { x: a.x + ux * back, y: a.y + uy * back };
       if (at.y > H) break;                     // the road below the bottom edge
       for (const side of [1, -1]) {
-        for (let out = SIDE_MIN; out <= SIDE_MAX; out += SIDE_STEP) {
+        for (let out = WAVE_SIDE_MIN; out <= WAVE_SIDE_MAX; out += WAVE_SIDE_STEP) {
           const p = { x: Math.round(at.x - uy * out * side), y: Math.round(at.y + ux * out * side) };
           if (free(p)) { if (places.length < 8) places.push(p); break; }
         }

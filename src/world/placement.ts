@@ -11,7 +11,9 @@ const CART_PAD_SIDES = 40, CART_PAD_TOP = 90;
 export const FLOWER_H = 56, SELLER_H = 108;
 /** How big the cart is drawn in the meadow, its base centre on its point. */
 export const CART_W = 150, CART_H = 135;
-const FLOWER_W = 50, SELLER_W = 70, SELLER_PAD = 10;
+/** How wide she is in the meadow, for keeping things clear of her. */
+export const SELLER_W = 70;
+const FLOWER_W = 50, SELLER_PAD = 10;
 const ANCHOR_SEARCH = 180, ANCHOR_TRIES = 200, FILL_TRIES = 20000;
 
 /**

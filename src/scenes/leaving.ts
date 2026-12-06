@@ -15,7 +15,7 @@
  */
 import {
   DAYS, QUEUE, PEOPLE_FADE, GO_IN_FADE, LEAVE_WAIT, LEAVE_TRAVEL, LEAVE_AFTER,
-  WAVE_HZ, WAVE_BOB, WAVE_LEAN, REST_WALK_SPEED, REST_STAGGER, REST_WAVE_ON,
+  WAVE_HZ, WAVE_BOB, WAVE_LEAN, WAVE_SETTLE, REST_WALK_SPEED, REST_STAGGER, REST_WAVE_ON,
 } from '../config';
 import { colourLevel, isWorn } from '../state/rules';
 import { giftsGiven } from '../story/story';
@@ -35,15 +35,15 @@ import type { Game } from './meadow';
 interface Waver { person: PersonId; x: number; y: number; route: Point[]; walked: number; out: number }
 
 type Mode =
-  | { kind: 'leave'; t: number; done: () => void }
+  | { kind: 'leave'; t: number; rolling: boolean; done: () => void }
   | { kind: 'arrive'; t: number; done: () => void }
   | { kind: 'still' };
 
-const DONE_WAVING = 1;   // seconds a wave takes to settle into standing
-
 export function createLeaving(game: Game): Scene & {
-  /** The leaving shot of the town just played; `done` once the road is empty. */
+  /** The leaving shot of the town just played, held at its first moment until `roll`; `done` once the road is empty. */
   play(done: () => void): void;
+  /** The leaving shot's clock starts: call once the scene is fully in view. */
+  roll(): void;
   /** The final rest: with `done`, the cart rolls in and `done` is called once she has stopped; without, the picture as it stays. */
   rest(done?: () => void): void;
 } {
@@ -55,6 +55,7 @@ export function createLeaving(game: Game): Scene & {
   let dir: Dir = 'front', moving = false, walking = 0, clock = 0;
   let wavers: Waver[] = [];
   let waveUntil = Infinity;   // by `clock`: when the waving settles (the rest), or never (the leaving shot)
+  let parked = false;         // the rest: she has stopped; the waving settles once all eight are in place too
   let cursorSet = false;
 
   /** Everyone at their place by the road. */
@@ -79,7 +80,7 @@ export function createLeaving(game: Game): Scene & {
   };
 
   const updateLeave = (m: Extract<Mode, { kind: 'leave' }>, dt: number) => {
-    m.t += dt;
+    if (m.rolling) m.t += dt;
     const town = map(), route = arrivalRoute(town), beside = besideCart(town);
     const u = Math.min(1, Math.max(0, (m.t - LEAVE_WAIT) / LEAVE_TRAVEL)), eased = Math.pow(u, 1.8);   // slow to start, then away
     const { at } = along(route.points, (1 - eased) * route.length);
@@ -97,7 +98,7 @@ export function createLeaving(game: Game): Scene & {
     if (m.t >= ARRIVAL_TOTAL) {
       const done = m.done;
       mode = { kind: 'still' };
-      waveUntil = clock + REST_WAVE_ON;
+      parked = true;
       done();
     }
   };
@@ -119,7 +120,7 @@ export function createLeaving(game: Game): Scene & {
   /** How far into a wave someone is: lifted px and lean radians, both settling to nothing once the waving stops. */
   const wave = (w: Waver) => {
     if (w.route.length || w.out < 0) return { bob: 0, lean: 0 };
-    const k = Math.min(1, Math.max(0, (waveUntil - clock) / DONE_WAVING));
+    const k = Math.min(1, Math.max(0, (waveUntil - clock) / WAVE_SETTLE));
     const s = Math.sin(clock * 2 * Math.PI * WAVE_HZ + w.person * 1.3);
     return { bob: Math.max(0, s) * WAVE_BOB * k, lean: s * WAVE_LEAN * k };
   };
@@ -133,6 +134,8 @@ export function createLeaving(game: Game): Scene & {
       if (mode.kind === 'leave') updateLeave(mode, dt);
       else if (mode.kind === 'arrive') updateArrive(mode, dt);
       updateWavers(dt);
+      // All eight wave together for a while once she has stopped and the last of them has reached their place.
+      if (parked && waveUntil === Infinity && wavers.every(w => w.out >= 0 && !w.route.length)) waveUntil = clock + REST_WAVE_ON;
       walking = moving ? walking + dt : 0;
     },
 
@@ -165,8 +168,12 @@ export function createLeaving(game: Game): Scene & {
       cart = { ...m.cartSpot, id: 'cart-closed' };
       her.x = m.start.x; her.y = m.start.y; dir = 'front'; walking = 0;
       wavers = standing();
-      waveUntil = Infinity;
-      mode = { kind: 'leave', t: 0, done };
+      waveUntil = Infinity; parked = false;
+      mode = { kind: 'leave', t: 0, rolling: false, done };
+    },
+
+    roll() {
+      if (mode.kind === 'leave') mode.rolling = true;
     },
 
     rest(done) {
@@ -175,7 +182,7 @@ export function createLeaving(game: Game): Scene & {
       dir = 'front'; walking = 0;
       if (done) {
         wavers = atDoors();
-        waveUntil = Infinity;
+        waveUntil = Infinity; parked = false;
         mode = { kind: 'arrive', t: 0, done };
         updateArrive(mode, 0);
         return;
@@ -183,7 +190,7 @@ export function createLeaving(game: Game): Scene & {
       cart = { ...m.cartSpot, id: 'cart-open' };
       her.x = m.start.x; her.y = m.start.y;
       wavers = standing();
-      waveUntil = -Infinity;
+      waveUntil = -Infinity; parked = true;
       mode = { kind: 'still' };
     },
   };

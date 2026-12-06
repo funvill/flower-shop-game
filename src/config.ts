@@ -32,10 +32,13 @@ export const NEAR_BUBBLE = 150;       // a bubble said only when the seller is t
 export const BUBBLE_WRAP = 22;        // characters a row in a speech bubble
 // How a town ends (src/ui/book.ts, src/scenes/leaving.ts, src/world/farewell.ts).
 export const BOOK_LINE_MS = 7000;     // the book's last spread, "There are no more flowers.", before it closes
+export const PRESSED_TILT = 24;       // degrees: a treasured thing pressed in the book lies turned up to half this either way
 export const LEAVE_WAIT = 1.5, LEAVE_TRAVEL = 9, LEAVE_AFTER = 2;   // seconds: the eight wave, the cart rolls out, the road stays empty before the dusk
 export const WAVE_HZ = 1.2, WAVE_BOB = 5, WAVE_LEAN = 0.14;         // a wave: bobs a second, px up at the top, radians of lean either way
+export const WAVE_SETTLE = 1;         // seconds a wave takes to settle into standing once the waving stops
+export const WAVE_SIDE_MIN = 20, WAVE_SIDE_MAX = 240, WAVE_SIDE_STEP = 8;   // px out from the road's middle tried for a waving place
 export const WAVE_FIRST = 70, WAVE_STEP = 75;   // px back along the road from the cart's spot to the first place tried, then between places
 export const WAVE_GAP = 40;           // no two of the eight wave from closer than this
 export const REST_WALK_SPEED = 70;    // px a second: the eight coming out of their doors at the very end
 export const REST_STAGGER = 0.7;      // seconds between one of them coming out and the next
-export const REST_WAVE_ON = 3;        // seconds they keep waving once she has stopped, before the picture stays
+export const REST_WAVE_ON = 3;        // seconds they keep waving once she has stopped and all eight are in place, before the picture stays

@@ -153,6 +153,7 @@ async function start(canvas: HTMLCanvasElement) {
     scene = leaving;
     const gone = new Promise<void>(done => leaving.play(done));
     await dusk(false);
+    leaving.roll();                          // the cart waits, closed, until the town is fully in view
     await gone;
     await dusk(true);
     await moveOn();
