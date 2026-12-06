@@ -143,7 +143,7 @@ const ARRIVAL_PATH: [number, number][] = [
  * All keep clear of the cart's road in (the lower path and the stem), so nobody is ever under the rolling cart.
  */
 const STROLL_ROUTES: [number, number][][] = [
-  [[334, 240], [334, 268], [700, 268], [709, 240]],                         // red door, along the path to the blue door
+  [[334, 240], [334, 268], [700, 268], [679, 240]],                         // red door, along the path to beside the blue door (left of the next route's end, so two never stand together)
   [[709, 240], [709, 266], [1110, 266], [1110, 240]],                       // blue door to yellow door
   [[100, 238], [200, 268], [372, 340], [372, 470]],                         // beside the far left tree, to the pond
   [[1140, 290], [1120, 380], [1150, 480], [1260, 520], [1300, 700]],        // from the end of the path, past the big rock, down the grass

@@ -68,6 +68,7 @@ const ARRIVED = 30, TARGET_TRIES = 80;              // a target this close is re
 const RETARGET_MIN = 7, RETARGET_MAX = 14;          // seconds before it changes its mind anyway (never circles one spot for ever)
 const WANDER = 1.1, STEER_FLUTTER_X = 7, STEER_FLUTTER_Y = 4;
 const OFF_EDGE = 60;                                // px past the side of the screen where a leaving butterfly is gone
+const SCAN_STEP = 40;                               // px between the points of the last-resort search for open ground
 
 /**
  * `count` butterflies over `area` that stay out of the circles `avoid` returns (read every frame).
@@ -84,11 +85,20 @@ function createSteeringButterflies(count: number, seed: number, area: Area, avoi
     for (let i = 1; i <= n; i++) if (inside(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, circles)) return false;
     return true;
   };
-  /** A spot of open ground in the area, one it can fly straight to from `from` if there is one; null when there is no open ground to be found. */
+  /** A spot of open ground in the area, one it can fly straight to from `from` if there is one; null only when there is no open ground at all. */
   const openSpot = (circles: ReturnType<Avoid>, from?: { x: number; y: number }) => {
     let fallback: { x: number; y: number } | null = null;
     for (let i = 0; i < TARGET_TRIES; i++) {
       const p = { x: between(area.x0, area.x1), y: between(area.y0, area.y1) };
+      if (inside(p.x, p.y, circles)) continue;
+      if (!from || clearLine(from, p, circles)) return p;
+      fallback ??= p;
+    }
+    if (fallback) return fallback;
+    // Random tries can miss a small patch: before it gives up and leaves, a sweep of the whole area, edges included.
+    const nx = Math.ceil((area.x1 - area.x0) / SCAN_STEP), ny = Math.ceil((area.y1 - area.y0) / SCAN_STEP);
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
+      const p = { x: area.x0 + (area.x1 - area.x0) * i / nx, y: area.y0 + (area.y1 - area.y0) * j / ny };
       if (inside(p.x, p.y, circles)) continue;
       if (!from || clearLine(from, p, circles)) return p;
       fallback ??= p;
@@ -214,7 +224,7 @@ function createStrollingCat(): Wildlife {
 
 type Play =
   | { kind: 'chase'; t: number; delay: number; ahead: boolean }   // t: seconds since the runner set off; ahead: it has pulled clear
-  | { kind: 'tumble'; t: number; mid: number; low: number } // low: the cat that rolls to the left
+  | { kind: 'tumble'; t: number; mid: number; low: number; from: [number, number] } // low: the cat that rolls to the left; from: where low and high started
   | { kind: 'rest'; left: number };
 
 /** Two cats taking turns: the runner sets off, the chaser follows, they close, tumble, sit a second or two, and the other one runs. */
@@ -250,12 +260,13 @@ function createPlayingCats(): Wildlife {
         if (chasing(play)) { c.x = clamp(c.x + dir * CHASE_SPEED * dt); c.runT += dt; }
         if (chasing(play) && (r.x - c.x) * dir <= CATCH_GAP) {
           const low = r.x < c.x ? runner : 1 - runner;
-          play = { kind: 'tumble', t: 0, mid: clamp((r.x + c.x) / 2), low };
+          play = { kind: 'tumble', t: 0, mid: clamp((r.x + c.x) / 2), low, from: [cats[low].x, cats[1 - low].x] };
         }
       } else if (play.kind === 'tumble') {
         play.t = Math.min(TUMBLE_SECONDS, play.t + dt);
         const k = play.t / TUMBLE_SECONDS, lo = cats[play.low], hi = cats[1 - play.low];
-        lo.x = play.mid - k * APART / 2; hi.x = play.mid + k * APART / 2;
+        // Each eases from where it was to its side of the tumble, so neither jumps.
+        lo.x = play.from[0] + (play.mid - APART / 2 - play.from[0]) * k; hi.x = play.from[1] + (play.mid + APART / 2 - play.from[1]) * k;
         if (k >= 0.5) { lo.facing = 1; hi.facing = -1; }   // halfway through they turn to face each other
         if (play.t >= TUMBLE_SECONDS) play = { kind: 'rest', left: between(REST_MIN, REST_MAX) };
       } else if ((play.left -= dt) <= 0) {

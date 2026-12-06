@@ -192,7 +192,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     const breath = Math.sin(2 * Math.PI * t / BREATH_PERIOD[p.v] + p.breathPhase) * BREATH * life;
     let shift = 0, lift = 0, lean = 0;
     if (extra > 0 && !p.walking && p.happy <= 0) {
-      shift = Math.sin(2 * Math.PI * t * rate / SHIFT_PERIOD[p.v] + p.shiftPhase) * SHIFT_PX * extra;
+      // No weight shift while the sad face rises; a hop already in the air lands (no new one starts: updatePerson's `still`).
+      if (p.sad <= 0) shift = Math.sin(2 * Math.PI * t * rate / SHIFT_PERIOD[p.v] + p.shiftPhase) * SHIFT_PX * extra;
       if (p.fidget?.kind === 'hop') lift = Math.sin(Math.PI * p.fidget.t / HOP_SECONDS) * HOP_PX * extra;
       else if (p.fidget?.kind === 'toe') lift = Math.abs(Math.sin(2 * Math.PI * p.fidget.t / TOE_SECONDS)) * TOE_PX * extra;
       else if (p.fidget?.kind === 'lean') lean = Math.sin(Math.PI * p.fidget.t / LEAN_SECONDS) * LEAN_PX * extra * p.fidget.side;
