@@ -16,7 +16,7 @@ import { besideCart, wavingPlaces } from '../world/farewell';
 import type { Patch } from '../render/fade';
 import type { Scene } from '../render/loop';
 import {
-  along, arrivalRoute, createGround, drawCart, drawPerson, drawSeller, facing, ownedProps, patchesOf, type Dir, type Item, type Point,
+  along, arrivalRoute, createGround, drawCart, drawPerson, drawSeller, facing, ownedProps, townLife, patchesOf, type Dir, type Item, type Point,
 } from '../render/meadow';
 import type { Game } from './meadow';
 import { tickLayers } from '../audio/layers';
@@ -89,7 +89,7 @@ export function createLeaving(game: Game): Scene & {
       const s = game.state, m = map(), amount = 1 - colourLevel(s), ps = patches();
       ground.compose(s, m, amount, ps);
       ctx.drawImage(ground.canvas, 0, 0);
-      const items: Item[] = [...ownedProps(ctx, game.art, m, amount, ps)];
+      const items: Item[] = [...ownedProps(ctx, game.art, m, amount, ps), ...townLife(ctx, m, s, amount, ps, clock)];
       // The cart carries every gift of the town just played.
       const gifts = giftsGiven(DAYS, QUEUE);
       items.push({ y: cart.y, draw: () => drawCart(ctx, game.art, cart, gifts) });

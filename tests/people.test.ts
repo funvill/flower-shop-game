@@ -4,9 +4,9 @@ import { placeFlowers } from '../src/world/placement';
 import { blocked } from '../src/world/movement';
 import { rng, shuffle } from '../src/rng';
 import { outToday, hasTreasure, bubblesFor } from '../src/story/story';
-import { CAST, type PersonId } from '../src/story/script';
+import { CAST, STROLLERS, type PersonId } from '../src/story/script';
 import { standFor } from '../src/world/posts';
-import { DAYS, FLOWER_SEED, GREY_AVOID_RADIUS, LUCY_FLOWER, NEAR_BUBBLE, PERSON_SPEED } from '../src/config';
+import { DAYS, FLOWER_SEED, GREY_AVOID_RADIUS, LUCY_FLOWER, NEAR_BUBBLE, PERSON_SPEED, STROLL_RADIUS } from '../src/config';
 
 const FAR = { x: -1000, y: -1000 };
 const ids = (p: ReturnType<typeof createPeople>) => p.list().map(v => v.person).sort();
@@ -165,4 +165,53 @@ test('the same arguments give the same morning', () => {
   const a = createPeople(1, 0, townMap(1), 77), b = createPeople(1, 0, townMap(1), 77);
   for (let i = 0; i < 300; i++) { a.update(0.1, [], FAR); b.update(0.1, [], FAR); }
   expect(a.list()).toEqual(b.list());
+});
+
+test('only one exchange shows at a time across the whole town, on every day', () => {
+  for (let day = 1; day < DAYS; day++) {
+    const people = createPeople(day, 0, townMap(0), day + 20), lines = bubblesFor(day);
+    for (let i = 0; i < 1500; i++) {
+      people.update(0.1, [], FAR);
+      const showing = people.list().filter(v => v.bubble);
+      expect(showing.length, `day ${day}`).toBeLessThanOrEqual(1);
+      for (const v of showing) expect(lines.some(b => b.person === v.person && b.line === v.bubble)).toBe(true);
+    }
+  }
+});
+
+test('someone she walks up to speaks at once, cutting short whatever was showing, which is said again later', () => {
+  const near = bubblesFor(1).find(b => b.near)!, post = townMap(0).posts.find(p => p.person === near.person)!;
+  const people = createPeople(1, 0, townMap(0), 5), showing = () => people.list().filter(v => v.bubble);
+  let i = 0;
+  while (showing().length === 0 && i++ < 600) people.update(0.1, [], FAR);
+  const cut = showing()[0];
+  expect(cut).toBeDefined();
+  people.update(0.1, [], { x: post.x + 10, y: post.y });
+  expect(showing().map(v => v.bubble)).toEqual([near.line]);
+  let again = false;
+  for (let k = 0; k < 600 && !again; k++) { people.update(0.1, [], FAR); again = showing().some(v => v.bubble === cut.bubble); }
+  expect(again).toBe(true);
+});
+
+test('the strollers wander a little way from their place and come back; the others stay where they are', () => {
+  const m = townMap(0), people = createPeople(1, 0, m, 8);
+  const far = new Map<number, number>(), home = new Map<number, number>();
+  for (let i = 0; i < 3000; i++) {
+    people.update(0.1, [], FAR);
+    for (const v of people.list()) {
+      const post = m.posts.find(p => p.person === v.person)!, d = Math.hypot(v.x - post.x, v.y - post.y);
+      far.set(v.person, Math.max(far.get(v.person) ?? 0, d));
+      if (i > 100 && d < 1) home.set(v.person, (home.get(v.person) ?? 0) + 1);
+      expect(blocked(v.x, v.y, m)).toBe(false);
+    }
+  }
+  const out = outToday(1).filter(id => STROLLERS.includes(id));
+  expect(out.length).toBeGreaterThan(0);
+  for (const id of outToday(1)) {
+    if (STROLLERS.includes(id)) {
+      expect(far.get(id)!, CAST[id].name).toBeGreaterThan(15);
+      expect(far.get(id)!, CAST[id].name).toBeLessThanOrEqual(STROLL_RADIUS + 1);
+      expect(home.get(id) ?? 0, CAST[id].name).toBeGreaterThan(0);
+    } else expect(far.get(id)!, CAST[id].name).toBe(0);
+  }
 });

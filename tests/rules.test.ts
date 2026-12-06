@@ -1,6 +1,6 @@
 import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catCount, grassSway, kindLeft, liveliness, ambientVolume, bloomed, canPick } from '../src/state/rules';
-import { LUCY_FLOWER, LUCY_BLOOM_DAY } from '../src/config';
-const state = (day: number, pickedDays: (number | null)[]) => ({ version: 4 as const, town: 0, day, phase: 'morning' as const, basket: [], queue: [], served: 0,
+import { DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY, SAVE_VERSION } from '../src/config';
+const state = (day: number, pickedDays: (number | null)[]) => ({ version: SAVE_VERSION as typeof SAVE_VERSION, town: 0, day, phase: 'morning' as const, basket: [], queue: [], served: 0,
   flowers: Array.from({ length: 30 }, (_, i) => ({ id: i, x: i * 40, y: 400, type: 0, pickedDay: pickedDays[i] ?? null, pickedSlot: null })) });
 test('full colour on day 1, even after picking', () => { expect(colourLevel(state(1, [1, 1, 1]))).toBe(1); });
 test('front-loaded fade', () => { expect(colourLevel(state(2, Array(6).fill(1)))).toBeCloseTo(1 - Math.pow(0.2, 0.7), 5); });
@@ -32,9 +32,10 @@ describe('canPick', () => {
     expect(canPick(s, 4)).toBe(true); expect(canPick(s, 29)).toBe(true);
   });
   test('a picked flower cannot be picked again', () => { expect(canPick(state(1, others(3)), 2)).toBe(false); });
-  test('Lucy\'s flower only when every other flower is gone, on any day', () => {
-    for (let day = 1; day <= 5; day++) for (const n of [0, 6, 28]) expect(canPick(state(day, others(n)), LUCY_FLOWER)).toBe(false);   // 0, 6 and 28 others picked
-    expect(canPick(state(5, others(29)), LUCY_FLOWER)).toBe(true);
+  test("Lucy's flower never before the last day, and on the last day in any order", () => {
+    for (let day = 1; day < DAYS; day++) for (const n of [0, 6, 23]) expect(canPick(state(day, others(n)), LUCY_FLOWER)).toBe(false);
+    for (const n of [24, 26, 29]) expect(canPick(state(DAYS, others(n)), LUCY_FLOWER)).toBe(true);
+    expect(canPick(state(1, others(29)), LUCY_FLOWER)).toBe(true);   // and whenever it is the only one left
   });
   test('Lucy\'s flower, once picked, cannot be picked again', () => {
     expect(canPick(state(5, others(29).map((d, i) => (i === LUCY_FLOWER ? 5 : d))), LUCY_FLOWER)).toBe(false);

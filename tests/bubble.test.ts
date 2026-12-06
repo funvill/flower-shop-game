@@ -34,3 +34,24 @@ test('a bubble sits above the head, on screen, and never over the gathered flowe
   expect(lucy.x + lucy.w).toBeLessThanOrEqual(KEEP_OUT.x0);
   expect(lucy.tipX).toBeGreaterThan(lucy.tailX);
 });
+
+test('a bubble is slid off someone it would cover, as little as it takes, its tail still on the speaker', () => {
+  const rows = wrapText('Listen to them. Busy as anything today.');
+  const plain = bubbleBox(rows, 600, 300, measure);
+  // Someone standing up the screen, under the right half of the bubble.
+  const other = { x0: 620, y0: plain.y - 40, x1: 660, y1: plain.y + 60 };
+  const moved = bubbleBox(rows, 600, 300, measure, [other]);
+  expect(moved.x + moved.w).toBeLessThanOrEqual(other.x0);
+  expect(plain.x - moved.x).toBeLessThan(plain.w);
+  expect(moved.y).toBe(plain.y);
+  expect(Math.abs(moved.tipX - 600)).toBeLessThanOrEqual(1);
+  // Nobody under it: it stays where it was.
+  expect(bubbleBox(rows, 600, 300, measure, [{ x0: 900, y0: 0, x1: 950, y1: 768 }])).toEqual(plain);
+  // Hemmed in on both sides it covers as little as it can, stays on screen and still points at the speaker.
+  const tight = bubbleBox(rows, 600, 300, measure, [{ x0: 500, y0: 0, x1: 560, y1: 768 }, { x0: 640, y0: 0, x1: 700, y1: 768 }]);
+  expect(tight.x).toBeGreaterThanOrEqual(0); expect(tight.x + tight.w).toBeLessThanOrEqual(W);
+  expect(Math.abs(tight.tipX - 600)).toBeLessThanOrEqual(30);
+  // Never into the top right corner to get off someone.
+  const corner = bubbleBox(rows, 1100, 100, measure, [{ x0: 1000, y0: 0, x1: 1090, y1: 200 }]);
+  expect(overlaps(corner, KEEP_OUT)).toBe(false);
+});

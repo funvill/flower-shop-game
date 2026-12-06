@@ -2,9 +2,10 @@ import { plates } from '../src/ui/book';
 import { playedUntil } from '../src/state/dev';
 import { placeFlowers } from '../src/world/placement';
 import { townMap } from '../src/world/towns';
-import { reasonOf, receiverOf } from '../src/story/story';
+import { lucySlotOn, queueFor, reasonOf, receiverOf, saleOrder } from '../src/story/story';
 import { CAST, SCRIPT } from '../src/story/script';
-import { DAYS, FLOWER_SEED, PER_DAY, TOTAL } from '../src/config';
+import { DAYS, FLOWER_SEED, LUCY_FLOWER, LUCY_TYPE, PER_DAY, TOTAL } from '../src/config';
+import { GROWER } from '../src/story/script';
 
 const finished = playedUntil(placeFlowers(FLOWER_SEED, townMap(0)), DAYS + 1, 0);
 
@@ -28,8 +29,22 @@ test('the plates follow the picking order, day then slot, each with that flower\
   const shown = plates([...finished.flowers].reverse());   // the order given does not matter
   order.forEach((f, i) => {
     expect(shown[i].type).toBe(f.type);
-    expect(shown[i].reason).toBe(reasonOf(receiverOf(f.pickedDay!, f.pickedSlot!)));
+    const place = saleOrder(f.pickedDay!, lucySlotOn(f.pickedDay!, finished.flowers)).indexOf(f.pickedSlot!);
+    expect(shown[i].reason).toBe(reasonOf(receiverOf(f.pickedDay!, place)));
   });
+});
+
+test("Lucy's own flower is picked on the last day, is sold to Lucy, and its plate carries her reason", () => {
+  const hers = finished.flowers.find(f => f.id === LUCY_FLOWER)!;
+  expect(hers.type).toBe(LUCY_TYPE);
+  expect(hers.pickedDay).toBe(DAYS);
+  expect(queueFor(DAYS).indexOf(GROWER)).toBeLessThan(PER_DAY);          // she is served that day
+  const all = plates(finished.flowers);
+  expect(all.filter(p => p.type === LUCY_TYPE)).toHaveLength(1);
+  expect(all.find(p => p.type === LUCY_TYPE)).toMatchObject({ reason: CAST[GROWER].reason });
+  // Everyone else served that day still gets one flower each: every reason of the day's served six appears once.
+  const lastDay = all.slice(-PER_DAY).map(p => p.reason).sort();
+  expect(lastDay).toEqual(queueFor(DAYS).slice(0, PER_DAY).map(id => CAST[id].reason).sort());
 });
 
 test('unpicked flowers have no plate', () => {

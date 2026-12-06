@@ -97,6 +97,8 @@ Placeholders (a labelled shape of the right size, drawn in code):
 - `gifts.jpg`: `gift-invitation`, `gift-sugar-rose`, `gift-apple`, `gift-mittens`, `gift-painting`, `gift-paper-flower`, `gift-candle`, `gift-seeds`, the eight small gifts on the cart.
 - `props.jpg`: `prop-grave`, `prop-box`, `prop-patch-0`, `prop-patch-1`, `prop-hive`, Sara's grave stone (to carry the one carved word SARA), Mary's window box, Lucy's patch seeded and then bare, and Peter's bee hive (44x50; a labelled "bee hive" placeholder stands in until then, and the cutter's props row in `scripts/cut-sprites.mjs` gains `prop-hive` when the picture is made). The holes where flowers stood and the lit windows are drawn in code and need no art.
 
+Drawn in code until the meadow is repainted (Revision 8; prompts under "Revision 8" in `assets/generated/prompts.md`): the washing line that stands where the first painting has a fence (the fence is covered with grass copied from just above it), the apples on Sara's tree, the frog on its lily pad, and Lucy's sunflower `flower-6` (the daisy recoloured as the art loads, until a `flower-6.png` is in `public/art/`). `decay-fence` is no longer drawn in the meadow: the washing line hangs bare instead.
+
 Interims (an existing image shown instead):
 
 - `street.jpg`: `street` shows `stall` for now, so the old painted market stall shows behind the cart.
@@ -109,7 +111,7 @@ Interims (an existing image shown instead):
 Sound:
 
 - `public/audio/ambient.mp3` is a 45-second birdsong loop that thins out day by day, cut from a public-domain dawn chorus recording on Wikimedia Commons; `public/audio/ambient.txt` beside it records its source and licence. Nobody has yet listened to it in the game. Run `npm run cut` after replacing it so `public/available.json` lists it.
-- The town's sound is in layers that live at places in the meadow and drop out as its life goes (`src/story/sound.ts`). The wind, the far-off bell, John's watch ticking and Peter's bees are made in code; nobody has yet listened to them in the game. Six layers wait on recordings and stay silent until their file is in `public/audio/` and listed in `public/available.json` (run `npm run cut`). Each must be public domain or CC0, approved by the owner before it is downloaded, and have a `.txt` beside it recording its source and licence, as `ambient.txt` does:
+- The town's sound is in layers that live at places in the meadow and drop out as its life goes (`src/story/sound.ts`). The wind, the far-off bell, John's watch ticking and Peter's bees are made in code; nobody has yet listened to them in the game. The frog's croak (day one, at the pond) is made in code too. Six layers wait on recordings; until a layer's file is in `public/audio/` and listed in `public/available.json` (run `npm run cut`) a stand-in made in code plays in its place (`src/audio/layers.ts`, levels in `STAND_IN_LEVEL` in `src/config.ts`), and nobody has yet listened to those either. Each must be public domain or CC0, approved by the owner before it is downloaded, and have a `.txt` beside it recording its source and licence, as `ambient.txt` does:
   - `fiddle.mp3`: Tom practising a simple tune on his fiddle, outdoors, with mistakes; at his doorstep until he gives the fiddle away.
   - `needles.mp3`: knitting needles clicking softly; Mary on her bench until she gives her booties away.
   - `singing.mp3`: a small girl singing to herself, wordless or nearly; Lucy at her patch on days one to three.

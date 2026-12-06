@@ -121,6 +121,24 @@ function flipped(src: Img): HTMLCanvasElement {
   return c;
 }
 
+/**
+ * A daisy recoloured as Lucy's sunflower: its white petals gold, its yellow heart dark brown, its green left alone.
+ * Pixel by pixel, so the outline and shading are kept.
+ */
+function sunflowerCopy(src: Img): HTMLCanvasElement {
+  const [c, g] = canvas(src.width, src.height);
+  g.drawImage(src, 0, 0);
+  const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], gr = d[i + 1], b = d[i + 2], max = Math.max(r, gr, b), min = Math.min(r, gr, b);
+    if (d[i + 3] === 0 || (gr >= r && gr > b && max - min > 30)) continue;          // clear, or stem and leaves
+    if (max - min < 60) { d[i] = r; d[i + 1] = Math.round(gr * 0.78); d[i + 2] = Math.round(b * 0.12); }   // petals: white and its greys to gold
+    else if (r > b + 60 && gr > b + 40) { d[i] = Math.round(r * 0.42); d[i + 1] = Math.round(gr * 0.26); d[i + 2] = Math.round(b * 0.3); }   // the heart
+  }
+  g.putImageData(id, 0, 0);
+  return c;
+}
+
 /** How strongly a tint covers the sprite under it. */
 const TINT_STRENGTH = 0.7;
 
@@ -174,6 +192,10 @@ export async function loadArt(): Promise<Art> {
   const mirrors: AssetDef[] = [];
   for (const def of ASSETS) {
     if (def.mirrorOf && !loaded.has(def.id)) { mirrors.push(def); continue; }   // made below, once its source exists
+    const daisy = def.sunflowerOf && !loaded.has(def.id) ? images.get(def.sunflowerOf) : undefined;
+    if (daisy && !daisy.placeholder) { const img = sunflowerCopy(daisy.img); images.set(def.id, { img, faded: fade(img), placeholder: false }); continue; }
+    const made = def.interim && !loaded.has(def.id) ? images.get(def.interim) : undefined;   // an interim made at load (the sunflower), not a file
+    if (made && !made.placeholder && !loaded.has(def.interim!) && assetDef(def.interim!).sunflowerOf) { images.set(def.id, made); continue; }
     const { use, placeholder: isPh } = resolve(def.id, loaded);
     let img: Img = isPh ? placeholder(def) : files.get(use)!;
     if (!isPh && use !== def.id && def.id.startsWith('villager-worn-')) img = towardsFaded(img, fade(img), WORN_INTERIM_FADE);

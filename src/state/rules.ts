@@ -1,4 +1,4 @@
-import { TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
+import { FROG_DAYS, TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
 import type { GameState } from './game';
 import { BEARING, CAST } from '../story/script';
 
@@ -7,11 +7,16 @@ export function bloomed(day: number): boolean {
   return day >= LUCY_BLOOM_DAY;
 }
 
-/** Whether flower `flowerId` may be picked now: not if it is gone; Lucy's only once every other flower is. */
+/** Whether the frog is on the pond on `day`: the first day (FROG_DAYS) only; its picture and its croak both follow this. */
+export function frogOut(day: number): boolean {
+  return day >= 1 && day <= FROG_DAYS;
+}
+
+/** Whether flower `flowerId` may be picked now: not if it is gone; Lucy's only on the last day (in any order), or once every other flower is gone. */
 export function canPick(s: GameState, flowerId: number): boolean {
   const flower = s.flowers.find(f => f.id === flowerId);
   if (!flower || flower.pickedDay !== null) return false;
-  return flowerId !== LUCY_FLOWER || s.flowers.every(f => f.id === LUCY_FLOWER || f.pickedDay !== null);
+  return flowerId !== LUCY_FLOWER || s.day >= DAYS || s.flowers.every(f => f.id === LUCY_FLOWER || f.pickedDay !== null);
 }
 
 /** Whether any flower of type `type` is still standing (its butterflies stay while one is). */

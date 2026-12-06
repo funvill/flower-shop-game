@@ -868,3 +868,73 @@ this section says who the eight are now and what code came with them.
   the paper flower is made by the schoolchildren, not by Beth.
 - Revision 5 and 6, the length of a line: sixty characters is no longer
   the limit; see above.
+
+
+## Revision 8: the owner's changes of 2026-12-06 (the town alive)
+
+Asked for by the owner in one list; where it disagrees with anything
+above, this wins. The agent's own calls are marked.
+
+### Decided by the owner
+
+- **Names beside the pointer.** While a mouse or pen rests on one of the
+  eight (in the meadow or the queue) or on a flower still standing, its
+  name shows in a small tag beside the pointer (`src/ui/nametag.ts`). A
+  finger shows none.
+- **Lucy's flower is its own kind.** A seventh kind, `flower-6`, "Lucy's
+  sunflower" (`LUCY_TYPE` in `src/config.ts`; the name is the agent's
+  call), of which there is only ever one. Until it has a picture it is
+  the daisy recoloured as the art loads (`src/art/loader.ts`).
+- **On the last day her flower may be picked in any order**, and the
+  cart is sorted so that she gets it back: `saleOrder` in
+  `src/story/story.ts` keeps it for her place in the queue, at the cart
+  and in the book alike. `SAVE_VERSION` is 5.
+- **Everyone who is given a flower says something.** No served turn is a
+  bare nod. Day five's queue is now Peter, Anne, Mary, Rose, Tom (who
+  hands his to Sally), Lucy; Sally and John go without. Lucy is the
+  last one served, so the last flower to leave the cart is the one she
+  grew. The order and the three new lines (Anne, Mary, Rose) are the
+  agent's drafts for the owner to edit in `src/story/script.ts`.
+- **Gifts are shown.** A gift leaves the giver's hand, is held up large
+  over the cart on a cream card for `GIFT_SHOW_HOLD` seconds with its
+  line underneath (the gift's `note` in `GIFTS`, as a sentence), then
+  goes down to its place on the cart. A press lets it go sooner.
+- **Talk in turn.** One exchange shows at a time across the whole town,
+  the one that has waited longest next, `TALK_PAUSE` apart
+  (`src/life/people.ts`). A line said only near her is said the moment
+  she comes close and cuts short whatever was showing, which is said
+  again later (agent's call). A bubble is slid sideways off anyone else
+  it would cover (`bubbleBox` in `src/ui/bubble.ts`).
+- **Some of them stroll.** Anne, John and Sally (`STROLLERS` in
+  `src/story/script.ts`; who is the agent's call) wander a little way
+  from their place and back (`STROLL_*` in `src/config.ts`), never onto
+  grey ground and never while a talk wants them. Lucy, Rose, Tom, Mary
+  and Peter are busy where they stand.
+- **An apple tree.** The tree between the red and blue cottages bears
+  apples (`TownMap.appleTree`, drawn in code into the ground): the tree
+  Sara planted, that John's apple comes from.
+- **A frog on day one.** It sits on a lily pad on the pond
+  (`TownMap.frog`, `src/life/frog.ts`) and croaks, on the first day
+  only (`frogOut`, `FROG_DAYS`).
+- **The grave stone is seen.** It stands up and to the left of its
+  flower (`GRAVE_STONE` in `src/render/meadow.ts`); the flower's own
+  place is unchanged.
+- **The fence is gone.** In its place stands a washing line with the
+  day's washing on it (agent's call; `src/life/washing.ts`), bare once
+  the ground under it has run down. The painted fence is covered with
+  grass copied from beside it until the meadow is repainted. The map
+  still calls the spot `fence`.
+- **More sound.** The six layers that wait on recordings have stand-ins
+  made in code (`src/audio/layers.ts`), and the frog croaks. None of it
+  has been listened to.
+- **Anne looks younger, a schoolteacher.** Art only: a prompt is
+  recorded; her picture is unchanged until the owner makes it.
+
+### What this revision overrides
+
+- Revision 5: Lucy's flower could be picked only once every other
+  flower was gone, and was an ordinary kind; a turn could be a nod with
+  no words for someone given a flower.
+- Revision 7: day five's order at the cart.
+- The words on screen gain two: a name beside the pointer, and the line
+  under a gift held up at the cart.

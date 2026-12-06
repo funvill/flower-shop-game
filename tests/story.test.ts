@@ -3,7 +3,7 @@ import scriptMarkdown from '../docs/01.script.md?raw';
 import { DAYS, PER_DAY, QUEUE } from '../src/config';
 import { CAST, GIFTS, SCRIPT, type PersonId, type Turn } from '../src/story/script';
 import { renderScript, SCRIPT_END, SCRIPT_START } from '../src/story/render';
-import {
+import { giftCaption,
   bubblesFor, giftsGiven, hasTreasure, holdsOutEmptyHands, hush, outToday, passesTo, passTarget, queueFor, reasonOf, receiverOf, turnFor,
 } from '../src/story/story';
 
@@ -135,6 +135,16 @@ describe('the story as data', () => {
     expect(new Set(giftIds).size).toBe(giftIds.length);
     for (const { turn } of everyTurn()) if (turn.gift !== null) expect(giftIds).toContain(turn.gift);
     for (const p of CAST) expect(giftIds).toContain(p.treasure);
+  });
+
+  it('has a short line to show under every gift held up at the cart: a sentence, no numbers, no blame', () => {
+    for (const g of GIFTS) {
+      const c = giftCaption(g.id);
+      expect(c, g.id).toMatch(/^[A-Z].*[a-z]\.$/);
+      expect(c.length, c).toBeLessThanOrEqual(70);
+      expect(c, c).not.toMatch(/\d|you|!/i);
+    }
+    expect(() => giftCaption('nothing')).toThrow(RangeError);
   });
 
   it('matches docs/01.script.md between the markers', () => {

@@ -1,6 +1,6 @@
 import { PER_DAY, DAYS, SAVE_VERSION } from '../config';
 import { TOWNS } from '../world/towns';
-import { queueFor } from '../story/story';
+import { lucySlotOn, queueFor, saleOrder } from '../story/story';
 import { canPick } from './rules';
 
 export type Phase = 'arrival' | 'morning' | 'return' | 'afternoon' | 'evening' | 'lastMorning' | 'ended' | 'leaving';
@@ -38,7 +38,10 @@ export function pick(s: GameState, flowerId: number): GameState {
 /** The shop opens: today's eight queue in the script's order. */
 export function openShop(s: GameState): GameState {
   if (s.phase !== 'return') return s;
-  return { ...s, phase: 'afternoon', queue: queueFor(s.day), served: 0 };
+  // The shelf, in the order the flowers will be sold: as picked, but Lucy's own flower waits for her turn.
+  const order = saleOrder(s.day, lucySlotOn(s.day, s.flowers));
+  const basket = s.basket.length === order.length ? order.map(slot => s.basket[slot]) : s.basket;
+  return { ...s, phase: 'afternoon', basket, queue: queueFor(s.day), served: 0 };
 }
 
 export function serveNext(s: GameState): { state: GameState; villager: number | null; flowerType: number | null } {

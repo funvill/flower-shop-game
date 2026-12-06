@@ -1,5 +1,5 @@
 import { save, restore, reset, rehydrate } from '../src/state/save';
-import { SAVE_KEY, DAYS, PER_DAY, QUEUE } from '../src/config';
+import { SAVE_KEY, SAVE_VERSION, LUCY_TYPE, DAYS, PER_DAY, QUEUE } from '../src/config';
 import { TOWNS } from '../src/world/towns';
 import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown } from '../src/state/game';
 import { queueFor } from '../src/story/story';
@@ -9,7 +9,7 @@ const mem = () => { const m = new Map<string, string>(); return { getItem: (k: s
 const flowers = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));
 /** The lowest-id pickable flower, one at a time, until the basket is full. */
 const pickDay = (s: GameState) => { for (let i = 0; i < PER_DAY; i++) { const f = s.flowers.find(x => canPick(s, x.id)); if (f) s = pick(s, f.id); } return s; };
-test('the save key is version 4', () => { expect(SAVE_KEY).toBe('flower-shop-save-v4'); });
+test('the save key carries the save version', () => { expect(SAVE_KEY).toBe(`flower-shop-save-v${SAVE_VERSION}`); });
 test('round trip mid-morning keeps the picked flowers and the basket', () => {
   const st = mem(); let s = arrive(newGame(flowers())); s = pick(pick(s, 4), 9); save(s, st); expect(restore(st)).toEqual(s);
 });
@@ -74,7 +74,7 @@ describe('a saved game that does not fit the rules gives null', () => {
   test('a basket of more than six, or of flower types that do not exist', () => {
     const s = base();
     rejects({ ...s, basket: [0, 1, 2, 3, 4, 5, 0] });
-    rejects({ ...s, basket: [0, 6] });
+    rejects({ ...s, basket: [0, LUCY_TYPE + 1] });
     rejects({ ...s, basket: [0, -1] });
     rejects({ ...s, basket: [0, 1.5] });
     rejects({ ...s, basket: ['0'] });

@@ -12,6 +12,7 @@ export interface AssetDef {
   label: string;         // short words shown on a placeholder
   interim?: string;      // id of an existing asset to show until this one exists
   mirrorOf?: string;     // id of an asset this one is the left-right mirror image of, made at load (no file)
+  sunflowerOf?: string;  // id of a daisy picture this one is recoloured from at load, until its own file exists
 }
 
 const bg = (id: string, label: string, interim?: string): AssetDef => ({ id, kind: 'background', w: 1376, h: 768, label, interim });
@@ -42,6 +43,8 @@ export const ASSETS: AssetDef[] = [
   ...VILLAGER_SIZE.map(([w, h], i) => sprite(`villager-${i}`, w, h, `villager ${i}`)),
   ...DIRS.map(d => sprite(`seller-${d}`, SELLER_W[d], 250, `seller ${d}`)),
   ...FLOWER_W.map((w, i) => sprite(`flower-${i}`, w, 130, FLOWER_NAMES[i])),
+  // The one flower Lucy grows (LUCY_TYPE): until its own picture exists, the daisy with golden petals and a dark heart.
+  { ...sprite('flower-6', FLOWER_W[0], 130, 'sunflower'), sunflowerOf: 'flower-0' },
 
   // To generate, in the spec's priority order (see assets/generated/prompts.md).
   ...DECAY.map(([k, w, h, label]) => sprite(`decay-${k}`, w, h, label)),
@@ -73,6 +76,7 @@ export const ASSETS: AssetDef[] = [
 
   // The book's botanical plates, one per flower, cut from one 3 by 2 sheet; until then the pixel flowers.
   ...FLOWER_NAMES.map((name, i) => sprite(`plate-${i}`, PLATE_W, PLATE_H, `${name} plate`, `flower-${i}`)),
+  sprite('plate-6', PLATE_W, PLATE_H, 'sunflower plate', 'flower-6'),
 
   // The other towns' meadows: the second is the first mirrored; the third waits for its own picture.
   { ...bg('meadow-b', 'meadow mirrored'), mirrorOf: 'meadow' },

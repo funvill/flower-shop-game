@@ -19,18 +19,20 @@ import type { Rect } from '../world/meadow';
 import { townMap } from '../world/towns';
 import { step, FEET_HALF_WIDTH, FEET_DEPTH } from '../world/movement';
 import { findPath, besideFlower } from '../world/path';
-import { FLOWER_H } from '../world/placement';
+import { FLOWER_H, SELLER_H } from '../world/placement';
 import type { Art } from '../art/loader';
 import type { Patch } from '../render/fade';
 import { toGame, type Scene } from '../render/loop';
 import {
   WALK_FPS, arrivalPose, createGround, drawCart as drawMeadowCart, drawPerson as drawFigure, drawSeller as drawHer,
-  drawTreasureAt, facing, handOf, ownedProps, patchesOf, personSize, scaledTo, type Dir, type Item, type Point,
+  drawTreasureAt, facing, handOf, ownedProps, townLife, patchesOf, personSize, scaledTo, type Dir, type Item, type Point,
 } from '../render/meadow';
 import { createButterflies, type Wildlife } from '../life/wildlife';
 import { createPeople, type Villager } from '../life/people';
 import { greyCores } from '../world/posts';
-import { drawBubble } from '../ui/bubble';
+import { drawBubble, type Rect as Box } from '../ui/bubble';
+import { drawNameTag } from '../ui/nametag';
+import { FLOWER_NAMES } from '../content/names';
 import { pluck } from '../audio/sound';
 import { tickLayers } from '../audio/layers';
 import { levelsFor, beeFlowers } from '../story/sound';
@@ -95,6 +97,22 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   const stays = (type: number) => kindLeft(game.state, type) && !hush(game.state);
   let wildKey = '', butterflies: Wildlife = createButterflies(0, 0);
   let people = createPeople(0, 0, map(), 0);
+  // Who each showing bubble keeps off, fixed as it appears so it does not shift about while it is read.
+  const bubbleAvoid = new Map<number, { text: string; avoid: Box[] }>();
+  const bodyBox = (x: number, y: number, w: number, h: number): Box => ({ x0: x - w / 2, y0: y - h, x1: x + w / 2, y1: y });
+  const drawBubbles = (ctx: CanvasRenderingContext2D, folk: Villager[]) => {
+    for (const [person, b] of bubbleAvoid) if (folk.find(p => p.person === person)?.bubble !== b.text) bubbleAvoid.delete(person);
+    for (const p of folk) {
+      if (!p.bubble) continue;
+      let b = bubbleAvoid.get(p.person);
+      if (!b) {
+        const others = folk.filter(o => o !== p).map(o => { const { w, h } = personSize(o.person); return bodyBox(o.x, o.y, w, h); });
+        b = { text: p.bubble, avoid: [...others, bodyBox(pos.x, pos.y, SELLER_H * 0.5, SELLER_H)] };
+        bubbleAvoid.set(p.person, b);
+      }
+      drawBubble(ctx, p.bubble, p.x, p.y - personSize(p.person).h + 4, p.alpha, b.avoid);
+    }
+  };
   // Lucy's kite: she flies it away from her own door, so it never crosses her cottage.
   const kiteHand = (-handOf({ person: KITE_OWNER, x: 0, y: 0, flip: false, alpha: 1 }).y);
   let kite = createKite(0, kiteHand);
@@ -185,10 +203,22 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   const bindPointer = (canvas: HTMLCanvasElement) => {
     boundCanvas = canvas;
-    canvas.addEventListener('pointermove', e => { hover = toGame(canvas, e.clientX, e.clientY); });
+    // A finger has nothing to hover with: only a mouse or a pen shows names and the pointing hand.
+    canvas.addEventListener('pointermove', e => { hover = e.pointerType === 'touch' ? null : toGame(canvas, e.clientX, e.clientY); });
     canvas.addEventListener('pointerleave', () => { hover = null; });
   };
 
+  /** The name of whoever, or whatever flower, the pointer rests on: the one nearest the front; a person before a flower. */
+  const hoverName = (folk: Villager[]): string | null => {
+    if (!hover || mode.kind === 'arrival') return null;
+    const { x, y } = hover;
+    const over = folk.filter(p => { const { w, h } = personSize(p.person); return p.alpha > 0.5 && Math.abs(x - p.x) <= w / 2 && y <= p.y && y >= p.y - h; }).sort((a, b) => b.y - a.y)[0];
+    if (over) return CAST[over.person].name;
+    const s = game.state;
+    const flower = s.flowers.filter(f => f.pickedDay === null && (f.id !== LUCY_FLOWER || bloomed(s.day)) && Math.abs(f.x - x) < HIT_HALF_WIDTH && y > f.y - HIT_ABOVE && y < f.y + HIT_BELOW)
+      .sort((a, b) => Math.hypot(a.x - x, a.y - HIT_ABOVE / 2 - y) - Math.hypot(b.x - x, b.y - HIT_ABOVE / 2 - y))[0];
+    return flower ? FLOWER_NAMES[flower.type] : null;
+  };
   const setCursor = (canvas: HTMLCanvasElement) => {
     const want = interactive() && hover && flowerAt(hover.x, hover.y) ? 'pointer' : 'default';
     if (want !== cursor) { cursor = want; canvas.style.cursor = want; }
@@ -382,7 +412,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
         if (f.pickedDay !== null || (f.id === LUCY_FLOWER && !bloomed(s.day))) continue;   // before it blooms, her patch shows only seeds
         items.push({ y: f.y, draw: () => drawFlower(ctx, f, t) });
       }
-      items.push(...ownedProps(ctx, game.art, map(), amount, ps));
+      items.push(...ownedProps(ctx, game.art, map(), amount, ps), ...townLife(ctx, map(), s, amount, ps, t));
       items.push({ y: cart.y, draw: () => drawCart(ctx) });
       items.push({ y: pos.y, draw: () => drawSeller(ctx) });
       const faded = amount * PEOPLE_FADE, folk = people.list();
@@ -391,8 +421,10 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       butterflies.draw(ctx, game.art);
       drawBees(ctx, map().hive, beeFlowers(s, map()), t);
       drawKite(ctx, folk);
-      if (mode.kind !== 'arrival') for (const p of folk) if (p.bubble) drawBubble(ctx, p.bubble, p.x, p.y - personSize(p.person).h + 4, p.alpha);
+      if (mode.kind !== 'arrival') drawBubbles(ctx, folk);
       drawGathered(ctx);
+      const named = hoverName(folk);
+      if (named && hover) drawNameTag(ctx, named, hover.x, hover.y);
       if (DEBUG) drawDebug(ctx);
       setCursor(ctx.canvas);
     },

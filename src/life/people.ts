@@ -1,17 +1,18 @@
 /**
  * The eight in the meadow on a morning: whoever is out today stands at their
- * post with their treasured thing, and the pairs talk in turn in speech
- * bubbles the player only overhears. When the grey reaches someone they walk
+ * post with their treasured thing, a few strolling a little way round it, and
+ * they talk one exchange at a time across the whole town, in speech bubbles
+ * the player only overhears; someone she walks up to speaks at once. When the grey reaches someone they walk
  * slowly back towards their door to clear ground; with none left on that way
  * they go indoors, fading out gently once they are near the door. Pure: the scene draws them.
  */
-import { DAYS, PERSON_SPEED, GO_IN_FADE, TALK_GAP_MIN, TALK_GAP_MAX, BUBBLE_READ, BUBBLE_READ_PER_CHAR, BUBBLE_BEAT, NEAR_BUBBLE } from '../config';
+import { DAYS, PERSON_SPEED, GO_IN_FADE, TALK_GAP_MIN, TALK_GAP_MAX, TALK_PAUSE, BUBBLE_READ, BUBBLE_READ_PER_CHAR, BUBBLE_BEAT, NEAR_BUBBLE, STROLL_RADIUS, STROLL_REST_MIN, STROLL_REST_MAX } from '../config';
 import { rng } from '../rng';
 import { outToday, bubblesFor, hasTreasure } from '../story/story';
-import { CAST, type Bubble, type PersonId } from '../story/script';
+import { CAST, STROLLERS, type Bubble, type PersonId } from '../story/script';
 import type { Post } from '../world/meadow';
 import type { TownMap } from '../world/towns';
-import { standFor, type Core } from '../world/posts';
+import { standFor, clear, type Core } from '../world/posts';
 import { findPath } from '../world/path';
 import { step } from '../world/movement';
 
@@ -27,6 +28,8 @@ interface Walker {
   person: PersonId; post: Post; x: number; y: number; flip: boolean;
   route: Point[]; goal: Point | null; stuck: number; walking: boolean;
   goingIn: boolean; gone: boolean; alpha: number;
+  /** A stroller's spot away from their place, while they are out at it; the seconds until they next set off. */
+  spot: Point | null; rest: number;
 }
 
 /** A pair's exchange (or one person's line) and where it is: `at` is the line showing, -1 between exchanges. */
@@ -34,6 +37,8 @@ interface Talk { who: PersonId[]; lines: Bubble[]; near: boolean; wait: number; 
 
 const STUCK_SECONDS = 0.6, STUCK_SHARE = 0.3;   // a waypoint they make almost no headway towards for this long is given up
 const ARRIVED = 0.5;                             // px
+const STROLL_TRIES = 6;                          // spots tried for a stroll before waiting for the next
+const STROLL_DETOUR = 2;                         // a spot whose way there is longer than this many times the straight line is passed over
 
 const readSeconds = (b: Bubble) => BUBBLE_READ + BUBBLE_READ_PER_CHAR * b.line.length;
 
@@ -47,7 +52,7 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
 
   const walkers: Walker[] = (today ? outToday(today) : []).map(person => {
     const post = map.posts.find(p => p.person === person)!;
-    return { person, post, x: post.x, y: post.y, flip: false, route: [], goal: null, stuck: 0, walking: false, goingIn: false, gone: false, alpha: 1 };
+    return { person, post, x: post.x, y: post.y, flip: false, route: [], goal: null, stuck: 0, walking: false, goingIn: false, gone: false, alpha: 1, spot: null, rest: between(STROLL_REST_MIN, STROLL_REST_MAX) };
   });
   const byId = (id: PersonId) => walkers.find(w => w.person === id);
 
@@ -80,25 +85,53 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
   /** Whether everyone in a talk is out and standing at their place. */
   const ready = (t: Talk) => t.who.every(id => { const w = byId(id); return !!w && !w.gone && !w.goingIn && !w.walking; });
 
-  const updateTalk = (t: Talk, dt: number, seller: Point) => {
-    if (!ready(t)) { t.at = -1; t.beat = false; return; }
-    if (t.near) {
-      const w = byId(t.who[0])!, close = Math.hypot(seller.x - w.x, seller.y - w.y) <= NEAR_BUBBLE;
-      if (t.at >= 0 && (t.left -= dt) <= 0) t.at = -1;
-      if (t.at < 0 && close && t.armed && !talks.some(k => k !== t && k.at >= 0 && k.who.includes(t.who[0]))) { t.at = 0; t.left = readSeconds(t.lines[0]); t.armed = false; }
-      if (!close) t.armed = true;                    // said again only once she has gone and come back
+  const start = (t: Talk) => { t.at = 0; t.left = readSeconds(t.lines[0]); t.beat = false; };
+  let pause = 0;                                   // seconds of quiet left before the next exchange may begin
+
+  /**
+   * One exchange shows at a time across the whole town, so each can be read; the one that has waited longest goes next.
+   * A line said only near her is the exception: it is said the moment she comes close, and cuts short whatever was showing.
+   */
+  const updateTalks = (dt: number, seller: Point) => {
+    for (const t of talks) {
+      if (t.at >= 0 && !ready(t)) { t.at = -1; t.beat = false; }      // someone walked off: it is said again later
+      if (t.at < 0) t.wait -= dt;
+    }
+    for (const t of talks.filter(k => k.near)) {
+      const w = byId(t.who[0]), close = !!w && Math.hypot(seller.x - w.x, seller.y - w.y) <= NEAR_BUBBLE;
+      if (!close) { t.armed = true; continue; }                       // said again only once she has gone and come back
+      if (t.at >= 0 || !t.armed || !ready(t) || talks.some(k => k.near && k.at >= 0)) continue;
+      for (const k of talks) if (k.at >= 0) { k.at = -1; k.beat = false; k.wait = 0; }
+      start(t); t.armed = false;
+    }
+    const now = talks.find(t => t.at >= 0);
+    if (now) {
+      if ((now.left -= dt) > 0) return;
+      if (now.beat) { now.beat = false; now.at++; now.left = readSeconds(now.lines[now.at]); }
+      else if (now.at + 1 < now.lines.length) { now.beat = true; now.left = BUBBLE_BEAT; }
+      else { now.at = -1; now.wait = between(TALK_GAP_MIN, TALK_GAP_MAX); pause = TALK_PAUSE; }
       return;
     }
-    if (t.at < 0) {
-      // Nobody is in two conversations at once: it waits while another talk with one of the same people is going on.
-      const busy = talks.some(k => k !== t && k.at >= 0 && k.who.some(id => t.who.includes(id)));
-      if ((t.wait -= dt) <= 0 && !busy) { t.at = 0; t.left = readSeconds(t.lines[0]); t.beat = false; }
-      return;
+    if ((pause -= dt) > 0) return;
+    const next = talks.filter(t => !t.near && t.wait <= 0 && ready(t)).sort((a, b) => a.wait - b.wait)[0];
+    if (next) start(next);
+  };
+
+  /** Whether `w` is in an exchange that is showing or due, so stays put for it. */
+  const wanted = (w: Walker) => talks.some(t => t.who.includes(w.person) && (t.at >= 0 || (!t.near && t.wait <= 0)));
+
+  /** A stroller's next spot: back to their place if they are away from it, else somewhere clear a short, direct walk off. */
+  const stroll = (w: Walker, home: Point, cores: Core[]): Point | null => {
+    if (w.spot) return null;
+    for (let i = 0; i < STROLL_TRIES; i++) {
+      const a = random() * Math.PI * 2, r = STROLL_RADIUS * (0.4 + 0.6 * random());
+      const p = { x: Math.round(home.x + Math.cos(a) * r), y: Math.round(home.y + Math.sin(a) * r * 0.6) };
+      if (!clear(p, cores, map)) continue;
+      const route = findPath(home, p, map), end = route[route.length - 1];
+      const length = route.reduce((sum, q, j) => sum + Math.hypot(q.x - (j ? route[j - 1].x : home.x), q.y - (j ? route[j - 1].y : home.y)), 0);
+      if (end && Math.hypot(end.x - p.x, end.y - p.y) <= ARRIVED && length <= STROLL_DETOUR * Math.hypot(p.x - home.x, p.y - home.y)) return p;
     }
-    if ((t.left -= dt) > 0) return;
-    if (t.beat) { t.beat = false; t.at++; t.left = readSeconds(t.lines[t.at]); }
-    else if (t.at + 1 < t.lines.length) { t.beat = true; t.left = BUBBLE_BEAT; }
-    else { t.at = -1; t.wait = between(TALK_GAP_MIN, TALK_GAP_MAX); }
+    return w.spot;
   };
 
   const saying = (id: PersonId): string | null => {
@@ -117,7 +150,16 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
             continue;
           }
           if (!at) { w.goingIn = true; w.goal = w.post.door; w.route = findPath(w, w.post.door, map); }
-          else if (!w.goal || Math.hypot(at.x - w.goal.x, at.y - w.goal.y) > ARRIVED) { w.goal = at; w.route = findPath(w, at, map); }
+          else {
+            // A stroller sets off now and then, there and back, never while a talk wants them and never onto grey ground.
+            if (w.spot && !clear(w.spot, cores, map)) w.spot = null;
+            if (STROLLERS.includes(w.person) && !w.walking && !wanted(w) && (w.rest -= dt) <= 0) {
+              w.spot = stroll(w, at, cores);
+              w.rest = between(STROLL_REST_MIN, STROLL_REST_MAX);
+            }
+            const to = w.spot ?? at;
+            if (!w.goal || Math.hypot(to.x - w.goal.x, to.y - w.goal.y) > ARRIVED) { w.goal = to; w.route = findPath(w, to, map); }
+          }
         }
         walk(w, dt);
         // A route that ran out short of where they were going (a waypoint given up) is found again, so nobody stops short.
@@ -129,7 +171,7 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
         }
       }
       placed = true;
-      if (dt > 0) for (const t of talks) updateTalk(t, dt, seller);
+      if (dt > 0) updateTalks(dt, seller);
       // Two talking face each other.
       for (const t of talks) {
         if (t.at < 0 || t.who.length < 2) continue;

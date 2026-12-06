@@ -2,16 +2,16 @@
  * The town's sound as layers that live at places in the meadow, and which of
  * them are still alive. Each goes quiet with the life it belongs to: the
  * fiddle once Tom has given it away, the bees once no flower stands near
- * Peter's hives. Pure: src/audio/layers.ts plays what this says.
+ * Peter's hives, the frog's croak with the frog. Pure: src/audio/layers.ts plays what this says.
  */
 import { DAYS, TOTAL, BEES_NEAR, BELL_DAYS, CAT_BEHIND, CART_SOUND, LUCY_FLOWER, SINGING_DAYS, SOUND_REACH } from '../config';
 import type { Flower, GameState } from '../state/game';
-import { ambientVolume, catCount } from '../state/rules';
+import { ambientVolume, catCount, frogOut } from '../state/rules';
 import type { TownMap } from '../world/towns';
 import { bubblesFor, hasTreasure, hush, outToday } from './story';
 import { CAST, type PersonId } from './script';
 
-export type LayerId = 'birds' | 'wind' | 'fiddle' | 'needles' | 'singing' | 'murmur' | 'ticking' | 'bees' | 'water' | 'cat' | 'bell';
+export type LayerId = 'birds' | 'wind' | 'fiddle' | 'needles' | 'singing' | 'murmur' | 'ticking' | 'bees' | 'water' | 'frog' | 'cat' | 'bell';
 
 /** A layer and where it lives: `x` and `y` null means everywhere. */
 export interface Source { id: LayerId; x: number | null; y: number | null /* null = everywhere */; reach: number }
@@ -73,6 +73,7 @@ export function sourcesFor(s: GameState, map: TownMap): Source[] {
   }
 
   out.push(at('water', map.pond));
+  if (frogOut(s.day)) out.push(at('frog', map.pond));
 
   const red = map.posts.find(p => CAST[p.person].home === 'red');
   if (red && catCount(s.day) > 0) out.push(at('cat', { x: red.door.x, y: red.door.y - CAT_BEHIND }));

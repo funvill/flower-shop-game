@@ -14,6 +14,12 @@ export function fadedPixel(r: number, g: number, b: number): [number, number, nu
   return [v, v, v];
 }
 
+/** `hex` (#rrggbb) gone `k` (0 to 1) of the way to its faded grey, as a CSS colour: for whatever is drawn in code. */
+export function fadedColour(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16), rgb = [n >> 16 & 255, n >> 8 & 255, n & 255], grey = fadedPixel(rgb[0], rgb[1], rgb[2]), u = Math.min(1, Math.max(0, k));
+  return `rgb(${rgb.map((v, i) => Math.round(v + (grey[i] - v) * u)).join(', ')})`;
+}
+
 /** A grey circle where a flower was picked; `strength` grows 0..1 as it spreads. */
 export interface Patch { x: number; y: number; strength: number; }
 

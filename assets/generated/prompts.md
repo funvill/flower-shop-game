@@ -657,3 +657,78 @@ Prompt:
 Afterwards: copy the generated image (one 16:9 JPG, 1376x768) to
 `assets/generated/props.jpg`, run `npm run cut` from the repository
 root, and check `public/art/prop-*.png` (five files).
+
+## Revision 8 (not yet made; stood in for in code)
+
+Four pictures the owner's Revision 8 asks for. None has a row in
+`scripts/cut-sprites.mjs` yet: each says how it would get into the game.
+Until then the game draws these in code (`readme.md`, "Waiting on art").
+
+### 13. Anne, younger, a schoolteacher (`villager-4`, `villager-worn-4`)
+
+Must show: Anne as a young village schoolteacher in her twenties, not
+the older woman in `villagers.jpg`: neat hair pinned up, a plain long
+skirt and a buttoned blouse with a small collar, a book held against
+her chest, kind and a little earnest. Same chibi proportions, size and
+facing as the other seven. Her worn picture is the same woman, paler
+and tired, without the book.
+
+Prompt (one figure; cut by hand to the size of `public/art/villager-4.png`
+and saved over it):
+
+    agy.exe --print-timeout 280s -p "Use your image generation tool to
+    create exactly one image named anne. Do not end your turn until
+    generation has finished. Do not run shell commands or create other
+    files; just reply with the path of the generated image. Image
+    description: A single friendly human villager for a cozy 16-bit
+    farming-sim video game, a young village schoolteacher in her
+    twenties, neat brown hair pinned up in a bun, a buttoned cream
+    blouse with a small collar and a long plain blue-grey skirt,
+    holding a closed book against her chest, kind and a little earnest,
+    chibi proportions (big head, small body), standing facing the
+    camera, full body, centred. Flat solid pure magenta (#FF00FF)
+    background, no ground, no shadows. Style: cozy 16-bit farming-sim
+    video game pixel art, SNES-era top-down RPG look, warm pastel
+    palette, dark brown pixel outlines, crisp hard-edged pixels, no
+    anti-aliasing, no text, no watermark, no border."
+
+### 14. Lucy's sunflower (`flower-6`, and its plate `plate-6`)
+
+Must show: one small sunflower, a child's pride: a single gold bloom
+with a brown heart on a green stem with two leaves, drawn to match the
+six in `flowers.jpg` (same size, same view). Saved as
+`public/art/flower-6.png` it replaces the recoloured daisy; `plate-6`
+shows `flower-6` until the plates are painted.
+
+    agy.exe --print-timeout 280s -p "Use your image generation tool to
+    create exactly one image named sunflower. Do not end your turn until
+    generation has finished. Do not run shell commands or create other
+    files; just reply with the path of the generated image. Image
+    description: A single small sunflower sprite for a cozy 16-bit
+    farming-sim video game: one gold bloom with a dark brown heart on a
+    green stem with two leaves, seen from the front, centred, drawn
+    large and simple. Flat solid pure magenta (#FF00FF) background, no
+    ground, no shadows. Style: cozy 16-bit farming-sim video game pixel
+    art, SNES-era top-down RPG look, warm pastel palette, dark brown
+    pixel outlines, crisp hard-edged pixels, no anti-aliasing, no text,
+    no watermark, no border."
+
+### 15. The meadow repainted (`meadow.jpg`, and `meadow-c.jpg` when made)
+
+An edit of the existing picture, everything else left exactly where it
+is (the map in `src/world/meadow.ts` is authored to it): the short
+wooden fence right of the pond removed and plain grass in its place,
+with a washing line on two wooden posts standing there instead (a
+sheet, a red shirt, blue trousers, a yellow cloth); red apples in the
+crown of the round tree between the red and the blue cottage; one lily
+pad on the pond. When this exists, the code-drawn washing line, apples
+and grass cover come out (`src/render/meadow.ts`, `src/life/washing.ts`),
+and the run-down washing line (bare, one post leaning) takes the place
+of the broken fence in `decay.jpg`. The frog stays drawn in code, since
+it is there on day one only.
+
+### 16. The gifts, larger
+
+`treasures.jpg` and `gifts.jpg` (10 and 11 above) are now also shown
+large, 256 px across, when given. Nothing new to make: paint them with
+enough detail to be looked at closely.

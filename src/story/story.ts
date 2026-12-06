@@ -1,6 +1,6 @@
-import { DAYS, PER_DAY, QUEUE, TOTAL } from '../config';
+import { DAYS, LUCY_FLOWER, PER_DAY, QUEUE, TOTAL } from '../config';
 import type { GameState } from '../state/game';
-import { CAST, SCRIPT, type Bubble, type PersonId, type Turn } from './script';
+import { GIFTS, CAST, GROWER, SCRIPT, type Bubble, type PersonId, type Turn } from './script';
 
 function dayScript(day: number) {
   if (!Number.isInteger(day) || day < 1 || day > DAYS) throw new RangeError(`day ${day} is out of range`);
@@ -16,6 +16,13 @@ export function queueFor(day: number): PersonId[] {
 export function turnFor(day: number, place: number): Turn {
   if (!Number.isInteger(place) || place < 0 || place >= QUEUE) throw new RangeError(`place ${place} is out of range`);
   return dayScript(day).queue[place];
+}
+
+/** The words shown under a gift while it is held up at the cart: its note in the script, as a sentence. */
+export function giftCaption(gift: string): string {
+  const g = GIFTS.find(x => x.id === gift);
+  if (!g) throw new RangeError(`gift ${gift} is unknown`);
+  return `${g.note[0].toUpperCase()}${g.note.slice(1)}.`;
 }
 
 /** Every gift id given in this town up to and including `served` turns of `day`, in order. */
@@ -78,6 +85,29 @@ export function reasonOf(person: PersonId): string {
 export function receiverOf(day: number, slot: number): PersonId {
   if (!Number.isInteger(slot) || slot < 0 || slot >= PER_DAY) throw new RangeError(`slot ${slot} is out of range`);
   return dayScript(day).queue[slot].person;
+}
+
+/**
+ * Which of the day's picked flowers (by the order it was picked, 0 to PER_DAY - 1) is sold at each place in the
+ * queue on `day`. They are sold in the order they were picked, with one exception: the flower Lucy grew herself
+ * (picked `lucySlot`-th that day, or null if it was not picked that day) is kept for her own turn, if she is served.
+ * The cart's shelf and the book at the end both follow this.
+ */
+export function saleOrder(day: number, lucySlot: number | null): number[] {
+  const order = Array.from({ length: PER_DAY }, (_, i) => i);
+  if (lucySlot === null) return order;
+  if (!Number.isInteger(lucySlot) || lucySlot < 0 || lucySlot >= PER_DAY) throw new RangeError(`slot ${lucySlot} is out of range`);
+  const place = dayScript(day).queue.findIndex(t => t.person === GROWER);
+  if (place < 0 || place >= PER_DAY) return order;
+  order.splice(order.indexOf(lucySlot), 1);
+  order.splice(place, 0, lucySlot);
+  return order;
+}
+
+/** The slot in which Lucy's own flower was picked on `day`, or null if it was not picked that day. */
+export function lucySlotOn(day: number, flowers: { id: number; pickedDay: number | null; pickedSlot: number | null }[]): number | null {
+  const f = flowers.find(x => x.id === LUCY_FLOWER);
+  return f && f.pickedDay === day ? f.pickedSlot : null;
 }
 
 /** The thirtieth flower: on a morning with exactly one flower left the meadow falls still (no one out, no butterflies, only wind). */

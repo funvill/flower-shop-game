@@ -1,7 +1,8 @@
 /**
  * The afternoon: her cart on the street and eight named people queuing in the
  * script's order. One at a time the front one says their own line (or only
- * nods); six go away with a flower and leave her a gift that stays on the cart,
+ * nods); six go away with a flower and leave her a gift, held up large for a
+ * moment with a line about it underneath, that then stays on the cart,
  * the last two go without, after she says she is sorry; once the cart is empty
  * she droops, and at dusk the cottage windows light. The townsfolk breathe,
  * shift and hop while they wait, a little less every day, and they lose colour
@@ -11,13 +12,13 @@
 import {
   W, H, PER_DAY, PEOPLE_FADE, VILLAGER_SPEED, LIT_WINDOWS,
   TURN_FIRST_BEAT, TURN_SAD_BEAT, TURN_GONE_BEAT, TURN_HEART_SECONDS, TURN_HEART_BEAT, TURN_AFTER_SALE, TURN_AFTER_NONE,
-  TURN_AFTER_GIFT, TURN_LEAVE_BEAT, GIFT_FLIGHT_SECONDS, GIFT_FLIGHT_ARC, NOD_SECONDS, OFFER_SECONDS, PASS_GAP, PASS_SECONDS,
+  TURN_AFTER_GIFT, TURN_LEAVE_BEAT, GIFT_FLIGHT_SECONDS, GIFT_FLIGHT_ARC, GIFT_SHOW_IN, GIFT_SHOW_HOLD, GIFT_SHOW_PX, NOD_SECONDS, OFFER_SECONDS, PASS_GAP, PASS_SECONDS,
   TURN_AFTER_PASS, DUSK_CLOSE_BEAT, WINDOWS_LIGHT_UP, WINDOWS_LIT_HOLD,
   HOP_MIN, HOP_MAX, HOP_PX, HOP_SECONDS, OTHER_MIN, OTHER_MAX, TOE_PX, TOE_SECONDS, LEAN_PX, LEAN_SECONDS, CHILD_RATE,
 } from '../config';
 import { openShop, serveNext, closeShop } from '../state/game';
 import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, streetStage } from '../state/rules';
-import { turnFor, giftsGiven, hasTreasure, holdsOutEmptyHands, passesTo } from '../story/story';
+import { turnFor, giftsGiven, giftCaption, hasTreasure, holdsOutEmptyHands, passesTo } from '../story/story';
 import { BEARING, CAST, type PersonId } from '../story/script';
 import { CART, SELLER, SHELF, QUEUE_Y, STREET_SPOTS, GIFT_SPOTS, STREET_WINDOWS, slot } from '../world/street';
 import { GIFT_PX, giftPlace, drawGift as drawGiftAt, drawCartGifts } from '../render/gifts';
@@ -26,6 +27,9 @@ import { imageSize } from '../art/loader';
 import { drawFaded, drawSpriteFaded } from '../render/fade';
 import type { Scene } from '../render/loop';
 import { say, advance } from '../ui/dialogue';
+import { wrapText } from '../ui/bubble';
+import { drawNameTag } from '../ui/nametag';
+import { toGame } from '../render/loop';
 import type { Game } from './meadow';
 import { createButterflies, createCats, type Wildlife } from '../life/wildlife';
 import { createGrass } from '../life/grass';
@@ -50,6 +54,10 @@ const HELD_DX = 5, HELD_ABOVE_FEET = 20;                     // the flower in ha
 
 // Gifts: drawn GIFT_PX across, in the hand (a treasured thing) and on the cart; held HAND_SHARE of the way up the giver.
 const HAND_SHARE = 0.42;
+// A gift held up to be seen, over the cart so whoever gave it stays in view: where its middle is, and the card behind it and its line (cream, an even brown edge all round).
+const SHOW = { x: 300, y: 262 }, SHOW_PAD = 22, SHOW_RADIUS = 14, SHOW_EDGE = 3, SHOW_FADE = 0.25;
+const CAPTION_FONT = '22px Georgia, serif', CAPTION_LINE = 28, CAPTION_WRAP = 30, CAPTION_GAP = 14;
+const CARD_FILL = '#fff6e0', CARD_INK = '#3f3027', CARD_EDGE = '#5a4332';   // as the dialogue box
 // A nod: the head dips, no words. Empty hands (nothing left to give: holdsOutEmptyHands): a lean towards her.
 const NOD_PX = 10, OFFER_LEAN_PX = 10, OFFER_STEP_PX = 4;
 const SETTLE_SECONDS = 0.3;                                  // the weight shift eases out and back in over this
@@ -95,6 +103,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   let leavingFlowers: { type: number; place: number; alpha: number }[] = [];
   let waiters: { ready: () => boolean; resolve: () => void }[] = [];
   let clock = 0, run = 0, closed = false, cursorSet = false;
+  let boundCanvas: HTMLCanvasElement | null = null, hover: { x: number; y: number } | null = null;   // a mouse or pen resting on the stage
   let speaking = false, lean = 0;                             // she is apologising; how far she leans, 0 to 1
   // This turn's gift, from the sale until it lands (index: its place in giftsGiven), and the gift in the air.
   let pending: { gift: string; index: number; person: number } | null = null;
@@ -328,10 +337,43 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     drawCartGifts(ctx, game.art, giftsGiven(s.day, s.served), CART, 1, pending ? pending.index : -1);
   };
 
+  /** The gift held up large on a card, its line underneath; `a` is how much of the card and the words show. */
+  const drawShown = (ctx: CanvasRenderingContext2D, gift: string, a: number) => {
+    ctx.save();
+    ctx.font = CAPTION_FONT;
+    const rows = wrapText(giftCaption(gift), CAPTION_WRAP);
+    const w = Math.max(GIFT_SHOW_PX, ...rows.map(r => ctx.measureText(r).width)) + 2 * SHOW_PAD;
+    const h = GIFT_SHOW_PX + CAPTION_GAP + rows.length * CAPTION_LINE + 2 * SHOW_PAD;
+    const x = SHOW.x - w / 2, y = SHOW.y - GIFT_SHOW_PX / 2 - SHOW_PAD;
+    ctx.globalAlpha = a;
+    ctx.beginPath();
+    ctx.moveTo(x + SHOW_RADIUS, y);
+    ctx.arcTo(x + w, y, x + w, y + h, SHOW_RADIUS); ctx.arcTo(x + w, y + h, x, y + h, SHOW_RADIUS);
+    ctx.arcTo(x, y + h, x, y, SHOW_RADIUS); ctx.arcTo(x, y, x + w, y, SHOW_RADIUS);
+    ctx.closePath();
+    ctx.fillStyle = CARD_FILL; ctx.fill();
+    ctx.lineWidth = SHOW_EDGE; ctx.strokeStyle = CARD_EDGE; ctx.stroke();   // the same on every side
+    ctx.fillStyle = CARD_INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    rows.forEach((row, i) => ctx.fillText(row, SHOW.x, SHOW.y + GIFT_SHOW_PX / 2 + CAPTION_GAP + CAPTION_LINE * (i + 0.5)));
+    ctx.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = false;                         // a whole number of times its painted size, so kept crisp
+    drawGiftAt(ctx, game.art, gift, SHOW.x, SHOW.y, GIFT_SHOW_PX);
+    ctx.restore();
+  };
+
   const drawInAir = (ctx: CanvasRenderingContext2D) => {
     if (flight) {
-      const u = Math.min(1, flight.t / GIFT_FLIGHT_SECONDS), e = u * u * (3 - 2 * u);
-      drawGift(ctx, flight.gift, flight.x0 + (flight.x1 - flight.x0) * e, flight.y0 + (flight.y1 - flight.y0) * e - Math.sin(Math.PI * u) * GIFT_FLIGHT_ARC);
+      // Out of their hand and up to the middle, growing; held there over its line; then down to its place on the cart, shrinking.
+      const ease = (u: number) => u * u * (3 - 2 * u), t = flight.t, down = t - GIFT_SHOW_IN - GIFT_SHOW_HOLD;
+      if (t < GIFT_SHOW_IN) {
+        const e = ease(t / GIFT_SHOW_IN);
+        drawGiftAt(ctx, game.art, flight.gift, flight.x0 + (SHOW.x - flight.x0) * e, flight.y0 + (SHOW.y - flight.y0) * e, GIFT_PX + (GIFT_SHOW_PX - GIFT_PX) * e);
+      } else if (down < 0) {
+        drawShown(ctx, flight.gift, Math.min(1, (t - GIFT_SHOW_IN) / SHOW_FADE, -down / SHOW_FADE));
+      } else {
+        const u = Math.min(1, down / GIFT_FLIGHT_SECONDS), e = ease(u);
+        drawGiftAt(ctx, game.art, flight.gift, SHOW.x + (flight.x1 - SHOW.x) * e, SHOW.y + (flight.y1 - SHOW.y) * e - Math.sin(Math.PI * u) * GIFT_FLIGHT_ARC, GIFT_SHOW_PX + (GIFT_PX - GIFT_SHOW_PX) * e);
+      }
     }
     if (passing) {
       // Drawn as a held flower is, from his hand to hers.
@@ -441,6 +483,12 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     ctx.restore();
   };
 
+  /** A press moves the words on; while a gift is held up, it lets it go down to the cart. */
+  const press = () => {
+    if (flight && flight.t >= GIFT_SHOW_IN && flight.t < GIFT_SHOW_IN + GIFT_SHOW_HOLD) flight.t = Math.max(flight.t, GIFT_SHOW_IN + GIFT_SHOW_HOLD - SHOW_FADE);
+    else advance();
+  };
+
   return {
     enter() {
       run++;
@@ -478,7 +526,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       tickLayers(dt, () => levelsFor(game.state, townMap(game.state.town), null));   // at the cart: whatever is alive, from nowhere in particular
       for (const p of people) updatePerson(p, dt);
       for (const f of leavingFlowers) f.alpha = Math.max(0, f.alpha - dt * 2.5);
-      if (flight && (flight.t += dt) >= GIFT_FLIGHT_SECONDS) { flight = null; pending = null; }   // landed: drawn on the cart from now
+      if (flight && (flight.t += dt) >= GIFT_SHOW_IN + GIFT_SHOW_HOLD + GIFT_FLIGHT_SECONDS) { flight = null; pending = null; }   // landed: drawn on the cart from now
       if (passing) passing.t += dt;
       lean += ((speaking ? 1 : 0) - lean) * Math.min(1, dt * SPEAK_EASE);
       const due = waiters.filter(w => w.ready());
@@ -487,6 +535,11 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
 
     draw(ctx) {
       if (!cursorSet) { ctx.canvas.style.cursor = 'default'; cursorSet = true; }
+      if (boundCanvas !== ctx.canvas) {
+        const canvas = boundCanvas = ctx.canvas;
+        canvas.addEventListener('pointermove', e => { hover = e.pointerType === 'touch' ? null : toGame(canvas, e.clientX, e.clientY); });
+        canvas.addEventListener('pointerleave', () => { hover = null; });
+      }
       const t = game.time(), amount = (1 - colourLevel(game.state)) * PEOPLE_FADE;
       composeBackdrop();
       ctx.drawImage(backdrop, 0, 0);
@@ -500,10 +553,13 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       butterflies.draw(ctx, game.art);                         // over the road, under the villagers
       people.slice().sort((a, b) => a.y - b.y).forEach(p => drawPerson(ctx, p, t, amount));
       drawInAir(ctx);
+      // The name of whoever in the queue the pointer rests on, the one nearest the front of the picture.
+      const at = hover, over = at && people.filter(p => { const { w, h } = assetDef(`villager-${p.v}`); return p.alpha > 0.5 && Math.abs(at.x - p.x) <= w / 2 && at.y <= p.y && at.y >= p.y - h; }).sort((a, b) => b.y - a.y || a.x - b.x)[0];
+      if (at && over) drawNameTag(ctx, CAST[over.v].name, at.x, at.y);
       if (DEBUG) drawDebug(ctx);
     },
 
-    act() { advance(); },
-    walkTo() { advance(); },
+    act() { press(); },
+    walkTo() { press(); },
   };
 }

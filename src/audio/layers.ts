@@ -1,21 +1,33 @@
 /**
  * The town's sound, played as layers that each cross-fade to the level they
  * are given (src/story/sound.ts says which are alive and how near she is).
- * The wind, the far-off bell, the ticking watch and the bees are made here in
- * code; the birdsong and the six recorded layers play from files, and only
- * from files that `available.json` lists: a missing one is never asked for,
- * and stays silent. Every layer goes through the master gain in sound.ts, so
- * mute silences them all. Nothing is built until the first press makes the
- * audio context; any failure leaves that layer, or all of them, silent.
+ * The wind, the far-off bell, the ticking watch, the bees and the frog are
+ * made here in code. The birdsong and the six recorded layers play from files,
+ * and only from files that `available.json` lists: a missing one is never
+ * asked for. The birdsong without its file stays silent; each of the six
+ * without its file is made here instead, by a stand-in in code (the pond, the
+ * needles, the far-off talk, the fiddle, the humming, the cat), at its own
+ * STAND_IN_LEVEL; with its file the stand-in is never made. Every layer goes
+ * through the master gain in sound.ts, so mute silences them all. Nothing is
+ * built until the first press makes the audio context; any failure leaves
+ * that layer, or all of them, silent.
+ *
+ * The layers that are sounds now and then (a phrase, a meow, a croak) are
+ * scheduled one at a time from `apply`, like the bell: only while that layer
+ * is wanted and the context is running (it sleeps while the page is hidden),
+ * and never the next before the last has finished and rested, so none ever
+ * pile up. One already playing when its layer goes quiet plays out into the
+ * faded gain.
  */
 import { availableAudio } from '../art/loader';
-import { BELL_MAX, BELL_MIN, LAYER_FADE, LAYER_LEVEL, SOUND_TICK } from '../config';
+import { BELL_MAX, BELL_MIN, FIDDLE_RESTART, LAYER_FADE, LAYER_LEVEL, SOUND_REST, SOUND_TICK, STAND_IN_LEVEL } from '../config';
 import type { LayerId } from '../story/sound';
 import { onAudioReady } from './sound';
 import { DEBUG } from '../debug';
 
-const LAYERS: LayerId[] = ['birds', 'wind', 'fiddle', 'needles', 'singing', 'murmur', 'ticking', 'bees', 'water', 'cat', 'bell'];
-const RECORDED: LayerId[] = ['fiddle', 'needles', 'singing', 'murmur', 'water', 'cat'];   // played from `audio/<id>.mp3`
+const LAYERS: LayerId[] = ['birds', 'wind', 'fiddle', 'needles', 'singing', 'murmur', 'ticking', 'bees', 'water', 'frog', 'cat', 'bell'];
+const RECORDED = ['fiddle', 'needles', 'singing', 'murmur', 'water', 'cat'] as const satisfies readonly LayerId[];   // played from `audio/<id>.mp3`, else by a stand-in
+type Recorded = (typeof RECORDED)[number];
 
 const BIRDS_FILE = 'ambient.mp3';
 // The file is 45 s of sound that repeats, plus its first second again on the end. Looping a
@@ -31,6 +43,13 @@ const wanted = new Map<LayerId, number>(LAYERS.map(id => [id, 0]));
 const applied = new Map<LayerId, number>();
 let nextBell = Infinity;
 let clock = SOUND_TICK;    // the first tick sets the layers at once
+
+/** A layer's sound that comes now and then: `play` schedules one from `t` and says how many seconds it lasts; `rest` is the quiet after it. */
+interface Occasional { play: (context: AudioContext, into: GainNode, t: number) => number; rest: () => number }
+const occasional: [LayerId, Occasional][] = [];
+const due = new Map<LayerId, number>();          // when each layer's next sound may start
+const standInLevel = new Map<LayerId, number>(); // the layers played by a stand-in, at their STAND_IN_LEVEL
+const LEAD = 0.05;                               // seconds ahead a sound is scheduled, so its start is never late
 let logged: Partial<Record<LayerId, number>> = {};
 
 onAudioReady(build);
@@ -81,7 +100,7 @@ function apply(): void {
   if (!ac) return;
   const now = ac.currentTime;
   for (const id of LAYERS) {
-    const gain = gains.get(id), target = (wanted.get(id) ?? 0) * LAYER_LEVEL[id];
+    const gain = gains.get(id), target = (wanted.get(id) ?? 0) * (standInLevel.get(id) ?? LAYER_LEVEL[id]);
     const was = applied.get(id) ?? 0;
     if (!gain || (Math.abs(target - was) < SETTLE && !(target === 0 && was > 0))) continue;   // a layer gone is always taken right down to 0
     applied.set(id, target);
@@ -94,9 +113,27 @@ function apply(): void {
     strikeBell(ac, gains.get('bell'));
     nextBell = now + bellGap();
   }
+  for (const [id, o] of occasional) {
+    const into = gains.get(id), next = due.get(id) ?? 0;
+    if ((wanted.get(id) ?? 0) <= 0 || !into) {
+      if (next < now) due.set(id, now + o.rest());   // while it is quiet its next sound keeps moving on
+    } else if (ac.state === 'running' && now >= next) {
+      let lasts = 0;
+      try { lasts = o.play(ac, into, now + LEAD); } catch { /* not this time */ }
+      due.set(id, now + LEAD + lasts + o.rest());
+    }
+  }
 }
 
 const bellGap = () => BELL_MIN + Math.random() * (BELL_MAX - BELL_MIN);
+const between = ([min, max]: readonly [number, number]) => min + Math.random() * (max - min);
+const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+
+/** Adds a layer's now-and-then sound, its first after one rest. */
+function addOccasional(context: AudioContext, id: LayerId, o: Occasional): void {
+  occasional.push([id, o]);
+  due.set(id, context.currentTime + o.rest());
+}
 
 /** Every layer's gain, silent, into the master; then the made layers, then the recorded ones as their files arrive. */
 function build(context: AudioContext, master: GainNode): void {
@@ -113,7 +150,7 @@ function build(context: AudioContext, master: GainNode): void {
     return;                      // no layers this visit; the rest of the sound goes on
   }
   nextBell = context.currentTime + bellGap();
-  for (const make of [makeWind, makeBees, makeTicking]) {
+  for (const make of [makeWind, makeBees, makeTicking, makeFrog]) {
     try { make(context); } catch { /* that layer stays silent */ }
   }
   void loadRecorded(context);
@@ -203,15 +240,301 @@ function strikeBell(context: AudioContext, into: GainNode | undefined): void {
   }
 }
 
-/** The birdsong and the recorded layers whose files `available.json` lists, each decoded whole and looped without a gap. */
+/**
+ * The birdsong and the recorded layers whose files `available.json` lists,
+ * each decoded whole and looped without a gap; each of the six whose file is
+ * not listed (or with no list at all) is made by its stand-in instead.
+ */
 async function loadRecorded(context: AudioContext): Promise<void> {
   let listed: string[];
-  try { listed = await availableAudio(); } catch { return; }
+  try { listed = await availableAudio(); } catch { listed = []; }
   if (listed.includes(BIRDS_FILE)) void loop(context, 'birds', BIRDS_FILE, BIRDS_LOOP_START, BIRDS_LOOP_SECONDS);
   for (const id of RECORDED) {
     const file = `${id}.mp3`;
     if (listed.includes(file)) void loop(context, id, file);
+    else standIn(context, id);
   }
+  apply();
+}
+
+/**
+ * Makes layer `id` in code, at its STAND_IN_LEVEL. Its gain is first taken to
+ * silence, since it may already be on its way to the recording's louder level;
+ * the next `apply` brings it up from there.
+ */
+function standIn(context: AudioContext, id: Recorded): void {
+  const gain = gains.get(id);
+  if (!gain) return;
+  try {
+    gain.gain.cancelScheduledValues(context.currentTime);
+    gain.gain.setValueAtTime(0, context.currentTime);
+    applied.delete(id);
+    standInLevel.set(id, STAND_IN_LEVEL[id]);
+    if (id === 'water') makePond(context, gain);
+    const sound: Record<Recorded, Occasional> = {
+      water: { play: drip, rest: () => between(SOUND_REST.water) },
+      needles: { play: stitches, rest: () => between(SOUND_REST.needles) },
+      murmur: { play: sentence, rest: () => between(SOUND_REST.murmur) },
+      fiddle: { play: practise, rest: () => between(fiddler.stopped ? FIDDLE_RESTART : SOUND_REST.fiddle) },
+      singing: { play: hum, rest: () => between(SOUND_REST.singing) },
+      cat: { play: meow, rest: () => between(SOUND_REST.cat) },
+    };
+    addOccasional(context, id, sound[id]);
+  } catch {
+    // That layer stays silent.
+  }
+}
+
+/**
+ * A gain on `into` for one sound: from silence at `t` up to `peak` in
+ * `attack` seconds, then dying away to nothing by `t + dur`.
+ */
+function envelope(context: AudioContext, into: AudioNode, t: number, attack: number, dur: number, peak: number): GainNode {
+  const g = context.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(into);
+  return g;
+}
+
+/** An oscillator of `type` from `t` to `end`, already started and stopped. */
+function voice(context: AudioContext, type: OscillatorType, t: number, end: number): OscillatorNode {
+  const o = context.createOscillator();
+  o.type = type;
+  o.start(t); o.stop(end);
+  return o;
+}
+
+/** A filter of `type` at `hz`; `q` is the band-pass's width, or a low- or high-pass's resonance in dB. */
+function filter(context: AudioContext, type: BiquadFilterType, hz: number, q: number): BiquadFilterNode {
+  const f = context.createBiquadFilter();
+  f.type = type; f.frequency.value = hz; f.Q.value = q;
+  return f;
+}
+
+/** A vibrato for one phrase: `cents` either way at `hz` on `o`'s detune, stopped with it at `end`. */
+function vibrato(context: AudioContext, o: OscillatorNode, hz: number, cents: number, t: number, end: number): void {
+  const lfo = voice(context, 'sine', t, end), depth = context.createGain();
+  lfo.frequency.value = hz; depth.gain.value = cents;
+  lfo.connect(depth).connect(o.detune);
+}
+
+/**
+ * The pond, always running: low lapping (noise through a low-pass that swells
+ * and ebbs slowly) under a thin trickle (a narrow band of noise that wanders).
+ * The drips over it come now and then.
+ */
+function makePond(context: AudioContext, into: GainNode): void {
+  const src = context.createBufferSource();
+  src.buffer = noiseBuffer(context, 4);
+  src.loop = true;
+  const low = filter(context, 'lowpass', 380, 0), lap = context.createGain();
+  lap.gain.value = 0.6;
+  wobble(context, lap.gain, 0.23, 0.3);
+  wobble(context, low.frequency, 0.07, 90);
+  const band = filter(context, 'bandpass', 1400, 5), trickle = context.createGain();
+  trickle.gain.value = 0.5;
+  wobble(context, band.frequency, 0.6, 400);
+  wobble(context, trickle.gain, 0.9, 0.25);
+  src.connect(low).connect(lap).connect(into);
+  src.connect(band).connect(trickle).connect(into);
+  src.start();
+}
+
+/** A drip into the pond: a tiny sine that rises in pitch as it dies, as a bubble does. */
+function drip(context: AudioContext, into: GainNode, t: number): number {
+  const hz = 500 + Math.random() * 600, dur = 0.07;
+  const o = voice(context, 'sine', t, t + dur + 0.02);
+  o.frequency.setValueAtTime(hz, t);
+  o.frequency.exponentialRampToValueAtTime(hz * 2.2, t + dur);
+  o.connect(envelope(context, into, t, 0.003, dur, 0.15 + Math.random() * 0.15));
+  return dur;
+}
+
+/** Mary's needles: a run of three to eight soft clicks, the two needles a little apart in pitch, never quite even. */
+function stitches(context: AudioContext, into: GainNode, t: number): number {
+  const n = 3 + Math.floor(Math.random() * 6);
+  let at = t;
+  for (let i = 0; i < n; i++) {
+    const o = voice(context, 'triangle', at, at + 0.05);
+    o.frequency.value = (i % 2 ? 2350 : 2050) * (0.95 + Math.random() * 0.1);
+    o.connect(envelope(context, into, at, 0.001, 0.035, 0.5 + Math.random() * 0.5));
+    at += 0.16 + Math.random() * 0.22;          // each click over before the next begins
+  }
+  return at - t;
+}
+
+/** The two far-off voices, low and higher, taking turns. */
+const TALKERS = [{ hz: 125, vowels: [450, 650, 900] }, { hz: 205, vowels: [550, 800, 1100] }];
+let talker = 0;
+
+/**
+ * One of them says something, far off and wordless: a buzz through a vowel-ish
+ * band and a muffling low-pass, in syllables of uneven length that fall in
+ * pitch towards the end, with a short gap now and then between words.
+ */
+function sentence(context: AudioContext, into: GainNode, t: number): number {
+  const who = TALKERS[talker];
+  talker = 1 - talker;
+  const syllables = 3 + Math.floor(Math.random() * 7);
+  const band = filter(context, 'bandpass', who.vowels[0], 1.5), muffle = filter(context, 'lowpass', 1000, 0), g = context.createGain();
+  g.gain.setValueAtTime(0, t);
+  const plan: [number, number][] = [];
+  let at = t;
+  for (let i = 0; i < syllables; i++) {
+    const len = 0.08 + Math.random() * 0.14;
+    plan.push([at, len]);
+    at += len + 0.03 + Math.random() * 0.09 + (Math.random() < 0.2 ? 0.15 : 0);
+  }
+  const o = voice(context, 'sawtooth', t, at + 0.05);
+  plan.forEach(([s, len], i) => {
+    const fall = 1 - 0.25 * i / syllables, vol = 0.6 + Math.random() * 0.4;
+    o.frequency.setValueAtTime(who.hz * fall * (0.92 + Math.random() * 0.16), s);
+    o.frequency.linearRampToValueAtTime(who.hz * fall * (0.9 + Math.random() * 0.15), s + len);
+    band.frequency.setValueAtTime(pick(who.vowels), s);
+    g.gain.setValueAtTime(0, s);
+    g.gain.linearRampToValueAtTime(vol, s + 0.025);
+    g.gain.linearRampToValueAtTime(vol * 0.6, s + len - 0.02);
+    g.gain.linearRampToValueAtTime(0, s + len);
+  });
+  o.connect(band).connect(muffle).connect(g).connect(into);
+  return at - t;
+}
+
+/** Tom's tunes, his own simple folk phrases in D: [Hz, beats]. */
+const D4 = 293.66, E4 = 329.63, FS4 = 369.99, G4 = 392, A4 = 440, B4 = 493.88, CS5 = 554.37, D5 = 587.33;
+const TUNES: [number, number][][] = [
+  [[D4, 1], [FS4, 1], [A4, 1], [A4, 0.5], [B4, 0.5], [A4, 2]],
+  [[A4, 1], [G4, 0.5], [FS4, 0.5], [E4, 1], [FS4, 1], [D4, 2]],
+  [[D4, 0.5], [E4, 0.5], [FS4, 1], [G4, 1], [B4, 1], [A4, 2]],
+  [[D5, 1], [CS5, 0.5], [B4, 0.5], [A4, 1], [FS4, 1], [E4, 1], [D4, 2]],
+];
+const FIDDLE_BEAT = 0.5;      // seconds: he plays slowly
+const fiddler = { tune: 0, stopped: false };
+
+/**
+ * Tom practising his father's fiddle: a bowed tone (a saw, thinned and
+ * softened, with a little vibrato) playing one of his tunes slowly. He
+ * hesitates before a note now and then, slides up into each note, plays the
+ * odd one a little flat, and sometimes stops partway, to start the same tune
+ * again from the top a moment later.
+ */
+function practise(context: AudioContext, into: GainNode, t: number): number {
+  if (!fiddler.stopped) fiddler.tune = Math.floor(Math.random() * TUNES.length);
+  const tune = TUNES[fiddler.tune];
+  const upTo = Math.random() < 0.35 ? 2 + Math.floor(Math.random() * (tune.length - 2)) : tune.length;
+  fiddler.stopped = upTo < tune.length;
+  const plan: [number, number, number][] = [];
+  let at = t;
+  for (let i = 0; i < upTo; i++) {
+    if (i > 0 && Math.random() < 0.2) at += 0.2 + Math.random() * 0.35;              // a hesitation
+    const [hz, beats] = tune[i], len = beats * FIDDLE_BEAT * (0.9 + Math.random() * 0.25);
+    const flat = Math.random() < 0.15 ? Math.pow(2, -(30 + Math.random() * 25) / 1200) : 1;   // 30 to 55 cents flat
+    plan.push([at, len, hz * flat]);
+    at += len;
+  }
+  const end = at + 0.05, o = voice(context, 'sawtooth', t, end), g = context.createGain();
+  vibrato(context, o, 5.2, 12, t, end);
+  g.gain.setValueAtTime(0, t);
+  for (const [s, len, hz] of plan) {
+    const vol = 0.7 + Math.random() * 0.2;
+    o.frequency.setValueAtTime(hz * 0.985, s);
+    o.frequency.exponentialRampToValueAtTime(hz, s + 0.09);    // finding the note
+    g.gain.setValueAtTime(0, s);
+    g.gain.linearRampToValueAtTime(vol, s + 0.07);
+    g.gain.linearRampToValueAtTime(vol * 0.8, s + len - 0.06);
+    g.gain.linearRampToValueAtTime(0, s + len - 0.01);
+  }
+  o.connect(filter(context, 'highpass', 180, 0)).connect(filter(context, 'lowpass', 1500, 0)).connect(g).connect(into);
+  return at - t;
+}
+
+/** Lucy's little songs, high and simple: [Hz, beats]. */
+const C5 = 523.25, E5 = 659.25, G5 = 783.99, A5 = 880;
+const SONGS: [number, number][][] = [
+  [[E5, 0.5], [G5, 0.5], [A5, 1], [G5, 0.5], [E5, 1.5]],
+  [[D5, 0.5], [E5, 0.5], [G5, 1], [E5, 0.5], [D5, 0.5], [C5, 1.5]],
+  [[G5, 1], [E5, 0.5], [E5, 0.5], [D5, 1], [C5, 1.5]],
+  [[C5, 0.5], [D5, 0.5], [E5, 0.5], [G5, 0.5], [E5, 2]],
+];
+const HUM_BEAT = 0.42;
+
+/** Lucy humming to her flower: a soft, high triangle, one of her songs, gliding from note to note and fading at the end of a breath. */
+function hum(context: AudioContext, into: GainNode, t: number): number {
+  const song = pick(SONGS), length = song.reduce((sum, [, beats]) => sum + beats * HUM_BEAT, 0), end = t + length + 0.35;
+  const o = voice(context, 'triangle', t, end), g = context.createGain();
+  vibrato(context, o, 5.5, 10, t, end);
+  o.frequency.setValueAtTime(song[0][0], t);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.85, t + 0.12);
+  let at = t;
+  song.forEach(([hz, beats], i) => {
+    if (i > 0) {
+      o.frequency.setTargetAtTime(hz, at, 0.03);                                       // a little glide
+      g.gain.setValueAtTime(0.85, at - 0.06);
+      g.gain.linearRampToValueAtTime(0.65, at);                                        // the slightest breath between notes
+      g.gain.linearRampToValueAtTime(0.85, at + 0.08);
+    }
+    at += beats * HUM_BEAT;
+  });
+  g.gain.setValueAtTime(0.85, at - 0.05);
+  g.gain.linearRampToValueAtTime(0, at + 0.3);
+  o.connect(filter(context, 'lowpass', 1400, 0)).connect(g).connect(into);
+  return end - t;
+}
+
+/** A soft meow from somewhere behind the cottage: a buzz rising then falling, through a band that opens and closes as a mouth does, muffled. */
+function meow(context: AudioContext, into: GainNode, t: number): number {
+  const dur = 0.55 + Math.random() * 0.35, base = 480 + Math.random() * 120;
+  const o = voice(context, 'sawtooth', t, t + dur + 0.02), mouth = filter(context, 'bandpass', 700, 4);
+  o.frequency.setValueAtTime(base * 0.9, t);
+  o.frequency.linearRampToValueAtTime(base * 1.35, t + dur * 0.35);
+  o.frequency.exponentialRampToValueAtTime(base * 0.75, t + dur);
+  mouth.frequency.setValueAtTime(700, t);
+  mouth.frequency.linearRampToValueAtTime(1700, t + dur * 0.4);
+  mouth.frequency.exponentialRampToValueAtTime(800, t + dur);
+  const g = context.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(1, t + 0.06);
+  g.gain.linearRampToValueAtTime(0.8, t + dur * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(mouth).connect(filter(context, 'lowpass', 2000, 0)).connect(g).connect(into);
+  return dur;
+}
+
+/** The frog on the pond: made in code, it croaks now and then while its layer is wanted. */
+function makeFrog(context: AudioContext): void {
+  addOccasional(context, 'frog', { play: croak, rest: () => between(SOUND_REST.frog) });
+}
+
+/**
+ * A croak, "rib-bit": two short low pulses of a rattling buzz (a saw shaken
+ * by a fast tremolo) through a throaty band, the second longer and dropping
+ * in pitch. Now and then the frog says it twice.
+ */
+function croak(context: AudioContext, into: GainNode, t: number): number {
+  const times = Math.random() < 0.3 ? 2 : 1, end = t + times * 0.45;
+  const o = voice(context, 'sawtooth', t, end), rattle = voice(context, 'sine', t, end);
+  const shake = context.createGain(), depth = context.createGain(), g = context.createGain();
+  rattle.frequency.value = 30;
+  shake.gain.value = 0.5; depth.gain.value = 0.5;         // the tremolo swings the buzz between 0 and 1
+  rattle.connect(depth).connect(shake.gain);
+  g.gain.setValueAtTime(0, t);
+  for (let k = 0; k < times; k++) {
+    const at = t + k * 0.45, pitch = 0.95 + Math.random() * 0.1;
+    const pulses: [number, number, number, number][] = [[at, 0.08, 105, 120], [at + 0.14, 0.13, 125, 85]];   // start, seconds, Hz from, Hz to
+    for (const [s, len, from, to] of pulses) {
+      o.frequency.setValueAtTime(from * pitch, s);
+      o.frequency.linearRampToValueAtTime(to * pitch, s + len);
+      g.gain.setValueAtTime(0, s);
+      g.gain.linearRampToValueAtTime(1, s + 0.01);
+      g.gain.linearRampToValueAtTime(0.7, s + len - 0.02);
+      g.gain.linearRampToValueAtTime(0, s + len);
+    }
+  }
+  o.connect(shake).connect(filter(context, 'bandpass', 380, 2)).connect(filter(context, 'lowpass', 900, 0)).connect(g).connect(into);
+  return end - t;
 }
 
 /** Plays `audio/<file>` into layer `id`'s gain, looped: from `start` for `seconds` when given, else the whole of it. */

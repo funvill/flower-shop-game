@@ -1,4 +1,4 @@
-import { TOTAL, FLOWER_TYPES, FLOWER_SPACING, PATCH_RADIUS } from '../config';
+import { TOTAL, FLOWER_TYPES, FLOWER_SPACING, PATCH_RADIUS, LUCY_FLOWER, LUCY_TYPE } from '../config';
 import { rng } from '../rng';
 import type { Flower } from '../state/game';
 import type { TownMap } from './towns';
@@ -58,5 +58,5 @@ export function placeFlowers(seed: number, map: TownMap): Flower[] {
   }
 
   if (points.length < TOTAL) throw new Error(`placeFlowers: only ${points.length} of ${TOTAL} flowers fit`);
-  return points.map((p, index) => ({ id: index, x: p.x, y: p.y, type: index % FLOWER_TYPES, pickedDay: null, pickedSlot: null }));
+  return points.map((p, index) => ({ id: index, x: p.x, y: p.y, type: index === LUCY_FLOWER ? LUCY_TYPE : index % FLOWER_TYPES, pickedDay: null, pickedSlot: null }));
 }

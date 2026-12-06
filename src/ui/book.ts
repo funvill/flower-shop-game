@@ -20,7 +20,7 @@ import { imageSize, type Art } from '../art/loader';
 import { FLOWER_NAMES, BOTANICAL_NAMES } from '../content/names';
 import { rng } from '../rng';
 import { pageTurn } from '../audio/sound';
-import { reasonOf, receiverOf, turnFor } from '../story/story';
+import { lucySlotOn, reasonOf, receiverOf, saleOrder, turnFor } from '../story/story';
 import { CAST } from '../story/script';
 import type { Flower } from '../state/game';
 import { sleep } from './sleep';
@@ -35,14 +35,15 @@ export interface Plate { type: number; reason: string; pressed: string | null }
 /**
  * A plate for every picked flower, in the order they were picked (day, then
  * the order within the day). Each reason is that of the person the flower was
- * sold to; `pressed` is the treasured thing that turn brought, else null.
+ * sold to (`saleOrder`: Lucy's own flower goes to Lucy); `pressed` is the treasured thing that turn brought, else null.
  */
 export function plates(flowers: Flower[]): Plate[] {
   return flowers
     .filter((f): f is Flower & { pickedDay: number; pickedSlot: number } => f.pickedDay !== null && f.pickedSlot !== null)
     .sort((a, b) => a.pickedDay - b.pickedDay || a.pickedSlot - b.pickedSlot)
     .map(f => {
-      const person = receiverOf(f.pickedDay, f.pickedSlot), gift = turnFor(f.pickedDay, f.pickedSlot).gift;
+      const place = saleOrder(f.pickedDay, lucySlotOn(f.pickedDay, flowers)).indexOf(f.pickedSlot);   // where in the queue it was sold
+      const person = receiverOf(f.pickedDay, place), gift = turnFor(f.pickedDay, place).gift;
       return { type: f.type, reason: reasonOf(person), pressed: gift !== null && gift === CAST[person].treasure ? gift : null };
     });
 }

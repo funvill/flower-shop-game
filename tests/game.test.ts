@@ -1,7 +1,8 @@
 import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown, nextTownIndex, GameState } from '../src/state/game';
 import { canPick } from '../src/state/rules';
 import { queueFor } from '../src/story/story';
-import { DAYS, PER_DAY, LUCY_FLOWER } from '../src/config';
+import { DAYS, PER_DAY, LUCY_FLOWER, LUCY_TYPE, SAVE_VERSION } from '../src/config';
+import { GROWER } from '../src/story/script';
 import { TOWNS } from '../src/world/towns';
 const flowers = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));
 /** The lowest-id flower that can be picked now, or undefined. */
@@ -12,7 +13,21 @@ function playDay(s: GameState) { s = openShop(pickSix(s)); for (let i = 0; i < 8
 const playTown = (s: GameState) => { s = arrive(s); for (let d = 0; d < DAYS; d++) s = playDay(s); return finish(s); };
 
 test('starts on day 1 in the arrival', () => { const s = newGame(flowers()); expect([s.day, s.phase]).toEqual([1, 'arrival']); });
-test('a new game is version 4', () => { expect(newGame(flowers()).version).toBe(4); });
+test('a new game carries the save version', () => { expect(newGame(flowers()).version).toBe(SAVE_VERSION); });
+test("the shop opens with the flowers in the order picked, but Lucy's own waits on the shelf for her turn", () => {
+  const all = flowers().map(f => (f.id === LUCY_FLOWER ? { ...f, type: LUCY_TYPE } : f));
+  const before: GameState = arrive(newGame(all));
+  let s: GameState = { ...before, day: DAYS, flowers: before.flowers.map(f => (f.id > PER_DAY - 1 ? { ...f, pickedDay: 1, pickedSlot: 0 } : f)) };
+  for (const id of [1, 2, LUCY_FLOWER, 3, 4, 5]) s = pick(s, id);     // on the last day hers is picked in any order
+  expect(s.basket[2]).toBe(LUCY_TYPE);
+  const open = openShop(s), place = queueFor(DAYS).indexOf(GROWER);
+  expect(open.basket[place]).toBe(LUCY_TYPE);
+  expect([...open.basket].sort()).toEqual([...s.basket].sort());
+  expect(open.basket.filter(t => t !== LUCY_TYPE)).toEqual(s.basket.filter(t => t !== LUCY_TYPE));   // the rest keep their order
+  // On a day hers is not picked, nothing moves.
+  let d = arrive(newGame(all)); for (let i = 1; i <= PER_DAY; i++) d = pick(d, i);
+  expect(openShop(d).basket).toEqual(d.basket);
+});
 test('picking is ignored before the arrival ends', () => { const s = newGame(flowers()); expect(pick(s, 0)).toBe(s); });
 test('the sixth pick ends the morning', () => {
   let s = arrive(newGame(flowers())); for (let i = 1; i <= 5; i++) s = pick(s, i);
@@ -76,14 +91,13 @@ test('next town only while leaving, cycling 0 -> 1 -> 2 -> 0 for ever, each a ne
 });
 
 describe("Lucy's flower", () => {
-  test('picking it before every other flower is gone leaves the state unchanged', () => {
+  test('picking it before the last day leaves the state unchanged; on the last day it is picked in any order', () => {
     let s = arrive(newGame(flowers()));
-    expect(pick(s, LUCY_FLOWER)).toBe(s);
-    for (let d = 0; d < DAYS - 1; d++) s = playDay(s);
+    for (let d = 0; d < DAYS - 1; d++) { expect(pick(s, LUCY_FLOWER)).toBe(s); s = playDay(s); }
     expect(s.day).toBe(DAYS);
-    expect(pick(s, LUCY_FLOWER)).toBe(s);
-    for (const id of [25, 26, 27, 28]) s = pick(s, id);
-    expect(pick(s, LUCY_FLOWER)).toBe(s);                       // flower 29 still stands
+    s = pick(pick(s, 25), 26);
+    const picked = pick(s, LUCY_FLOWER);                        // with three others still standing
+    expect(picked.flowers[LUCY_FLOWER]).toMatchObject({ pickedDay: DAYS, pickedSlot: 2 });
   });
   test('with five picked on the last day and hers left, it is picked and the morning ends', () => {
     let s = arrive(newGame(flowers()));
@@ -94,12 +108,12 @@ describe("Lucy's flower", () => {
     expect(s.phase).toBe('return');
     expect(s.flowers[LUCY_FLOWER]).toMatchObject({ pickedDay: DAYS, pickedSlot: 5 });
   });
-  test('a five-day game always picking the lowest-id pickable flower picks all thirty, hers last', () => {
+  test('a five-day game always picking the lowest-id pickable flower picks all thirty, hers on the last day', () => {
     let s = arrive(newGame(flowers()));
     for (let d = 0; d < DAYS; d++) s = playDay(s);
     expect(s.flowers.every(f => f.pickedDay !== null)).toBe(true);
     expect([s.day, s.phase]).toEqual([DAYS + 1, 'lastMorning']);
-    expect(s.flowers[LUCY_FLOWER]).toMatchObject({ pickedDay: DAYS, pickedSlot: PER_DAY - 1 });
+    expect(s.flowers[LUCY_FLOWER]).toMatchObject({ pickedDay: DAYS });
   });
 });
 test("the next town's index: the town after this one, the first after the last", () => {

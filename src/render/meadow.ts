@@ -7,13 +7,15 @@
  */
 import { W, H, PATCH_RADIUS, LUCY_FLOWER, ARRIVAL_TRAVEL, ARRIVAL_PARKED, ARRIVAL_UNFOLD, ARRIVAL_TOTAL } from '../config';
 import type { GameState, Flower } from '../state/game';
-import { bloomed, isRunDown } from '../state/rules';
+import { bloomed, frogOut, isRunDown } from '../state/rules';
 import type { TownMap } from '../world/towns';
 import { cartRoad, besideCart } from '../world/farewell';
 import { CART_W, CART_H, SELLER_H } from '../world/placement';
 import { imageSize, type Art } from '../art/loader';
 import { assetDef } from '../art/manifest';
-import { drawFaded, drawSpriteFaded, type Patch } from './fade';
+import { drawFaded, drawSpriteFaded, fadedColour, type Patch } from './fade';
+import { drawFrog } from '../life/frog';
+import { drawWashing } from '../life/washing';
 import { drawCartGifts, drawGift } from './gifts';
 import { rng } from '../rng';
 import type { PersonId } from '../story/script';
@@ -106,6 +108,29 @@ const patchStage = (s: GameState) => {
   return f && f.pickedDay === null && !bloomed(s.day) ? 0 : 1;
 };
 
+// The apples on Sara's tree: how many, how far from the crown's middle they hang, and their colours.
+const APPLES = 9, APPLE_RX = 46, APPLE_RY = 34, APPLE_SEED = 77;
+const APPLE = '#d8342c', APPLE_DARK = '#7a1a18', APPLE_SHINE = '#f6a08c';
+
+function drawApples(ctx: CanvasRenderingContext2D, tree: Point, fade: number): void {
+  const random = rng(APPLE_SEED);
+  for (let i = 0; i < APPLES; i++) {
+    const a = (i + random() * 0.7) / APPLES * Math.PI * 2, r = 0.35 + random() * 0.65;
+    const x = Math.round(tree.x + Math.cos(a) * APPLE_RX * r), y = Math.round(tree.y + Math.sin(a) * APPLE_RY * r);
+    ctx.fillStyle = fadedColour(APPLE_DARK, fade); ctx.fillRect(x - 4, y - 3, 8, 6); ctx.fillRect(x - 3, y - 4, 6, 8);
+    ctx.fillStyle = fadedColour(APPLE, fade); ctx.fillRect(x - 3, y - 3, 6, 6);
+    ctx.fillStyle = fadedColour(APPLE_SHINE, fade); ctx.fillRect(x - 2, y - 2, 2, 2);
+  }
+}
+
+// The painted fence is covered with the clear grass just above it, and the washing line stands there instead.
+const COVER_PAD = 6, COVER_ABOVE = 2;
+
+function coverFence(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, spot: { x: number; y: number; w: number; h: number }): void {
+  const w = spot.w + 2 * COVER_PAD, h = spot.h + 2 * COVER_ABOVE, x = spot.x - w / 2, y = spot.y - h / 2;
+  ctx.drawImage(canvas, x, y - h, w, h, x, y, w, h);
+}
+
 function drawHole(ctx: CanvasRenderingContext2D, f: Flower): void {
   const random = rng(f.id + 1), cy = f.y - 2;
   ctx.save();
@@ -140,8 +165,10 @@ export function createGround(art: Art): {
       if (next === key) return;
       key = next;
       drawFaded(gctx, art.get(m.background), art.faded(m.background), amount, ps);
+      for (const spot of m.decaySpots) if (spot.kind === 'fence') coverFence(gctx, canvas, spot);
+      drawApples(gctx, m.appleTree, groundFadeAt(m.appleTree.x, m.appleTree.y, amount, ps));
       for (const spot of m.decaySpots) {
-        if (!isRunDown({ x: spot.ax, y: spot.ay }, s)) continue;
+        if (spot.kind === 'fence' || !isRunDown({ x: spot.ax, y: spot.ay }, s)) continue;   // the washing line shows its own wear
         const id = `decay-${spot.kind}`;
         drawSpriteFaded(gctx, art.get(id), art.faded(id), groundFadeAt(spot.x, spot.y, amount, ps), spot.x - spot.w / 2, spot.y - spot.h / 2, spot.w, spot.h);
       }
@@ -156,11 +183,29 @@ export function createGround(art: Art): {
   };
 }
 
+/** Where the grave stone's base is from its flower's foot: up and to the left, so the flower stands before it without hiding it. */
+export const GRAVE_STONE = { dx: -22, dy: -14 };
+
+/**
+ * What lives in the town besides its people: the washing line, bare once the ground under it has run down, and on the
+ * first day the frog on the pond.
+ */
+export function townLife(ctx: CanvasRenderingContext2D, m: TownMap, s: GameState, amount: number, ps: Patch[], t: number): Item[] {
+  const items: Item[] = [];
+  for (const spot of m.decaySpots) {
+    if (spot.kind !== 'fence') continue;
+    const base = { x: spot.x, y: spot.y + spot.h / 2 - 2 };
+    items.push({ y: base.y, draw: () => drawWashing(ctx, base, spot.w, t, groundFadeAt(spot.x, spot.y, amount, ps), isRunDown({ x: spot.ax, y: spot.ay }, s)) });
+  }
+  if (frogOut(s.day)) items.push({ y: m.frog.y, draw: () => drawFrog(ctx, m.frog, t, groundFadeAt(m.frog.x, m.frog.y, amount, ps)) });
+  return items;
+}
+
 /** The grave stone stands behind its flower, the window box in front of its stems; both stay, empty, once it is picked. And Peter's hive. */
 export function ownedProps(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, amount: number, ps: Patch[]): Item[] {
   const items: Item[] = [];
   for (const o of m.owned) {
-    if (o.kind === 'grave') items.push({ y: o.y - 1, draw: () => drawProp(ctx, art, 'prop-grave', o.x, o.y - 4, amount, ps) });
+    if (o.kind === 'grave') items.push({ y: o.y + GRAVE_STONE.dy, draw: () => drawProp(ctx, art, 'prop-grave', o.x + GRAVE_STONE.dx, o.y + GRAVE_STONE.dy, amount, ps) });
     if (o.kind === 'box') items.push({ y: o.y + 1, draw: () => drawProp(ctx, art, 'prop-box', o.x, o.y + 4, amount, ps) });
   }
   items.push({ y: m.hive.y, draw: () => drawProp(ctx, art, 'prop-hive', m.hive.x, m.hive.y, amount, ps) });

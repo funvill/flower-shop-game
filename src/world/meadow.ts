@@ -4,6 +4,7 @@ import type { TownMap } from './towns';
 import type { PersonId } from '../story/script';
 
 export type Rect = [x0: number, y0: number, x1: number, y1: number];
+/** 'fence' is where the washing line stands (it was a fence in the first painting): once run down, the line hangs bare. */
 export type DecayKind = 'window' | 'door' | 'roof' | 'fence' | 'pond' | 'path' | 'grass';
 
 /**
@@ -39,7 +40,7 @@ const HIVE_SOLID: Rect = [1304, 360, 1340, 376];
 
 const SOLIDS: Rect[] = [
   [95, 395, 328, 548],    // pond (must stay first)
-  [410, 375, 578, 422],   // fence
+  [410, 375, 578, 422],   // the washing line (the painted fence's foot)
   [45, 420, 90, 458],     // stones left of the pond
   [96, 358, 120, 378],    // stone above the pond
   [1000, 307, 1046, 350], // rock below the yellow cottage's path
@@ -111,7 +112,7 @@ const SPECS: Spec[] = [
   ['roof', 215, 105, 90, 60, 215, 236],     // red, side wing
   ['roof', 630, 75, 90, 60, 625, 236],      // blue, left slope (kept inside the eave)
   ['roof', 1193, 75, 90, 60, 1205, 236],    // yellow, right slope (kept inside the eave)
-  // fence, pond
+  // the washing line (over the painted fence), pond
   ['fence', 494, 398, 170, 50],
   ['pond', 212, 470, 240, 170],
   // path
@@ -151,6 +152,10 @@ const ARRIVAL_PATH: [number, number][] = [
 
 /** On the grass at the pond's right-hand edge, where the water is heard from. */
 const POND = { x: 372, y: 470 };
+/** On the water, towards the pond's far bank. */
+const FROG = { x: 236, y: 452 };
+/** The crown of the tree between the red and blue cottages. */
+const APPLE_TREE = { x: 514, y: 58 };
 
 /**
  * The three flowers whose places belong to someone; they are flowers 0, 1 and 2, in this order.
@@ -188,5 +193,5 @@ export const TOWN_A: TownMap = {
   walkBounds: WALK_BOUNDS, plantBounds: PLANT_BOUNDS, solids: SOLIDS, noPlant: NO_PLANT,
   decaySpots: DECAY_SPOTS, occluders: OCCLUDERS,
   cartSpot: CART_SPOT, cartSolid: CART_SOLID, start: START,
-  arrivalPath: ARRIVAL_PATH, pond: POND, hive: HIVE, owned: OWNED, posts: POSTS,
+  arrivalPath: ARRIVAL_PATH, pond: POND, hive: HIVE, frog: FROG, appleTree: APPLE_TREE, owned: OWNED, posts: POSTS,
 };

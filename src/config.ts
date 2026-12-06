@@ -12,6 +12,7 @@ export const W = 1376, H = 768;
 export const DAYS = 5, PER_DAY = 6, QUEUE = 8, TOTAL = DAYS * PER_DAY;
 export const FLOWER_TYPES = 6;
 export const LUCY_FLOWER = 0;      // the flower in Lucy's patch: it can only be picked last
+export const LUCY_TYPE = FLOWER_TYPES;   // its kind, the one after the six that grow wild: there is only ever one of it
 export const LUCY_BLOOM_DAY = 3;   // the day it is in bloom from
 
 // ---- The town fading, day by day ----
@@ -25,6 +26,7 @@ export const BUTTERFLIES = [6, 4, 2, 0, 0];
 export const CATS = [2, 1, 1, 0, 0];
 export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
 export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
+export const FROG_DAYS = 1;            // a frog sits on the pond for this many days from the first; then it is gone
 export const LIT_WINDOWS = [5, 4, 3, 2, 1];   // cottage windows lit at dusk: all, most, half, two, one
 
 // ---- The arrival: the cart rolls into a town (src/render/meadow.ts) ----
@@ -49,7 +51,10 @@ export const GREY_AVOID_RADIUS = 110; // people keep out of this circle round ev
 export const STAND_SEARCH = 160;      // px along the line from a post to its door searched for clear ground
 export const PERSON_SPEED = 40;       // px a second: they walk slowly
 export const GO_IN_FADE = 120;        // someone going indoors fades out once this near their door, over the time it takes to walk this far
-export const TALK_GAP_MIN = 12, TALK_GAP_MAX = 20;   // seconds between one exchange and the next
+export const TALK_GAP_MIN = 12, TALK_GAP_MAX = 20;   // seconds before the same exchange is said again
+export const TALK_PAUSE = 1.2;        // seconds of quiet between one exchange and the next anywhere in town: only one shows at a time
+export const STROLL_RADIUS = 70;      // px from their place the strollers wander (less up and down the screen)
+export const STROLL_REST_MIN = 5, STROLL_REST_MAX = 12;   // seconds a stroller stands before setting off again
 // Lucy trying to fly her kite at her post (src/life/kite.ts), while she still has it. Seconds: it stays in her hand
 // KITE_REST_MIN to KITE_REST_MAX between tries, climbs for KITE_CLIMB, hangs for KITE_HANG, flutters down for KITE_FALL,
 // lies on the grass for KITE_ON_GRASS and is gathered up over KITE_GATHER.
@@ -71,7 +76,10 @@ export const TURN_AFTER_SALE = 1.6;   // a sale with no gift: from the heart to 
 export const TURN_AFTER_NONE = 0.3;   // no flower left for them: after their words, before they go
 export const TURN_AFTER_GIFT = 0.3;   // after a gift lands on the cart
 export const TURN_LEAVE_BEAT = 1.0;   // after one turns to go, before the next at the front begins
-export const GIFT_FLIGHT_SECONDS = 0.9, GIFT_FLIGHT_ARC = 90;   // a gift's arc from their hands to the cart, and its rise in px
+export const GIFT_FLIGHT_SECONDS = 0.9, GIFT_FLIGHT_ARC = 90;   // a gift's arc down to its place on the cart, and its rise in px
+// Before that it is held up to be seen: GIFT_SHOW_IN seconds out of their hand to the middle, growing to GIFT_SHOW_PX across
+// (four times its painted 64), held there over its line for GIFT_SHOW_HOLD seconds (a press lets it go sooner).
+export const GIFT_SHOW_IN = 0.4, GIFT_SHOW_HOLD = 3, GIFT_SHOW_PX = 256;
 export const NOD_SECONDS = 0.7;       // a nod instead of words
 export const OFFER_SECONDS = 0.6;     // nothing left to give: empty hands held out to her
 export const PASS_GAP = 78;           // px short of the one they pass their flower to that the giver stops
@@ -123,7 +131,7 @@ export const PAGE_TURN_VOLUME = 0.05; // a page of the book turning
 
 // ---- Sound: the town, in layers that live at places in the meadow (src/story/sound.ts, src/audio/layers.ts) ----
 export const SOUND_REACH = {          // px from its place at which a layer can no longer be heard; full within a quarter of it
-  fiddle: 420, needles: 260, singing: 340, murmur: 300, ticking: 90, bees: 320, water: 380, cat: 360,
+  fiddle: 420, needles: 260, singing: 340, murmur: 300, ticking: 90, bees: 320, water: 380, cat: 360, frog: 300,
 };
 export const BEES_MAX = 6;            // bees drawn round Peter's hive at most (two for each flower still near it)
 export const BEES_NEAR = 250;         // px round Peter's post: the bees stay while any flower but Lucy's stands this near
@@ -135,10 +143,18 @@ export const SOUND_TICK = 0.1;        // seconds between one setting of the laye
 export const LAYER_FADE = 1.5;        // seconds a layer takes to cross-fade to a new level
 export const LAYER_LEVEL = {          // each layer's loudness at level 1, under the master gain; all well under the voices
   birds: 0.4, wind: 0.05, bell: 0.035, ticking: 0.025, bees: 0.012,
-  fiddle: 0.3, needles: 0.25, singing: 0.3, murmur: 0.25, water: 0.25, cat: 0.2,
+  fiddle: 0.3, needles: 0.25, singing: 0.3, murmur: 0.25, water: 0.25, cat: 0.2,   // these six from their recordings
+  frog: 0.035,
+};
+export const STAND_IN_LEVEL = {       // the same six made in code while their recordings are missing, in place of the levels above
+  fiddle: 0.015, needles: 0.02, singing: 0.015, murmur: 0.04, water: 0.04, cat: 0.03,
 };
 export const BELL_MIN = 40, BELL_MAX = 70;   // seconds between one far-off bell and the next
+export const SOUND_REST = {           // seconds of quiet, at least and at most, after a phrase, a run of stitches, a sentence, a drip, a meow, a croak
+  fiddle: [6, 16], needles: [0.8, 4], singing: [3, 9], murmur: [0.4, 2.5], water: [0.3, 2.5], cat: [30, 80], frog: [5, 15],
+} as const;
+export const FIDDLE_RESTART = [1, 2.5] as const;   // seconds before Tom starts a tune again from the top, when he has stopped partway
 
 // ---- The saved game ----
-export const SAVE_VERSION = 4;        // bump whenever the saved game's shape changes
+export const SAVE_VERSION = 5;        // bump whenever the saved game's shape changes
 export const SAVE_KEY = `flower-shop-save-v${SAVE_VERSION}`;

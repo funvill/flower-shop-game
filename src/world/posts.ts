@@ -20,7 +20,8 @@ export function greyCores(s: Pick<GameState, 'flowers'>): Core[] {
   return s.flowers.filter(f => f.pickedDay !== null).map(f => ({ x: f.x, y: f.y, r: GREY_AVOID_RADIUS }));
 }
 
-const clear = (p: Point, cores: Core[], map: TownMap) => !blocked(p.x, p.y, map) && cores.every(c => Math.hypot(p.x - c.x, p.y - c.y) >= c.r);
+/** Whether someone can stand at `p`: on ground their feet fit, outside every grey core. */
+export const clear = (p: Point, cores: Core[], map: TownMap): boolean => !blocked(p.x, p.y, map) && cores.every(c => Math.hypot(p.x - c.x, p.y - c.y) >= c.r);
 
 /**
  * Where the person at `post` stands: the post if it is clear; else the nearest clear,

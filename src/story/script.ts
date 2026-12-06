@@ -29,6 +29,12 @@ export const CAST: Person[] = [
   { id: 7, name: 'Sally', reason: 'for my bouquet', treasure: 'ribbon', home: 'yellow' },
 ];
 
+/** Lucy: the one flower she grows herself is kept for her turn on the day it is picked (src/story/story.ts saleOrder). */
+export const GROWER: PersonId = 0;
+
+/** Anne, John and Sally stroll a little round their posts in the morning; the others are busy where they stand. */
+export const STROLLERS: PersonId[] = [4, 5, 7];
+
 /** How each person looks and sounds on the street, by id. Never shown as words. */
 export interface Bearing {
   /** Their voice in the dialogue box, Hz. */
@@ -205,12 +211,13 @@ export const SCRIPT: DayScript[] = [
   // Day five
   {
     queue: [
-      T(0, 'Somebody took my flower. I looked everywhere. I need a flower to cheer up my mom. You can have my kite.', 'kite'),
       T(3, "The last jar. The bees are gone. There's not enough for the wedding cake. You should have it.", 'honey'),
-      T(4, null, null),
-      T(6, null, null),
-      T(1, null, null),
+      T(4, "Only three children came to school today. I'll put this on my desk where they can see it.", null),
+      T(6, "For the wedding table. One flower will have to do. It's still my daughter's day.", null),
+      T(1, 'One last look at something real before I pack. Thank you for all of them.', null),
       { person: 2, line: 'For Sally.', gift: null, apology: null, passesTo: 7, stage: 'he gives his flower to Sally in the queue' },
+      // Lucy is the last one served in the town, and the flower kept for her is the one she grew (saleOrder).
+      T(0, 'Somebody took my flower. I looked everywhere. I need a flower to cheer up my mom. You can have my kite.', 'kite', 'the last flower on the cart is her own'),
       W(7, "I'm sorry.", 'One is plenty. He gave me his.', "holding Tom's flower"),
       W(5, "I'm sorry, John.", "Thank you for all of them. She would have liked you. I'll just sit with her today."),
     ],
@@ -233,7 +240,7 @@ export const DOC = {
     { intro: 'Still warm. A little less talk in the meadow.', silent: '' },
     { intro: "Lucy's flower has bloomed. Mary and John stay indoors; the others are out, but only Lucy talks in the meadow now. The first treasured things are given, and Sally and Peter see Tom's fiddle on the cart.", silent: '' },
     { intro: "Shorter lines. Only Lucy, Anne and Peter are out; Tom's doorstep and Rose's easel are empty. At the cart Rose, Tom and Mary have nothing left to give, and hold out empty hands.", silent: 'Nobody speaks.' },
-    { intro: 'The wedding day. Lucy has found her flower gone. Three of them only nod.', silent: 'Nobody is out. One flower is left when she comes to it.' },
+    { intro: 'The wedding day. Everyone served still has something to say. Lucy, who found her flower gone, is the last one served, and is sold her own flower.', silent: 'Nobody is out. One flower is left when she comes to it.' },
   ],
   book: 'Under each plate, in small script, the reason one of them gave:',
 };

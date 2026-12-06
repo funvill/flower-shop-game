@@ -2,7 +2,7 @@ import { townMap, mirrorMap, TOWNS } from '../src/world/towns';
 import { placeFlowers, FLOWER_H, SELLER_H, CART_PAD_SIDES, CART_PAD_TOP } from '../src/world/placement';
 import { blocked, step } from '../src/world/movement';
 import { newGame, nextTown, finish, leave } from '../src/state/game';
-import { W, BEES_NEAR, FLOWER_SEED, FLOWER_SPACING, LUCY_FLOWER, PATCH_RADIUS } from '../src/config';
+import { W, BEES_NEAR, FLOWER_TYPES, LUCY_TYPE, FLOWER_SEED, FLOWER_SPACING, LUCY_FLOWER, PATCH_RADIUS } from '../src/config';
 import { CAST } from '../src/story/script';
 for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   const m = townMap(t), f = placeFlowers(FLOWER_SEED + t, m);
@@ -12,7 +12,7 @@ for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
     expect(m.owned.map(o => [o.kind, o.person])).toEqual([['patch', 0], ['grave', 5], ['box', 6]]);
   });
   test('the owned three are flowers 0, 1 and 2, on their points', () => { expect(f.slice(0, 3).map(x => [x.id, x.x, x.y])).toEqual(m.owned.map((o, i) => [i, o.x, o.y])); });
-  test('five of each type, types cycling by id', () => { for (let k = 0; k < 6; k++) expect(f.filter(x => x.type === k)).toHaveLength(5); for (const x of f) expect(x.type).toBe(x.id % 6); });
+  test("types cycle by id, but Lucy's flower is its own kind", () => { for (const x of f) expect(x.type).toBe(x.id === LUCY_FLOWER ? LUCY_TYPE : x.id % FLOWER_TYPES); });
   test('none crowd each other, the owned three included', () => { for (const a of f) for (const b of f) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(FLOWER_SPACING); });
   test('none under the cart', () => { const c = m.cartSolid; for (const x of f) expect(x.x > c[0] - CART_PAD_SIDES && x.x < c[2] + CART_PAD_SIDES && x.y > c[1] - CART_PAD_TOP && x.y < c[3] + CART_PAD_SIDES).toBe(false); });
   test('every decay spot anchor is within reach of a flower', () => { for (const s of m.decaySpots) expect(f.some(x => Math.hypot(x.x - s.ax, x.y - s.ay) <= PATCH_RADIUS)).toBe(true); });
@@ -70,7 +70,7 @@ const TOWN_0_LAYOUT = [
   [1048, 381], [1307, 328], [906, 656], [723, 578], [1324, 438], [170, 588], [599, 715], [612, 399], [1153, 744], [136, 289],
 ];
 test('town 0 keeps its pinned flower layout', () => {
-  expect(placeFlowers(FLOWER_SEED, townMap(0))).toEqual(TOWN_0_LAYOUT.map(([x, y], id) => ({ id, x, y, type: id % 6, pickedDay: null, pickedSlot: null })));
+  expect(placeFlowers(FLOWER_SEED, townMap(0))).toEqual(TOWN_0_LAYOUT.map(([x, y], id) => ({ id, x, y, type: id === LUCY_FLOWER ? LUCY_TYPE : id % FLOWER_TYPES, pickedDay: null, pickedSlot: null })));
 });
 
 for (let t = 0; t < TOWNS; t++) test(`town ${t}: Peter's hive stands on solid ground beside him, on no flower`, () => {
@@ -82,5 +82,19 @@ for (let t = 0; t < TOWNS; t++) test(`town ${t}: Peter's hive stands on solid gr
   // No flower stands in the hive or just in front of it (the hive is 44 wide and 50 high, on its base).
   for (const f of placeFlowers(FLOWER_SEED + t, m)) {
     expect(Math.abs(f.x - m.hive.x) < 40 && f.y > m.hive.y - 40 && f.y < m.hive.y + 30, `flower ${f.id}`).toBe(false);
+  }
+});
+
+test('in every town the frog sits on the pond, the apples hang in a tree crown, and the washing line keeps the old fence\'s foot', () => {
+  for (let t = 0; t < TOWNS; t++) {
+    const m = townMap(t), [x0, y0, x1, y1] = m.solids[0];
+    expect(m.frog.x).toBeGreaterThan(x0 + 30); expect(m.frog.x).toBeLessThan(x1 - 30);
+    expect(m.frog.y).toBeGreaterThan(y0 + 30); expect(m.frog.y).toBeLessThan(y1 - 30);
+    const crown = m.occluders.some(o => { const xs = o.poly.map(p => p[0]), ys = o.poly.map(p => p[1]); return m.appleTree.x > Math.min(...xs) + 40 && m.appleTree.x < Math.max(...xs) - 40 && m.appleTree.y > Math.min(...ys) && m.appleTree.y < Math.max(...ys); });
+    expect(crown, `town ${t}`).toBe(true);
+    const line = m.decaySpots.filter(s => s.kind === 'fence');
+    expect(line.length).toBe(1);
+    // Nobody walks through it: a solid lies under the line from post to post.
+    expect(m.solids.some(r => r[0] <= line[0].x - line[0].w / 2 + 10 && r[2] >= line[0].x + line[0].w / 2 - 10 && r[1] < line[0].y + line[0].h / 2 && r[3] > line[0].y)).toBe(true);
   }
 });
