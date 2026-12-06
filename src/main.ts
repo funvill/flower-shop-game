@@ -7,7 +7,7 @@ import { loadArt } from './art/loader';
 import { startLoop, type Scene } from './render/loop';
 import { bindInput } from './input';
 import { rng, shuffle } from './rng';
-import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, nextTown, type GameState } from './state/game';
+import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown, type GameState } from './state/game';
 import { save, restore, reset, rehydrate, safeLocalStorage } from './state/save';
 import { placeFlowers } from './world/placement';
 import { townMap } from './world/towns';
@@ -17,7 +17,6 @@ import { createDark, playEnding } from './scenes/ending';
 import { dusk } from './ui/overlays';
 import { showWelcome } from './ui/welcome';
 import { mountAbout } from './ui/about';
-import { VILLAGERS } from './content/names';
 import { ambientVolume } from './state/rules';
 import { unlock, setAmbient } from './audio/sound';
 
@@ -44,7 +43,7 @@ function playedUntil(day: number, town: number): GameState {
   while (s.day < day && s.phase === 'morning') {
     const unpicked = s.flowers.filter(f => f.pickedDay === null).map(f => f.id);
     for (const id of shuffle(unpicked, random).slice(0, PER_DAY)) s = pick(s, id);
-    s = openShop(s, shuffle(VILLAGERS, random).slice(0, QUEUE));
+    s = openShop(s);
     for (let i = 0; i < QUEUE; i++) s = serveNext(s).state;
     s = nextMorning(closeShop(s));
   }
@@ -61,7 +60,7 @@ function afternoonOf(morning: GameState, served: number): GameState {
   let s = morning;
   const unpicked = s.flowers.filter(f => f.pickedDay === null).map(f => f.id);
   for (const id of shuffle(unpicked, random).slice(0, PER_DAY)) s = pick(s, id);
-  s = openShop(s, shuffle(VILLAGERS, random).slice(0, QUEUE));
+  s = openShop(s);
   for (let i = 0; i < served; i++) s = serveNext(s).state;
   return s;
 }
@@ -127,7 +126,7 @@ async function start(canvas: HTMLCanvasElement) {
   const meadow = createMeadow(game, { onReturned() { void toStreet(); } });
 
   /** The game is over, or is ending: the player never gets control back. */
-  const finished = () => state.phase === 'lastMorning' || state.phase === 'ended';
+  const finished = () => state.phase === 'lastMorning' || state.phase === 'ended' || state.phase === 'leaving' || state.phase === 'rest';
 
   /** Runs one scripted stretch with the player locked out; never two at once. */
   const script = async (body: () => Promise<void>) => {
@@ -165,11 +164,19 @@ async function start(canvas: HTMLCanvasElement) {
     await ending();
   };
 
-  // The card, the book, and "Move to the next town?"; then the arrival in the next town, with no welcome.
+  // The card, the book, and "Move to the next town?"; then on to the next town.
   const ending = async () => {
     await playEnding(game);
-    game.set(nextTown(state, flowersFor((state.town + 1) % TOWNS)));   // saved: a reload is mid-arrival
+    game.set(leave(state));                  // the leaving shot comes later (Task 6); for now it is passed straight through
+    await moveOn();
+  };
+
+  // Leaving: the arrival in the next town, with no welcome; after the last town, the rest (for now the dark).
+  const moveOn = async () => {
+    const last = state.townsPlayed + 1 >= TOWNS;
+    game.set(nextTown(state, flowersFor(last ? 0 : (state.town + 1) % TOWNS)));   // saved: a reload is mid-arrival
     setAmbient(ambientVolume(state.day));
+    if (state.phase === 'rest') { scene = dark; return; }
     scene = meadow;
     const arrived = new Promise<void>(done => meadow.playArrival(done));
     await dusk(false);                       // the dusk lifts on the new meadow as the cart comes in
@@ -214,6 +221,14 @@ async function start(canvas: HTMLCanvasElement) {
     case 'ended':
       scene = dark;
       void script(ending);
+      break;
+    case 'leaving':
+      scene = dark;
+      void script(moveOn);
+      break;
+    case 'rest':
+      scene = dark;
+      locked = true;
       break;
     case 'afternoon':
       scene = street;

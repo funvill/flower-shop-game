@@ -1,29 +1,42 @@
 import { save, restore, reset, rehydrate } from '../src/state/save';
-import { SAVE_KEY } from '../src/config';
-import { newGame, arrive, pick, openShop, serveNext } from '../src/state/game';
+import { SAVE_KEY, DAYS, TOWNS } from '../src/config';
+import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown } from '../src/state/game';
+import { queueFor } from '../src/story/story';
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m }; };
-const flowers = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null }));
+const flowers = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));
+test('the save key is version 3', () => { expect(SAVE_KEY).toBe('flower-shop-save-v3'); });
 test('round trip mid-morning keeps the picked flowers and the basket', () => {
   const st = mem(); let s = arrive(newGame(flowers())); s = pick(pick(s, 4), 9); save(s, st); expect(restore(st)).toEqual(s);
 });
 test('round trip mid-queue keeps who is still waiting', () => {
   const st = mem(); let s = arrive(newGame(flowers())); for (let i = 0; i < 6; i++) s = pick(s, i);
-  s = openShop(s, [3, 1, 4, 0, 5, 2, 7, 6]); s = serveNext(serveNext(s).state).state; save(s, st);
-  const r = restore(st)!; expect(r.served).toBe(2); expect(r.queue).toEqual([3, 1, 4, 0, 5, 2, 7, 6]); expect(r.basket).toHaveLength(4);
+  s = openShop(s); s = serveNext(serveNext(s).state).state; save(s, st);
+  const r = restore(st)!; expect(r.served).toBe(2); expect(r.queue).toEqual(queueFor(1)); expect(r.basket).toHaveLength(4);
 });
 test('nothing saved gives null', () => { expect(restore(mem())).toBeNull(); });
 test('corrupt or foreign data gives null', () => {
-  for (const bad of ['{', '[]', '{"version":2}', '{"version":2,"town":0,"day":1,"phase":"morning","flowers":[]}', 'null']) { const st = mem(); st.m.set('flower-shop-save-v2', bad); expect(restore(st)).toBeNull(); }
+  for (const bad of ['{', '[]', '{"version":3}', '{"version":3,"town":0,"townsPlayed":0,"day":1,"phase":"morning","flowers":[]}', 'null']) { const st = mem(); st.m.set(SAVE_KEY, bad); expect(restore(st)).toBeNull(); }
 });
-test('a version-1 save gives null', () => {
-  const st = mem(); const old = { ...arrive(newGame(flowers())), version: 1 }; delete (old as { town?: number }).town;
-  st.m.set('flower-shop-save-v2', JSON.stringify(old)); expect(restore(st)).toBeNull();
+test('a version-2 save gives null', () => {
+  const st = mem(); const old = { ...arrive(newGame(flowers())), version: 2 }; delete (old as { townsPlayed?: number }).townsPlayed;
+  st.m.set(SAVE_KEY, JSON.stringify(old)); expect(restore(st)).toBeNull();
 });
 test('a save in a town that does not exist gives null', () => {
-  const st = mem(); st.m.set('flower-shop-save-v2', JSON.stringify({ ...arrive(newGame(flowers())), town: 7 })); expect(restore(st)).toBeNull();
+  const st = mem(); st.m.set(SAVE_KEY, JSON.stringify({ ...arrive(newGame(flowers())), town: 7 })); expect(restore(st)).toBeNull();
 });
 test('a town-1 mid-morning state round-trips', () => {
-  const st = mem(); let s = arrive(newGame(flowers(), 1)); s = pick(s, 2); save(s, st); expect(restore(st)).toEqual(s); expect(restore(st)!.town).toBe(1);
+  const st = mem(); let s = arrive(newGame(flowers(), 1, 1)); s = pick(s, 2); save(s, st); expect(restore(st)).toEqual(s); expect(restore(st)!.town).toBe(1);
+});
+test('the leaving and the rest round-trip', () => {
+  let s = arrive(newGame(flowers(), 2, TOWNS - 1));
+  for (let d = 0; d < DAYS; d++) {
+    for (const f of s.flowers.filter(x => x.pickedDay === null).slice(0, 6)) s = pick(s, f.id);
+    s = openShop(s); for (let i = 0; i < 8; i++) s = serveNext(s).state; s = nextMorning(closeShop(s));
+  }
+  const leaving = leave(finish(s));
+  let st = mem(); save(leaving, st); expect(restore(st)).toEqual(leaving);
+  const r = nextTown(leaving, flowers()); expect(r.phase).toBe('rest');
+  st = mem(); save(r, st); expect(restore(st)).toEqual(r);
 });
 test('no storage at all is survivable', () => { expect(() => save(arrive(newGame(flowers())), null)).not.toThrow(); expect(restore(null)).toBeNull(); });
 test('a store that throws is survivable', () => {
@@ -42,6 +55,25 @@ describe('a saved game that does not fit the rules gives null', () => {
     rejects({ ...s, flowers: s.flowers.map(f => (f.id === 4 ? { ...f, pickedDay: 0.5 } : f)) });
     rejects({ ...s, flowers: s.flowers.map(f => (f.id === 4 ? { ...f, pickedDay: '1' } : f)) });
   });
+  test('a picking order without a picking day, or a picking day without an order', () => {
+    const s = base();
+    rejects({ ...s, flowers: s.flowers.map(f => (f.id === 0 ? { ...f, pickedSlot: 2 } : f)) });
+    rejects({ ...s, flowers: s.flowers.map(f => (f.id === 4 ? { ...f, pickedSlot: null } : f)) });
+  });
+  test('a picking order outside 0 to 5', () => {
+    const s = base();
+    rejects({ ...s, flowers: s.flowers.map(f => (f.id === 4 ? { ...f, pickedSlot: 6 } : f)) });
+    rejects({ ...s, flowers: s.flowers.map(f => (f.id === 4 ? { ...f, pickedSlot: -1 } : f)) });
+    rejects({ ...s, flowers: s.flowers.map(f => (f.id === 4 ? { ...f, pickedSlot: 1.5 } : f)) });
+    rejects({ ...s, flowers: s.flowers.map(f => { const { pickedSlot: _, ...rest } = f; return rest; }) });
+  });
+  test('towns played outside 0 to TOWNS', () => {
+    const s = base();
+    rejects({ ...s, townsPlayed: -1 });
+    rejects({ ...s, townsPlayed: TOWNS + 1 });
+    rejects({ ...s, townsPlayed: 0.5 });
+    rejects({ ...s, townsPlayed: undefined });
+  });
   test('a basket of more than six, or of flower types that do not exist', () => {
     const s = base();
     rejects({ ...s, basket: [0, 1, 2, 3, 4, 5, 0] });
@@ -57,24 +89,31 @@ describe('a saved game that does not fit the rules gives null', () => {
     rejects({ ...s, queue: [0, 1, 2, 3, 4, 5, 6, 8] });
     rejects({ ...s, queue: [0, 1, 2, 3, 4, 5, 6, 7, 0] });
   });
+  test('a queue of all eight that is not the script\'s order for the day', () => {
+    const s = base();
+    const script = queueFor(1);
+    rejects({ ...s, queue: [...script.slice(1), script[0]] });
+    rejects({ ...s, queue: queueFor(2) });
+    rejects({ ...s, day: DAYS + 1, phase: 'lastMorning', queue: script });
+  });
   test('served outside 0 to the queue length', () => {
     const s = base();
     rejects({ ...s, served: 1 });                                   // nobody is queueing
     rejects({ ...s, served: -1 });
-    rejects({ ...s, queue: [0, 1, 2, 3, 4, 5, 6, 7], served: 9 });
-    rejects({ ...s, queue: [0, 1, 2, 3, 4, 5, 6, 7], served: 2.5 });
+    rejects({ ...s, queue: queueFor(1), served: 9 });
+    rejects({ ...s, queue: queueFor(1), served: 2.5 });
   });
   test('the wrong number of flowers', () => { const s = base(); rejects({ ...s, flowers: s.flowers.slice(1) }); });
   test('a full queue mid-afternoon is still accepted', () => {
     const st = mem(); let s = arrive(newGame(flowers())); for (let i = 0; i < 6; i++) s = pick(s, i);
-    s = openShop(s, [0, 1, 2, 3, 4, 5, 6, 7]); for (let i = 0; i < 8; i++) s = serveNext(s).state; save(s, st); expect(restore(st)).toEqual(s);
+    s = openShop(s); for (let i = 0; i < 8; i++) s = serveNext(s).state; save(s, st); expect(restore(st)).toEqual(s);
   });
 });
 
-test('rehydrate takes the positions from the layout and keeps what was picked when', () => {
+test('rehydrate takes the positions from the layout and keeps what was picked when and in what order', () => {
   let s = arrive(newGame(flowers())); s = pick(pick(s, 4), 9);
-  const layout = Array.from({ length: 30 }, (_, i) => ({ id: i, x: 500 + i, y: 300 + i, type: (i + 1) % 6, pickedDay: null }));
+  const layout = Array.from({ length: 30 }, (_, i) => ({ id: i, x: 500 + i, y: 300 + i, type: (i + 1) % 6, pickedDay: null, pickedSlot: null }));
   const r = rehydrate(s, layout);
-  expect(r.flowers).toEqual(layout.map(f => ({ ...f, pickedDay: f.id === 4 || f.id === 9 ? 1 : null })));
+  expect(r.flowers).toEqual(layout.map(f => ({ ...f, pickedDay: f.id === 4 || f.id === 9 ? 1 : null, pickedSlot: f.id === 4 ? 0 : f.id === 9 ? 1 : null })));
   expect({ ...r, flowers: [] }).toEqual({ ...s, flowers: [] });
 });

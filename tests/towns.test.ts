@@ -1,7 +1,7 @@
 import { townMap, mirrorMap } from '../src/world/towns';
 import { placeFlowers, FLOWER_H, SELLER_H } from '../src/world/placement';
 import { blocked, step } from '../src/world/movement';
-import { newGame, nextTown, finish } from '../src/state/game';
+import { newGame, nextTown, finish, leave } from '../src/state/game';
 import { W, TOWNS, FLOWER_SEED } from '../src/config';
 for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   const m = townMap(t), f = placeFlowers(FLOWER_SEED + t, m);
@@ -31,11 +31,18 @@ test('each field is reflected', () => {
   const i = a.decaySpots.findIndex(s => s.kind === 'window' && s.ax !== s.x);
   expect([b.decaySpots[i].x, b.decaySpots[i].ax, b.decaySpots[i].ay]).toEqual([W - a.decaySpots[i].x, W - a.decaySpots[i].ax, a.decaySpots[i].ay]);
 });
-const fl = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null }));
-test('next town only after the ending, and it wraps', () => {
+const fl = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));
+test('next town only while leaving, and after the last town comes the rest', () => {
   const s = newGame(fl()); expect(nextTown(s, fl())).toBe(s);
-  const e = finish({ ...newGame(fl(), 2), phase: 'lastMorning' as const, day: 6 });
-  const n = nextTown(e, fl()); expect([n.town, n.day, n.phase]).toEqual([0, 1, 'arrival']); expect(nextTown(n, fl())).toBe(n);
+  const e = finish({ ...newGame(fl(), 0), phase: 'lastMorning' as const, day: 6 });
+  expect(nextTown(e, fl())).toBe(e);
+  const n = nextTown(leave(e), fl()); expect([n.town, n.townsPlayed, n.day, n.phase]).toEqual([1, 1, 1, 'arrival']); expect(nextTown(n, fl())).toBe(n);
+  const last = finish({ ...newGame(fl(), 2, TOWNS - 1), phase: 'lastMorning' as const, day: 6 });
+  const r = nextTown(leave(last), fl()); expect([r.town, r.townsPlayed, r.phase]).toEqual([0, TOWNS, 'rest']);
+});
+test('a town never goes past the last, even from a later start', () => {
+  const e = finish({ ...newGame(fl(), TOWNS - 1, 0), phase: 'lastMorning' as const, day: 6 });
+  const n = nextTown(leave(e), fl()); expect([n.town, n.townsPlayed, n.phase]).toEqual([0, 1, 'arrival']);
 });
 
 // Town 0's thirty flowers exactly as placed (FLOWER_SEED), since no flower may stand beside her at the cart (Task 18).
@@ -45,5 +52,5 @@ const TOWN_0_LAYOUT = [
   [952, 700], [1192, 322], [931, 566], [1050, 740], [822, 722], [455, 464], [1308, 321], [617, 426], [328, 577], [1153, 639],
 ];
 test('town 0 keeps its pinned flower layout', () => {
-  expect(placeFlowers(FLOWER_SEED, townMap(0))).toEqual(TOWN_0_LAYOUT.map(([x, y], id) => ({ id, x, y, type: id % 6, pickedDay: null })));
+  expect(placeFlowers(FLOWER_SEED, townMap(0))).toEqual(TOWN_0_LAYOUT.map(([x, y], id) => ({ id, x, y, type: id % 6, pickedDay: null, pickedSlot: null })));
 });

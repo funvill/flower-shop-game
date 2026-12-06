@@ -15,6 +15,6 @@ export const STROLLERS = [4, 4, 3, 2, 1];   // villagers strolling the meadow ea
 export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
 export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
 export const TOWNS = 3;
-export const SAVE_KEY = 'flower-shop-save-v2';
+export const SAVE_KEY = 'flower-shop-save-v3';
 export const FLOWER_SEED = 5;     // a town's flowers are placed with FLOWER_SEED + town
 export const STROLLER_SEED = 401;  // a morning's strollers are chosen with STROLLER_SEED + day

@@ -1,18 +1,24 @@
-import { PER_DAY, QUEUE, DAYS, TOWNS } from '../config';
+import { PER_DAY, DAYS, TOWNS } from '../config';
+import { queueFor } from '../story/story';
 
-export type Phase = 'arrival' | 'morning' | 'return' | 'afternoon' | 'evening' | 'lastMorning' | 'ended';
-export interface Flower { id: number; x: number; y: number; type: number; pickedDay: number | null; }
+export type Phase = 'arrival' | 'morning' | 'return' | 'afternoon' | 'evening' | 'lastMorning' | 'ended' | 'leaving' | 'rest';
+export interface Flower {
+  id: number; x: number; y: number; type: number;
+  pickedDay: number | null;
+  pickedSlot: number | null;   // 0 to PER_DAY - 1: the order it was picked in on its day; null exactly when pickedDay is
+}
 export interface GameState {
-  version: 2;
+  version: 3;
   town: number;            // which town, 0 to TOWNS - 1
+  townsPlayed: number;     // how many towns have been fully left, 0 to TOWNS
   day: number; phase: Phase; flowers: Flower[];
   basket: number[];        // flower types picked today and not yet sold
-  queue: number[];         // villager ids in today's order, set by openShop
+  queue: number[];         // villager ids in today's order, set by openShop from the script
   served: number;          // how many of today's queue have had their turn
 }
 
-export function newGame(flowers: Flower[], town = 0): GameState {
-  return { version: 2, town, day: 1, phase: 'arrival', flowers, basket: [], queue: [], served: 0 };
+export function newGame(flowers: Flower[], town = 0, townsPlayed = 0): GameState {
+  return { version: 3, town, townsPlayed, day: 1, phase: 'arrival', flowers, basket: [], queue: [], served: 0 };
 }
 
 export function arrive(s: GameState): GameState {
@@ -23,14 +29,16 @@ export function pick(s: GameState, flowerId: number): GameState {
   if (s.phase !== 'morning' || s.basket.length >= PER_DAY) return s;
   const flower = s.flowers.find(f => f.id === flowerId);
   if (!flower || flower.pickedDay !== null) return s;
-  const flowers = s.flowers.map(f => (f.id === flowerId ? { ...f, pickedDay: s.day } : f));
+  const pickedSlot = s.flowers.filter(f => f.pickedDay === s.day).length;
+  const flowers = s.flowers.map(f => (f.id === flowerId ? { ...f, pickedDay: s.day, pickedSlot } : f));
   const basket = [...s.basket, flower.type];
   return { ...s, flowers, basket, phase: basket.length === PER_DAY ? 'return' : 'morning' };
 }
 
-export function openShop(s: GameState, order: number[]): GameState {
+/** The shop opens: today's eight queue in the script's order. */
+export function openShop(s: GameState): GameState {
   if (s.phase !== 'return') return s;
-  return { ...s, phase: 'afternoon', queue: order.slice(0, QUEUE), served: 0 };
+  return { ...s, phase: 'afternoon', queue: queueFor(s.day), served: 0 };
 }
 
 export function serveNext(s: GameState): { state: GameState; villager: number | null; flowerType: number | null } {
@@ -54,7 +62,27 @@ export function finish(s: GameState): GameState {
   return s.phase === 'lastMorning' ? { ...s, phase: 'ended' } : s;
 }
 
-/** After the ending: a new game in the next town (after the last, the first again), the cart arriving with `flowers`. */
+/** "Move to the next town?" was pressed: the leaving shot plays. */
+export function leave(s: GameState): GameState {
+  return s.phase === 'ended' ? { ...s, phase: 'leaving' } : s;
+}
+
+/**
+ * After the leaving shot: a new game in the next town, the cart arriving with
+ * `flowers`; after the last town, the rest. The town wraps so that a game
+ * begun in a later town still stays within 0 to TOWNS - 1.
+ */
 export function nextTown(s: GameState, flowers: Flower[]): GameState {
-  return s.phase === 'ended' ? newGame(flowers, (s.town + 1) % TOWNS) : s;
+  if (s.phase !== 'leaving') return s;
+  const townsPlayed = s.townsPlayed + 1;
+  return townsPlayed < TOWNS ? newGame(flowers, (s.town + 1) % TOWNS, townsPlayed) : rest(s, flowers);
+}
+
+/** The final picture: the first town, every flower gone, nothing more to do. */
+export function rest(s: GameState, flowers: Flower[]): GameState {
+  return {
+    ...s, version: 3, town: 0, townsPlayed: TOWNS, day: DAYS + 1, phase: 'rest',
+    flowers: flowers.map((f, i) => ({ ...f, pickedDay: DAYS, pickedSlot: i % PER_DAY })),
+    basket: [], queue: [], served: 0,
+  };
 }

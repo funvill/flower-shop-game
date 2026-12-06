@@ -8,8 +8,6 @@
 import { W, H, PER_DAY, PEOPLE_FADE, VILLAGER_SPEED } from '../config';
 import { openShop, serveNext, closeShop } from '../state/game';
 import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, streetStage } from '../state/rules';
-import { shuffle } from '../rng';
-import { VILLAGERS } from '../content/names';
 import { linesForDay } from '../content/lines';
 import { CART, SELLER, SHELF, QUEUE_Y, STREET_SPOTS, slot } from '../world/street';
 import { assetDef } from '../art/manifest';
@@ -317,7 +315,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       }
       let s = game.state, fresh = false;
       if (s.queue.length === 0) {
-        const opened = openShop(s, shuffle(VILLAGERS, Math.random));
+        const opened = openShop(s);
         if (opened !== s) { game.set(opened); s = opened; fresh = true; }
       }
       if (s.phase !== 'afternoon') return;
