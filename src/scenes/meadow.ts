@@ -67,6 +67,8 @@ const PERSON_BOB = 3;
 
 export function createMeadow(game: Game, events: { onReturned(): void }): Scene & {
   playArrival(done: () => void): void;
+  /** An arrival under way is over at once, with the cart open at its spot and her beside it; its `done` is never called. */
+  endArrival(): void;
   holdLastMorning(done: () => void): void;
 } {
   const map = () => townMap(game.state.town);
@@ -384,6 +386,11 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       target = null;
       mode = { kind: 'arrival', t: 0, done };
       updateArrival(mode, 0);
+    },
+
+    endArrival() {
+      if (mode.kind !== 'arrival') return;
+      updateArrival({ kind: 'arrival', t: ARRIVAL_TOTAL, done() {} }, 0);   // the pose it would have ended on, and she is free
     },
 
     holdLastMorning(done) {

@@ -111,7 +111,8 @@ async function start(canvas: HTMLCanvasElement) {
 
   /**
    * After a stretch threw: nothing left over the stage (the book, a button, the dark), and in the ending or the
-   * leaving shot, where a reload would only fail the same way, on to the next town's morning. Never throws.
+   * leaving shot, where a reload would only fail the same way, on to the next town's morning; an arrival under
+   * way is over. Never throws.
    */
   const recover = () => {
     try {
@@ -119,6 +120,7 @@ async function start(canvas: HTMLCanvasElement) {
       document.querySelectorAll('.ask').forEach(layer => layer.remove());
       const next = afterFailure(state, flowersFor);
       if (next !== state) { game.set(next); scene = meadow; }
+      meadow.endArrival();                   // a cart still rolling in would move her under the player's hands
     } catch { /* the stage is as it is; the dusk still lifts */ }
     liftDusk();                              // at once: a fade awaited in a hidden tab would never end
   };
