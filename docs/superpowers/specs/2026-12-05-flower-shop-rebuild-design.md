@@ -715,11 +715,14 @@ picture, with no card and no button (agent's call).
   line. For the owner's wording pass.
 - Art, added to the waiting list: (10) eight treasured things and eight
   small gifts; (11) window box, grave and child's patch,
-  full and empty, with seedling and sprout; later, sprites of each
+  the patch seeded and then bare (corrected after the build: there is
+  no sprout stage); later, sprites of each
   person using their treasured thing. Placeholders with short labels
   until then; the treasured thing can be drawn beside the standing
   sprite in the meantime.
-- Sound: three recordings, each approved by the owner first.
+- Sound: six recordings (corrected after the build, which has six
+  recorded layers: fiddle, needles, singing, murmur, water, cat; see
+  `readme.md`), each approved by the owner first.
 - Saved games from before this revision are not carried over.
 
 ### Suggested order

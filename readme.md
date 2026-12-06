@@ -13,9 +13,9 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173. A welcome screen over the still meadow shows the title and one button, "Open a flower shop". Click or tap to walk, click or tap a flower to pick it; arrow keys or WASD walk and Space picks or moves the conversation on. `M` mutes. A faint "i" in the top right corner opens the about panel (the game's name, what the project is, the version from `package.json`, credits).
+Then open http://localhost:5173. A welcome screen over the still meadow shows the title and one button, "Open a flower shop". Click or tap to walk, click or tap a flower to pick it; arrow keys or WASD walk and Space picks or moves the conversation on. `M` mutes. A faint "i" in the top right corner opens the about panel (the game's name, what the project is, a sound switch reading "Sound on" or "Sound off" that `M` also turns and that is remembered between visits, the version from `package.json`, credits).
 
-What the player sees, in Revision 4 of the design (`docs/superpowers/specs/2026-12-05-flower-shop-rebuild-design.md`): villagers stroll the meadow in the morning, fewer each day; picked flowers fly to the top right; butterflies keep to the colour that is left; on the street the dialogue box sits at the bottom, cats play by day (`CATS` in `src/config.ts`) and the grass sways less as the town fades; when the cart is empty the seller looks concerned and apologises first, and a small sad face rises over each villager who goes without. After the book, "Move to the next town?" starts a new five days in the next town (`TOWNS` in `src/config.ts`; the second is the first mirrored, the third waits for its own meadow), and after the last it returns to the first.
+What the player sees, in Revision 5 of the design (`docs/superpowers/specs/2026-12-05-flower-shop-rebuild-design.md`; every villager's line is in `docs/01.script.md`): eight named villagers stand at their places in the meadow with their treasured things, talking in small speech bubbles on day one, fewer on day two; they step back from greyed ground and go indoors, and nobody is out on the last morning. Picked flowers fly to the top right and leave a hole of turned earth; three of them belong to someone (a grave, a window box, Lucy's patch, whose flower blooms on day three and can only be picked last). Each kind of flower has butterflies of its colour, which leave when the last of that kind is picked. On the street the eight queue in the script's order, each named beside their head in the dialogue box at the bottom; a served villager may give a gift, which stays on the cart, and from day three their treasured thing; when the cart is empty the seller looks concerned and apologises first, and a small sad face rises over each villager who goes without; the cottage windows light at dusk, fewer each evening. Cats play by day (`CATS` in `src/config.ts`) and the grass sways less as the town fades. The book carries the reason under each plate and ends on "There are no more flowers."; "Move to the next town?" plays the leaving shot (the eight wave the cart out of the grey town) and starts a new five days in the next town (`TOWNS` in `src/config.ts`; the second is the first mirrored, the third waits for its own meadow) with the earlier gifts in a heap by the cart. After the third town the cart returns to the first, grey and bare, the eight wave her in, and the game rests there.
 
 Progress is saved in the browser's local storage after every pick and every sale; nothing within a town is ever restored. If the page is opened again after a town has ended, it replays the book and offers the next town; during the leaving shot it plays the shot again from the start; at the final rest it shows the same picture without the arrival.
 
@@ -27,9 +27,10 @@ These work only under `npm run dev`. The built site ignores them completely (the
 - `?town=N` (counted from 0, up to `TOWNS` - 1): forget the saved game and start fresh in town N; with `?day=N` it picks the town for that game.
 - `?day=N` (1 to 6): start on morning N, the earlier days already played with a fixed choice of flowers. `?day=6` is the held last morning before the ending.
 - `?day=N&phase=afternoon`: the same, but the morning's flowers already picked and the cart open; add `&served=N` (0 to 8) to start part-way down the queue.
+- `&played=N` (0 to `TOWNS` - 1), with `?day=N`: count N towns as already played, so the heap of earlier gifts shows by the cart and the game knows how many towns remain. `?town=2&day=5&phase=afternoon&played=2` is the last afternoon of the third town, which leads through the book and the leaving shot to the final rest.
 - `?debug`: draw the hand-authored map data over the scene (in the meadow the walk bounds, solid ground, occluders and decay spots; on the street the decay spots and queue places).
 
-`reset`, `town`, `day`, `phase` and `served` are applied once and then removed from the address, so a reload resumes the save; `debug` stays until you remove it.
+`reset`, `town`, `day`, `phase`, `served` and `played` are applied once and then removed from the address, so a reload resumes the save; `debug` stays until you remove it.
 
 ## Test
 
@@ -70,13 +71,16 @@ No source code changes are needed: the game picks up any art listed in `public/a
 
 ## Waiting on art
 
-These still show as placeholders or interims. The prompts for all of them are under "To generate" in `assets/generated/prompts.md`, where the owner ranks them: there are nine images and about six a week of quota.
+These still show as placeholders or interims. The prompts for all of them are under "To generate" in `assets/generated/prompts.md`, where the owner ranks them: there are twelve images and about six a week of quota, so two weeks at the least.
 
 Placeholders (a labelled shape of the right size, drawn in code):
 
 - `decay.jpg`: `decay-window`, `decay-door`, `decay-roof`, `decay-fence`, `decay-pond`, `decay-path`, `decay-grass`, the run-down overlays in the meadow and on the street.
 - `cart.jpg`: `cart-travel`, `cart-closed`, `cart-open`, the flower cart in the meadow and on the street.
 - `critters.jpg`: `butterfly-0`, `butterfly-1`, `cat-walk-0`, `cat-walk-1`, `cat-sit`, the butterflies and the cats.
+- `treasures.jpg`: `gift-kite`, `gift-paintbox`, `gift-fiddle`, `gift-honey`, `gift-book`, `gift-watch`, `gift-knitting`, `gift-ribbon`, the eight treasured things, held beside each person in the meadow and the queue, on the cart once given, and pressed in the book.
+- `gifts.jpg`: `gift-invitation`, `gift-sugar-rose`, `gift-apple`, `gift-mittens`, `gift-painting`, `gift-paper-flower`, `gift-candle`, `gift-seeds`, the eight small gifts on the cart, and `gift-heap`, the earlier towns' gifts heaped beside the cart.
+- `props.jpg`: `prop-grave`, `prop-box`, `prop-patch-0`, `prop-patch-1`, Margaret's grave stone, Peter's mother's window box, and Lucy's patch seeded and then bare. The holes where flowers stood and the lit windows are drawn in code and need no art.
 
 Interims (an existing image shown instead):
 

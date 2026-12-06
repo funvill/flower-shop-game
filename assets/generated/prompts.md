@@ -88,10 +88,11 @@ look at the cut sprites in `public/art/`. No code changes are needed; the
 ids and the order left to right are fixed by `scripts/cut-sprites.mjs`
 and `src/art/manifest.ts`.
 
-There are now nine images against a quota of about six a week, so the
-list no longer fits in one week. Images 1 to 6 are in the spec's priority
-order; 7 to 9 came with the owner's Revision 4. The owner ranks them:
-renumber this list, top first, and make them in that order.
+There are now twelve images against a quota of about six a week, so the
+list takes two weeks at the least. Images 1 to 6 are in the spec's
+priority order; 7 to 9 came with the owner's Revision 4; 10 to 12 came
+with Revision 5 (the gifts, the heap and the owned places). The owner
+ranks them: renumber this list, top first, and make them in that order.
 
 1. `decay.jpg`, decay props
 2. `cart.jpg`, the flower cart
@@ -102,6 +103,9 @@ renumber this list, top first, and make them in that order.
 7. `plates.jpg`, botanical plates for the book
 8. `seller-concerned.jpg`, the seller looking concerned
 9. `meadow-c.jpg`, the third town's meadow
+10. `treasures.jpg`, the eight treasured things
+11. `gifts.jpg`, the eight small gifts and the heap of old gifts
+12. `props.jpg`, the grave stone, the window box and Lucy's patch
 
 The tool always returns one 16:9 1376x768 JPG. Every sprite sheet except
 the plates is a single evenly spaced horizontal row on flat pure magenta
@@ -444,6 +448,147 @@ directory):
     that forks to reach the cottages and leaves the picture by the
     bottom edge. Lush saturated greens. Absolutely NO flowers anywhere,
     NO people, NO animals. Fills the whole frame edge to edge. Style:
+    cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG
+    look, warm pastel palette, dark brown pixel outlines, crisp
+    hard-edged pixels, no anti-aliasing, no text, no watermark, no
+    border."
+
+### 10. treasures.jpg (the eight treasured things)
+
+Ids, left to right: `gift-kite`, `gift-paintbox`, `gift-fiddle`,
+`gift-honey`, `gift-book`, `gift-watch`, `gift-knitting`, `gift-ribbon`
+(until each exists the game shows a labelled placeholder).
+
+Must show: the one thing each of the eight villagers treasures
+(`docs/01.script.md`), each a single object on its own: Lucy's kite,
+Rose's paint box, Tom's fiddle, Peter's last jar of honey, Anne's book of
+stories, John's pocket watch, Mary's knitting, Sally's mother's lace
+ribbon. Each is drawn 44x44 game pixels, square, beside the person who
+holds it, on the cart once it is given, and pressed in the book at 40%
+opacity; so each must read at that size and fit a square, and none may
+be long and thin (lay the fiddle and the kite on a diagonal). Loved, a
+little worn, well kept. Nothing magenta, hot pink or purple anywhere,
+because the cutter keys out magenta: the ribbon is cream lace. No
+people, no hands.
+
+Prompt:
+
+    agy.exe --print-timeout 280s -p "Use your image generation tool to
+    create exactly one image named treasures. Do not end your turn until
+    generation has finished. Do not run shell commands or create other
+    files; just reply with the path of the generated image. Image
+    description: A sprite sheet of exactly eight small cherished
+    keepsake objects, each one on its own and drawn large and simple,
+    each fitting a square, arranged evenly spaced in a single horizontal
+    row with clear space between them, left to right: 1) a child's
+    diamond-shaped paper kite in yellow and red with a short tail of
+    cloth bows, laid on a diagonal; 2) an open wooden paint box with a
+    row of little watercolour pans and a brush; 3) an old wooden fiddle
+    with its bow laid across it, on a diagonal; 4) a glass jar of golden
+    honey with a cloth cover tied with string; 5) a worn storybook with a
+    plain green cloth cover; 6) a round gold pocket watch, lid open, with
+    its chain coiled beside it; 7) a half-finished blue knitted scarf
+    with two knitting needles still in it and a ball of blue wool; 8) a
+    coiled length of cream lace ribbon. Each looks loved, a little worn
+    and well kept. No people, no hands, no hot pink or purple. Flat solid
+    pure magenta (#FF00FF) background, no ground, no shadows. Style: cozy
+    16-bit farming-sim video game pixel art, SNES-era top-down RPG look,
+    warm pastel palette, dark brown pixel outlines, crisp hard-edged
+    pixels, no anti-aliasing, no text, no watermark, no border."
+
+### 11. gifts.jpg (the eight small gifts and the heap)
+
+Ids, left to right: `gift-invitation`, `gift-sugar-rose`, `gift-apple`,
+`gift-mittens`, `gift-painting`, `gift-paper-flower`, `gift-candle`,
+`gift-seeds`, `gift-heap` (until each exists the game shows a labelled
+placeholder).
+
+Must show: the small gift each villager gives once, on day one or two
+(`docs/01.script.md`): Tom's hand-written invitation to the wedding, a
+sugar rose off the wedding cake Sally is practising, an apple from the
+tree John's wife Margaret planted, mittens Mary knitted, Rose's small
+painting of the flower cart, a paper flower Anne's sister Beth folded in
+bed, a beeswax candle from Peter's hives, and a twist of paper holding
+Lucy's flower seeds. Each is drawn 44x44 game pixels on the cart, so
+each must read at that size and fit a square. Then, ninth, the heap: the
+gifts from the towns already left, piled beside the cart and partly
+covered by a faded cloth, a few shapes showing at the edges (a basket
+rim, a bundle tied with string, a jar); drawn 160x110, wider than tall,
+and a little bigger after two towns. It is a heap of kept things, not
+rubbish. Nothing magenta, hot pink or purple, because the cutter keys
+out magenta: the sugar rose is white with the faintest blush, the paper
+flower pale blue, the painting in soft greens and creams. No people, no
+hands, no writing on the invitation.
+
+Prompt:
+
+    agy.exe --print-timeout 280s -p "Use your image generation tool to
+    create exactly one image named gifts. Do not end your turn until
+    generation has finished. Do not run shell commands or create other
+    files; just reply with the path of the generated image. Image
+    description: A sprite sheet of exactly nine small homely gift
+    objects, each one on its own and drawn large and simple, arranged
+    evenly spaced in a single horizontal row with clear space between
+    them, left to right: 1) a folded cream card invitation sealed with a
+    little wax seal, no writing; 2) a white sugar rose with the faintest
+    blush, as if lifted off a cake; 3) a shiny red apple with one leaf;
+    4) a pair of knitted mittens in red and cream; 5) a small painting in
+    a plain wooden frame showing a flower cart in a meadow, in soft
+    greens and creams; 6) a folded pale blue paper flower; 7) a short
+    beeswax candle, honey-coloured; 8) a little twist of brown paper with
+    a few seeds spilling out; 9) a wide low heap of old gifts partly
+    covered by a faded blue cloth, a basket rim, a bundle tied with
+    string and a small jar showing at its edges, wider than it is tall.
+    The first eight each fit a square. No people, no hands, no hot pink
+    or purple. Flat solid pure magenta (#FF00FF) background, no ground,
+    no shadows. Style: cozy 16-bit farming-sim video game pixel art,
+    SNES-era top-down RPG look, warm pastel palette, dark brown pixel
+    outlines, crisp hard-edged pixels, no anti-aliasing, no text, no
+    watermark, no border."
+
+### 12. props.jpg (the grave stone, the window box and Lucy's patch)
+
+Ids, left to right: `prop-grave`, `prop-box`, `prop-patch-0`,
+`prop-patch-1` (until each exists the game shows a labelled
+placeholder).
+
+Must show: the three places in the meadow where a flower belongs to
+someone (`src/world/meadow.ts`), seen from the same high top-down
+three-quarter view as `meadow.jpg` and drawn at the meadow's small
+scale. 1) Margaret's grave: a small, plain, rounded headstone of pale
+grey stone, a little mossy, upright, with no lettering or symbol; drawn
+34x44, a little taller than wide. Its flower is drawn in front of it.
+2) Peter's mother's window box: a long, low wooden planter box full of
+dark soil, empty of plants; drawn 62x22, about three times as wide as
+tall. Its flower is drawn growing from it. 3) Lucy's patch, seeded: a
+small oblong bed of freshly turned dark earth in neat little rows, a
+few seeds visible, a child's small stick marker at one end; drawn 64x28,
+about twice as wide as tall. 4) The same patch, bare: the same bed with
+no seeds and no marker, plain turned earth; it lies under her flower
+once it blooms and stays after the flower is picked. All four fade with
+the meadow's ground in the game, so draw them in full colour. No
+flowers, no plants, no people, no writing.
+
+Prompt:
+
+    agy.exe --print-timeout 280s -p "Use your image generation tool to
+    create exactly one image named props. Do not end your turn until
+    generation has finished. Do not run shell commands or create other
+    files; just reply with the path of the generated image. Image
+    description: A sprite sheet of exactly four small village map props,
+    seen from a high top-down three-quarter view, each drawn large and
+    simple, arranged evenly spaced in a single horizontal row with clear
+    space between them, left to right: 1) a small plain rounded
+    headstone of pale grey stone, a little mossy, upright, a little
+    taller than wide, with no lettering and no symbol; 2) a long low
+    wooden window planter box full of dark soil with no plants in it,
+    about three times as wide as it is tall; 3) a small oblong garden
+    bed of freshly turned dark earth in neat little rows with a few
+    seeds visible and a child's small wooden stick marker at one end,
+    about twice as wide as it is tall; 4) the same garden bed, the same
+    size and shape, plain bare turned earth with no seeds and no marker.
+    No flowers, no plants, no people, no writing. Flat solid pure magenta
+    (#FF00FF) background, no ground around the props, no shadows. Style:
     cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG
     look, warm pastel palette, dark brown pixel outlines, crisp
     hard-edged pixels, no anti-aliasing, no text, no watermark, no

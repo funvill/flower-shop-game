@@ -44,6 +44,10 @@ const SHEETS = [
     .flatMap(d => [`seller-empty-${d}`, `seller-walk-${d}-0`, `seller-walk-${d}-1`])],
   ['plates.jpg', range('plate-', 6), { grid: [3, 2], inset: 12 }],
   ['seller-concerned.jpg', ['seller-concerned-front']],
+  ['treasures.jpg', ['kite', 'paintbox', 'fiddle', 'honey', 'book', 'watch', 'knitting', 'ribbon'].map(g => `gift-${g}`)],
+  ['gifts.jpg', ['invitation', 'sugar-rose', 'apple', 'mittens', 'painting', 'paper-flower', 'candle', 'seeds', 'heap']
+    .map(g => `gift-${g}`)],
+  ['props.jpg', ['prop-grave', 'prop-box', 'prop-patch-0', 'prop-patch-1']],
 ];
 
 /** Slice a sheet into `cols` x `rows` equal cells, each less `inset` pixels on every side. Cell edges round down, so the cells cover the sheet with no pixel lost. */
