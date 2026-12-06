@@ -25,5 +25,12 @@ test('a bubble sits above the head, on screen, and never over the gathered flowe
     expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.w).toBeLessThanOrEqual(W); expect(b.y).toBeGreaterThanOrEqual(0);
     expect(overlaps(b, KEEP_OUT)).toBe(false);
     expect(b.tailX).toBeGreaterThan(b.x); expect(b.tailX).toBeLessThan(b.x + b.w);
+    // The tail leans towards the speaker, never away.
+    expect(Math.sign(b.tipX - b.tailX)).toBe(Math.sign(Math.round(x - b.tailX)));
   }
+  expect(plain.tipX).toBeCloseTo(600, 0);
+  // Lucy at her patch in town 0 (x 1220, head near y 170): the bubble is moved left of the corner, its tail leans right to her.
+  const lucy = bubbleBox(wrapText("I planted flowers! Right here. They'll be the best ones."), 1220, 170, measure);
+  expect(lucy.x + lucy.w).toBeLessThanOrEqual(KEEP_OUT.x0);
+  expect(lucy.tipX).toBeGreaterThan(lucy.tailX);
 });

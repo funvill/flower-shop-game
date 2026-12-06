@@ -8,6 +8,7 @@ import { W, BUBBLE_WRAP } from '../config';
 
 const FONT = '15px Georgia, serif', LINE_H = 18;
 const PAD_X = 9, PAD_Y = 6, RADIUS = 8, TAIL_H = 9, TAIL_W = 9, OUTLINE = 2;
+const TAIL_LEAN = 30;   // px the tail's tip may lean sideways towards a speaker the bubble has been moved away from
 const MARGIN = 6, ABOVE_HEAD = 4;
 const FILL = '#fff6e0', INK = '#3f3027', EDGE = '#5a4332';   // as the dialogue box and the about panel
 
@@ -26,7 +27,8 @@ export function wrapText(text: string, width = BUBBLE_WRAP): string[] {
   return rows;
 }
 
-export interface BubbleBox { x: number; y: number; w: number; h: number; tailX: number }
+/** `tailX`: the centre of the tail's base on the bubble's bottom edge; `tipX`: where its tip points, towards the speaker. */
+export interface BubbleBox { x: number; y: number; w: number; h: number; tailX: number; tipX: number }
 
 /** Where the bubble for `rows` goes over a head whose top is at (`x`, `headY`); `measure` gives a row's width in px. */
 export function bubbleBox(rows: string[], x: number, headY: number, measure: (row: string) => number): BubbleBox {
@@ -35,7 +37,8 @@ export function bubbleBox(rows: string[], x: number, headY: number, measure: (ro
   const by = Math.max(MARGIN, headY - ABOVE_HEAD - TAIL_H - h);
   if (bx < KEEP_OUT.x1 && bx + w > KEEP_OUT.x0 && by < KEEP_OUT.y1 && by + h > KEEP_OUT.y0) bx = KEEP_OUT.x0 - MARGIN - w;   // beside the corner, never over it
   const tailX = Math.min(Math.max(x, bx + RADIUS + TAIL_W), bx + w - RADIUS - TAIL_W);
-  return { x: bx, y: by, w, h, tailX };
+  const tipX = tailX + Math.min(Math.max(x - tailX, -TAIL_LEAN), TAIL_LEAN);   // a bubble moved aside still points at its speaker
+  return { x: bx, y: by, w, h, tailX, tipX };
 }
 
 /** Draws `text` in a bubble over a head whose top is at (`x`, `headY`), at opacity `alpha`. */
@@ -50,7 +53,7 @@ export function drawBubble(ctx: CanvasRenderingContext2D, text: string, x: numbe
   ctx.arcTo(b.x + b.w, b.y, b.x + b.w, bottom, r);
   ctx.arcTo(b.x + b.w, bottom, b.x, bottom, r);
   ctx.lineTo(b.tailX + TAIL_W / 2, bottom);
-  ctx.lineTo(b.tailX, bottom + TAIL_H);
+  ctx.lineTo(b.tipX, bottom + TAIL_H);
   ctx.lineTo(b.tailX - TAIL_W / 2, bottom);
   ctx.arcTo(b.x, bottom, b.x, b.y, r);
   ctx.arcTo(b.x, b.y, b.x + b.w, b.y, r);

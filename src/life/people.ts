@@ -3,7 +3,7 @@
  * post with their treasured thing, and the pairs talk in turn in speech
  * bubbles the player only overhears. When the grey reaches someone they walk
  * slowly back towards their door to clear ground; with none left on that way
- * they go indoors, fading as they reach the door. Pure: the scene draws them.
+ * they go indoors, fading out gently once they are near the door. Pure: the scene draws them.
  */
 import { DAYS, PERSON_SPEED, GO_IN_FADE, TALK_GAP_MIN, TALK_GAP_MAX, BUBBLE_READ, BUBBLE_READ_PER_CHAR, BUBBLE_BEAT, NEAR_BUBBLE } from '../config';
 import { rng } from '../rng';
@@ -118,10 +118,12 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
           else if (!w.goal || Math.hypot(at.x - w.goal.x, at.y - w.goal.y) > ARRIVED) { w.goal = at; w.route = findPath(w, at, map); }
         }
         walk(w, dt);
-        if (w.goingIn) {
-          const left = routeLeft(w);
-          w.alpha = Math.min(1, left / GO_IN_FADE);
-          if (left < 1) w.gone = true;
+        // A route that ran out short of where they were going (a waypoint given up) is found again, so nobody stops short.
+        if (!w.route.length && w.goal && Math.hypot(w.goal.x - w.x, w.goal.y - w.y) > ARRIVED) { w.route = findPath(w, w.goal, map); w.walking = true; }
+        // Near the door they fade, at the pace of walking GO_IN_FADE, from however they look now: never a jump, even for one already at the door.
+        if (w.goingIn && routeLeft(w) <= GO_IN_FADE) {
+          w.alpha = Math.max(0, w.alpha - dt * PERSON_SPEED / GO_IN_FADE);
+          if (w.alpha <= 0) w.gone = true;
         }
       }
       placed = true;

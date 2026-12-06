@@ -24,7 +24,7 @@ export const PEOPLE_SEED = 401;       // a morning's talk is timed with PEOPLE_S
 export const GREY_AVOID_RADIUS = 110; // people keep out of this circle round every picked flower: the patch's solid core
 export const STAND_SEARCH = 160;      // px along the line from a post to its door searched for clear ground
 export const PERSON_SPEED = 40;       // px a second: they walk slowly
-export const GO_IN_FADE = 120;        // px from their door over which someone going indoors fades out
+export const GO_IN_FADE = 120;        // someone going indoors fades out once this near their door, over the time it takes to walk this far
 export const TALK_PAIR_GAP = 90;      // two who talk on day one stand at most this far apart
 export const TALK_GAP_MIN = 12, TALK_GAP_MAX = 20;   // seconds between one exchange and the next
 export const BUBBLE_READ = 2, BUBBLE_READ_PER_CHAR = 0.06, BUBBLE_BEAT = 0.6;   // a bubble shows for 2 s + 0.06 s a letter; a beat before the reply

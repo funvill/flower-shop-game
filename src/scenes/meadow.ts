@@ -8,7 +8,7 @@
  * with the last of their kind; each picked flower flies up to the top right,
  * where the day's flowers gather, and leaves a hole where it stood.
  */
-import { W, H, DAYS, QUEUE, FLOWER_TYPES, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
+import { W, H, DAYS, QUEUE, FLOWER_TYPES, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, LUCY_FLOWER } from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
 import { bloomed, canPick, colourLevel, isRunDown, isWorn, kindLeft } from '../state/rules';
 import { giftsGiven, hush } from '../story/story';
@@ -228,11 +228,10 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     drawSpriteFaded(ctx, game.art.get(id), game.art.faded(id), groundFadeAt(x, y, amount, ps), x - w / 2, y - h, w, h);
   };
 
-  /** Lucy's patch: seeded, then sprouting the day before it blooms, then the bare bed (under her flower, and once it is gone). */
+  /** Lucy's patch: seeds every day before her flower blooms (it has not come up yet), then the bare bed under it, and once it is gone. */
   const patchStage = (s: GameState) => {
     const f = s.flowers.find(x => x.id === LUCY_FLOWER);
-    if (f && f.pickedDay === null && !bloomed(s.day)) return s.day < LUCY_BLOOM_DAY - 1 ? 0 : 1;
-    return 2;
+    return f && f.pickedDay === null && !bloomed(s.day) ? 0 : 1;
   };
 
   const drawHole = (ctx: CanvasRenderingContext2D, f: Flower) => {
@@ -496,7 +495,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       const items: { y: number; draw: () => void }[] = [];
       const s = game.state, amount = 1 - colourLevel(s), ps = patches(s);
       for (const f of s.flowers) {
-        if (f.pickedDay !== null || (f.id === LUCY_FLOWER && !bloomed(s.day))) continue;   // before it blooms, her patch shows seeds or a sprout
+        if (f.pickedDay !== null || (f.id === LUCY_FLOWER && !bloomed(s.day))) continue;   // before it blooms, her patch shows only seeds
         items.push({ y: f.y, draw: () => drawFlower(ctx, f, t) });
       }
       // The grave stone stands behind its flower, the window box in front of its stems; both stay, empty, once it is picked.

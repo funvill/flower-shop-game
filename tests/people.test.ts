@@ -5,7 +5,8 @@ import { blocked } from '../src/world/movement';
 import { rng, shuffle } from '../src/rng';
 import { outToday, hasTreasure } from '../src/story/story';
 import { CAST, type PersonId } from '../src/story/script';
-import { TOWNS, FLOWER_SEED, GREY_AVOID_RADIUS, LUCY_FLOWER, NEAR_BUBBLE } from '../src/config';
+import { standFor } from '../src/world/posts';
+import { TOWNS, FLOWER_SEED, GREY_AVOID_RADIUS, LUCY_FLOWER, NEAR_BUBBLE, PERSON_SPEED } from '../src/config';
 
 const FAR = { x: -1000, y: -1000 };
 const ids = (p: ReturnType<typeof createPeople>) => p.list().map(v => v.person).sort();
@@ -50,7 +51,8 @@ for (let t = 0; t < TOWNS; t++) test(`town ${t}: as the grey spreads nobody rest
       people.update(0.1, cores, FAR);
       for (const v of people.list()) {
         if (blocked(v.x, v.y, m)) wrong.push(`day ${day}: ${v.person} on blocked ground at ${v.x}, ${v.y}`);
-        if (!v.walking && cores.some(c => Math.hypot(v.x - c.x, v.y - c.y) < c.r)) wrong.push(`day ${day}: ${v.person} rests in the grey at ${v.x}, ${v.y}`);
+        // At rest: standing, not walking and not fading out at their door on the way in.
+        if (!v.walking && v.alpha === 1 && cores.some(c => Math.hypot(v.x - c.x, v.y - c.y) < c.r)) wrong.push(`day ${day}: ${v.person} rests in the grey at ${v.x}, ${v.y}`);
       }
     }
     wentIn += outToday(day).length - people.list().length;
@@ -59,13 +61,44 @@ for (let t = 0; t < TOWNS; t++) test(`town ${t}: as the grey spreads nobody rest
   expect(wentIn).toBeGreaterThan(0);                       // as the picks mount, some have gone indoors
 });
 
-test('a person who must move walks there, slowly', () => {
-  const m = townMap(0), people = createPeople(1, 0, m, 1);
+test('picking beside Tom: he walks slowly back towards his door and stops on clear ground', () => {
+  // Town 0's flower 3 is within the grey's reach of Tom's post; the clear point lies on the way to the red door.
+  const m = townMap(0), post = m.posts.find(p => p.person === 2)!, f3 = placeFlowers(FLOWER_SEED, m)[3];
+  const cores = [{ x: f3.x, y: f3.y, r: GREY_AVOID_RADIUS }], goal = standFor(post, cores, m)!;
+  expect(goal).not.toBeNull();
+  expect(Math.hypot(goal.x - post.x, goal.y - post.y)).toBeGreaterThan(5);
+  const people = createPeople(1, 0, m, 1), tom = () => people.list().find(v => v.person === 2)!;
   people.update(0.1, [], FAR);
-  const tom = people.list().find(v => v.person === 2)!;
-  people.update(0.1, [{ x: tom.x, y: tom.y, r: GREY_AVOID_RADIUS }], FAR);
-  const step = people.list().find(v => v.person === 2);
-  if (step) { expect(step.walking).toBe(true); expect(Math.hypot(step.x - tom.x, step.y - tom.y)).toBeLessThan(10); }
+  expect([tom().x, tom().y]).toEqual([post.x, post.y]);
+  people.update(0.1, cores, FAR);
+  expect(tom().walking).toBe(true);
+  expect(Math.hypot(tom().x - post.x, tom().y - post.y)).toBeLessThanOrEqual(PERSON_SPEED * 0.1 + 0.001);   // slowly
+  for (let i = 0; i < 50; i++) people.update(0.1, cores, FAR);
+  expect(tom().walking).toBe(false);
+  expect(tom().x).toBeCloseTo(goal.x, 0); expect(tom().y).toBeCloseTo(goal.y, 0);
+  expect(Math.hypot(tom().x - f3.x, tom().y - f3.y)).toBeGreaterThanOrEqual(GREY_AVOID_RADIUS);
+  expect(tom().alpha).toBe(1);
+});
+
+test('someone who goes in close by their door fades out smoothly, never in a jump', () => {
+  // Tom's post is within 40 px of the red door; grey over the post sends him in.
+  const m = townMap(0), post = m.posts.find(p => p.person === 2)!;
+  expect(Math.hypot(post.door.x - post.x, post.door.y - post.y)).toBeLessThan(40);
+  const people = createPeople(1, 0, m, 1);
+  people.update(0.1, [], FAR);
+  const cores = [{ x: post.x, y: post.y, r: GREY_AVOID_RADIUS }];
+  expect(standFor(post, cores, m)).toBeNull();
+  let alpha = 1, steps = 0;
+  for (let i = 0; i < 100; i++) {
+    people.update(0.1, cores, FAR);
+    const tom = people.list().find(v => v.person === 2);
+    const now = tom ? tom.alpha : 0;
+    expect(alpha - now).toBeLessThanOrEqual(0.05);
+    if (now < alpha) steps++;
+    alpha = now;
+  }
+  expect(alpha).toBe(0);                                    // gone in
+  expect(steps).toBeGreaterThan(10);
 });
 
 describe('talk on day one', () => {
