@@ -11,13 +11,16 @@ import { availableAudio } from '../art/loader';
 const AMBIENT_FILE = 'ambient.mp3';
 const AMBIENT_LEVEL = 0.4;          // the loop at full volume, under the voices
 const AMBIENT_FADE = 3;             // seconds to cross-fade to a new volume
+// The file is 45 s of sound that repeats, plus its first second again on the end. Looping a
+// 45 s stretch well inside it is exact to the sample, whatever padding the MP3 encoder added.
+const AMBIENT_LOOP_START = 0.5;
+const AMBIENT_LOOP_SECONDS = 45;
 
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = false;
 let ambientWanted = 0;
 let ambientGain: GainNode | null = null;
-let ambientEl: HTMLAudioElement | null = null;
 let ambientStarting = false;
 let failed = false;                 // the audio context could not be made: no sound this visit
 
@@ -55,7 +58,6 @@ export function unlock(): void {
       void applyAmbient();
     }
     if (ac.state !== 'running') ac.resume().catch(() => {});
-    if (ambientEl?.paused) ambientEl.play().catch(() => {});
   } catch {
     // Hardware limits or a restricted embed: the game goes on in silence.
     failed = true;
@@ -111,13 +113,18 @@ async function applyAmbient(): Promise<void> {
       ambientStarting = true;
       const listed = (await availableAudio()).includes(AMBIENT_FILE);
       if (!listed || !ac || !master) return;                // stays "starting": never asks again
-      const el = new Audio(`audio/${AMBIENT_FILE}`);
-      el.loop = true;
-      ambientEl = el;
+      const data = await (await fetch(`audio/${AMBIENT_FILE}`)).arrayBuffer();
+      const buffer = await ac.decodeAudioData(data);
+      if (!ac || !master) return;
+      const src = ac.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      src.loopStart = AMBIENT_LOOP_START;
+      src.loopEnd = AMBIENT_LOOP_START + AMBIENT_LOOP_SECONDS;
       ambientGain = ac.createGain();
       ambientGain.gain.value = 0;
-      ac.createMediaElementSource(el).connect(ambientGain).connect(master);
-      el.play().catch(() => {});                            // refused without a gesture: unlock() tries again
+      src.connect(ambientGain).connect(master);
+      src.start(0, AMBIENT_LOOP_START);                     // silent until the context runs; unlock() wakes it
     }
     const g = ambientGain.gain, now = ac.currentTime;
     g.cancelScheduledValues(now);

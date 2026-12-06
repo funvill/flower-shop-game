@@ -7,6 +7,9 @@ Source:  https://commons.wikimedia.org/wiki/File:Dawnchorus-uk.ogg
 Licence: public domain (released by the author)
 Fetched: 2026-12-05
 
-How it was made: seconds 600 to 649 of the original, with the first four
-seconds cross-faded onto the end so it loops, a 120 Hz high-pass, mono,
-44.1 kHz, 96 kbit/s MP3.
+How it was made: seconds 604 to 649 of the original, with seconds 600
+to 604 cross-faded onto the last four seconds so the end leads into the
+start; then the first second repeated on the end, so the game can loop
+a 45-second stretch inside the file exactly (an MP3 always carries a
+little padding, which leaves a gap if the whole file is looped). 120 Hz
+high-pass, mono, 44.1 kHz, 96 kbit/s MP3.
