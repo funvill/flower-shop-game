@@ -64,6 +64,9 @@ describe('the story as data', () => {
     expect(hasTreasure(2, 3, 1)).toBe(false);
     expect(hasTreasure(2, 5, 0)).toBe(false);
     expect(hasTreasure(2, 1, 0)).toBe(true);
+    // Peter is second in the queue on day five.
+    expect(hasTreasure(3, 5, 1)).toBe(true);
+    expect(hasTreasure(3, 5, 2)).toBe(false);
   });
 
   it('lists gifts given so far', () => {
@@ -110,6 +113,7 @@ describe('the story as data', () => {
     expect(() => queueFor(0)).toThrow(RangeError);
     expect(() => turnFor(1, 8)).toThrow(RangeError);
     expect(() => receiverOf(1, 6)).toThrow(RangeError);
+    expect(() => hasTreasure(8 as PersonId, 1, 0)).toThrow(RangeError);
   });
 
   it('does not drift from docs/01.script.md', () => {
@@ -119,8 +123,17 @@ describe('the story as data', () => {
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const body = md.slice(start, end).replace(/\s+/g, ' ');
-    const quoted = new Set([...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
-    const data = new Set([...allSpoken(), ...CAST.map((p) => p.reason)]);
-    expect([...quoted].sort()).toEqual([...data].sort());
+    const quoted = [...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    const data: string[] = [];
+    for (const d of SCRIPT) {
+      for (const bub of d.bubbles) data.push(bub.line);
+      for (const t of d.queue) {
+        if (t.apology !== null) data.push(t.apology);
+        if (t.line !== null) data.push(t.line);
+      }
+    }
+    // The book lists reasons in this order: Lucy, Tom, John, Mary, Anne, Peter, Rose, Sally.
+    for (const id of [0, 2, 5, 6, 4, 3, 1, 7] as const) data.push(CAST[id].reason);
+    expect(quoted).toEqual(data);
   });
 });

@@ -33,6 +33,7 @@ export function giftsGiven(day: number, served: number): string[] {
 
 /** True until the turn on which `person` gives their treasured thing away. */
 export function hasTreasure(person: PersonId, day: number, served: number): boolean {
+  if (!CAST[person]) throw new RangeError(`person ${person} is unknown`);
   const treasure = CAST[person].treasure;
   return !giftsGiven(day, served).includes(treasure);
 }
