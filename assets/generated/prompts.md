@@ -465,8 +465,10 @@ dirt path that leaves by the bottom edge, where the cart comes in. The
 cottages are still along the top, large, about a quarter of the image
 height, with open sunny meadow below. No flowers, no people, no animals.
 Once it is made, the third town's map (walk bounds, solid ground, tree
-crowns, decay spots, stroll routes) is authored afresh in
-`src/world/towns.ts` to match it.
+crowns, decay spots, the eight people's posts and their doors, the owned
+points for the patch, the grave and the window box, and the pond point
+where the water is heard) is authored afresh in `src/world/towns.ts` to
+match it.
 
 Prompt (run from this folder so `meadow.jpg` is in the current
 directory):
