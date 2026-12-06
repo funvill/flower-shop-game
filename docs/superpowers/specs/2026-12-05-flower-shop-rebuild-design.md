@@ -699,9 +699,8 @@ picture, with no card and no button (agent's call).
 
 ### Open decisions for the owner
 
-- **Where "There are no more flowers." goes.** Proposed: the book's
-  last page, so the waving is the last beat. The alternative is to
-  drop the line altogether.
+- **Where "There are no more flowers." goes.** Decided by the owner
+  (2026-12-05): the book's last page. It is no longer a separate card.
 - **Whether the seller may enter the grey.** Proposed: yes.
 - **The eight names, reasons and treasured things**, once written out
   in the plan, for the owner's wording pass.
