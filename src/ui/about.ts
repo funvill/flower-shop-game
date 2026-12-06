@@ -1,9 +1,11 @@
 /**
  * The faint "i" in the stage's top right corner and the panel it opens:
- * the game's name, a short description, the version and the credits.
+ * the game's name, a short description, a switch for the sound, the version
+ * and the credits.
  * Escape, the close button or a press on the dim backdrop closes it.
  */
 import { ABOUT } from '../content/about';
+import { isMuted, onMuteChange, setMuted } from '../audio/sound';
 
 const VERSION = `Version ${__APP_VERSION__}`;
 
@@ -40,7 +42,18 @@ export function mountAbout(onOpenChange: (open: boolean) => void): void {
     if (className) p.className = className;
     return p;
   };
-  panel.append(close, title, ...ABOUT.body.map(t => para(t)), para(VERSION, 'about-small about-version'),
+  const sound = document.createElement('button');
+  sound.type = 'button';
+  sound.className = 'about-sound';
+  sound.setAttribute('role', 'switch');
+  const showSound = (muted: boolean) => {
+    sound.textContent = muted ? 'Sound off' : 'Sound on';
+    sound.setAttribute('aria-checked', String(!muted));
+  };
+  showSound(isMuted());
+  onMuteChange(showSound);                           // the M key turns it too
+  sound.addEventListener('click', () => setMuted(!isMuted()));
+  panel.append(close, title, ...ABOUT.body.map(t => para(t)), sound, para(VERSION, 'about-small about-version'),
     ...ABOUT.credits.map(t => para(t, 'about-small')));
   backdrop.append(panel);
   stage.append(button, backdrop);
@@ -56,7 +69,7 @@ export function mountAbout(onOpenChange: (open: boolean) => void): void {
     } else if (focusBefore instanceof HTMLElement && focusBefore !== button && focusBefore !== document.body && focusBefore.isConnected) {
       focusBefore.focus({ preventScroll: true });   // back to the welcome or next-town button
     } else {
-      close.blur();                                  // so Space and Enter go back to the game
+      close.blur(); sound.blur();                               // so Space and Enter go back to the game
     }
     onOpenChange(open);
   };
@@ -67,6 +80,9 @@ export function mountAbout(onOpenChange: (open: boolean) => void): void {
   addEventListener('keydown', e => {
     if (!open) return;
     if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
-    else if (e.key === 'Tab') { e.preventDefault(); close.focus({ preventScroll: true }); }   // the panel's only control
+    else if (e.key === 'Tab') {                      // only two controls: keep the focus between them
+      e.preventDefault();
+      (document.activeElement === close ? sound : close).focus({ preventScroll: true });
+    }
   });
 }

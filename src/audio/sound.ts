@@ -18,7 +18,8 @@ const AMBIENT_LOOP_SECONDS = 45;
 
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
-let muted = false;
+let muted = savedMute();
+const muteHeard: ((muted: boolean) => void)[] = [];
 let ambientWanted = 0;
 let ambientGain: GainNode | null = null;
 let ambientStarting = false;
@@ -136,10 +137,32 @@ async function applyAmbient(): Promise<void> {
 }
 
 /** M: silences every sound, or brings them back. */
-export function toggleMute(): void {
-  muted = !muted;
+const MUTE_KEY = 'flower-shop-sound-off';   // the player's choice, kept apart from the saved game
+
+/** Whether the player turned the sound off on an earlier visit. */
+function savedMute(): boolean {
+  try { return globalThis.localStorage?.getItem(MUTE_KEY) === '1'; } catch { return false; }
+}
+
+/** Whether the sound is off. */
+export function isMuted(): boolean { return muted; }
+
+/** Turns all sound off or on, remembers the choice, and tells whoever asked to hear of it. */
+export function setMuted(next: boolean): void {
+  if (next === muted) return;
+  muted = next;
   if (ac && master) {
     master.gain.cancelScheduledValues(ac.currentTime);
     master.gain.setValueAtTime(muted ? 0 : 1, ac.currentTime);
   }
+  try {
+    if (muted) globalThis.localStorage?.setItem(MUTE_KEY, '1');
+    else globalThis.localStorage?.removeItem(MUTE_KEY);
+  } catch { /* private browsing: the choice lasts for this visit only */ }
+  for (const hear of muteHeard) hear(muted);
 }
+
+/** `hear` is called each time the sound is turned off or on, by the M key or the about panel. */
+export function onMuteChange(hear: (muted: boolean) => void): void { muteHeard.push(hear); }
+
+export function toggleMute(): void { setMuted(!muted); }

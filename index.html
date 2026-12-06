@@ -66,6 +66,12 @@
   .about-close { position: absolute; top: .4em; right: .5em; width: 1.6em; height: 1.6em; padding: 0;
                  font-family: inherit; font-size: 1.2em; font-weight: bold; line-height: 1;
                  color: #5a4332; background: none; border: .1em solid transparent; border-radius: 50%; cursor: pointer; }
+  .about-sound { display: block; margin: 1em 0 0; padding: .25em .9em; font-family: inherit; font-size: .9em;
+                 color: #3f3027; background: #f3e4c2; border: .1em solid #5a4332; border-radius: 1em; cursor: pointer; }
+  .about-sound[aria-checked="false"] { color: #6b5a44; background: none; border-color: #a8957a; }
+  .about-sound:hover { border-color: #3f3027; }
+  .about-sound:focus { outline: none; }
+  .about-sound:focus-visible { outline: .1em solid #5a4332; outline-offset: .1em; }
   .about-close:hover { border-color: #5a4332; }
   .about-close:focus { outline: none; }
   .about-close:focus-visible { border-color: #5a4332; outline: .1em solid #5a4332; outline-offset: .1em; }
