@@ -1,0 +1,14 @@
+fiddle.mp3
+
+Tom's fiddle: "Star of the County Down", a traditional tune, played on
+the violin by Endersslay.
+
+Source:  https://commons.wikimedia.org/wiki/File:Star_of_the_county_down.ogg
+Licence: CC0 (public domain dedication by the player)
+Fetched: 2026-12-06
+
+How it was made: seconds 1.2 to 44.5 of the original, cut at three
+quiet places into four phrases, each faded at its ends, with three to
+five seconds of silence after each so he is heard to stop and start
+again. Levelled a little up; mono, 44.1 kHz, 64 kbit/s MP3. The file
+ends in silence, so it loops whole without a join to hear.

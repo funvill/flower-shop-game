@@ -1,0 +1,29 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-meadow.jpg
+------------------------------------------------------------------------
+
+The attached image is the map of a village from a video game. Draw the map of a DIFFERENT small
+village in the same world: exactly the same art style, the same pixel size, the same colours, the
+same scale (cottages, trees and rocks the same size as in the attached image) and the same high top-
+down three-quarter viewpoint, but with everything arranged differently.
+
+Along the top edge only: three small timber-framed cottages, the same size as in the attached image
+(each about one quarter of the image height), one with a red roof, one with a blue roof and one with
+a yellow roof, in a different order from the attached image, each with a wooden front door facing us
+and a small window beside it, with a few round trees between and beside them.
+
+Everything below the cottages is one large, open, sunny grass meadow. In it: a pond on the RIGHT
+side, about the size of the one in the attached image, with a few stones round it; four or five grey
+rocks scattered about; a sandy dirt footpath that reaches all three front doors, joins into one path
+and leaves the picture at the middle of the bottom edge. Most of the meadow is plain open grass with
+a few small grass tufts.
+
+Lush, saturated greens. Absolutely NO flowers anywhere, NO fence, NO people, NO animals, NO washing,
+NO signs. The picture fills the whole frame edge to edge.
+
+Style: cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG look, warm pastel
+palette, dark brown pixel outlines, crisp hard-edged chunky pixels, flat cel shading with two or
+three tones per colour, no anti-aliasing, no gradients, no glow, no text, no watermark, no border.
+Match the attached reference image(s) exactly in pixel size, outline weight, shading and palette, so
+the new picture looks drawn by the same artist on the same day. Image shape: wide landscape, exactly
+16:9.

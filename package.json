@@ -1,7 +1,7 @@
 {
   "name": "flower-shop-game",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,13 +9,15 @@
     "build:dist": "vite build",
     "preview": "vite preview",
     "release": "npm run build",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
-  },
-  "dependencies": {
-    "phaser": "^3.90.0"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "cut": "node scripts/cut-sprites.mjs",
+    "script": "node scripts/script.mjs"
   },
   "devDependencies": {
+    "sharp": "^0.33.5",
     "typescript": "^5.6.3",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
   }
 }

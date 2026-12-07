@@ -1,0 +1,21 @@
+ambient.mp3
+
+A 45-second loop cut from "Dawnchorus-uk.ogg", a recording of a dawn
+chorus in Shipton Gorge, West Dorset, UK, by Silas S. Brown.
+
+Source:  https://commons.wikimedia.org/wiki/File:Dawnchorus-uk.ogg
+Licence: public domain (released by the author)
+Fetched: 2026-12-05
+
+How it was made: seconds 604 to 649 of the original, with seconds 600
+to 604 cross-faded onto the last four seconds so the end leads into the
+start; then the first second repeated on the end, so the game can loop
+a 45-second stretch inside the file exactly (an MP3 always carries a
+little padding, which leaves a gap if the whole file is looped). 120 Hz
+high-pass, mono, 44.1 kHz, 96 kbit/s MP3.
+
+Changed 2026-12-06: three knocks on the microphone, each a few
+milliseconds long and far louder than any bird (at about 11.8, 12.8
+and 27.7 seconds), were turned down to the level of the sound around
+them, since they were heard as a click every time the loop came round.
+Nothing else was changed; the file was then encoded again the same way.

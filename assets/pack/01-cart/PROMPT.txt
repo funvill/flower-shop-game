@@ -1,0 +1,42 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-stall.jpg
+  2. 2-style-board.jpg
+------------------------------------------------------------------------
+
+Attached image 1 shows a market stall: use it only for the look of the pink and cream striped
+scalloped awning and the warm brown wood. Attached image 2 shows the art style to match.
+
+Draw a sprite sheet of ONE small hand-pulled wooden flower cart, the kind a travelling flower seller
+pulls from village to village: a wide, shallow wooden body on two large spoked wooden wheels, with
+two long pulling handles pointing to the RIGHT. It is seen from the front at the same slightly-from-
+above angle as the stall in image 1, so we look at its long side. Show the SAME cart exactly three
+times, the same size, same wood, same wheels, in one evenly spaced horizontal row, left to right:
+
+1) TRAVELLING: the awning is rolled up and strapped flat along the top of the cart, the handles are
+lifted up as if someone is pulling it, the wheels look as if they are turning.
+
+2) PARKED AND CLOSED: the same, but the handles rest down on the ground and the cart stands still,
+awning still rolled up and strapped.
+
+3) SET UP AND OPEN: a pink and cream striped awning with a scalloped edge, like the one in image 1,
+is unfolded on two thin wooden poles and covers the top third of the cart. Directly under the awning
+is ONE long plain wooden shelf running the full width of the cart, completely empty, wide enough for
+six flowers to stand side by side. Below the shelf the whole front of the cart is one broad, plain,
+flat wooden display board, completely empty, where small objects could be laid out in two rows. The
+two wheels show at the bottom and the handles rest on the ground to the right.
+
+Each cart is a little wider than it is tall. The cart is clean and well cared for. Absolutely NO
+flowers, NO buckets, NO goods, NO people, NO writing or signs anywhere.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge, with no
+ground, no floor line, no shadows and no vignette. Leave a clear band of plain magenta between
+neighbours and around the outside. Nothing in the drawing itself may be magenta, hot pink or pinkish
+purple. (The awning's pink must be a soft rose pink, clearly lighter and duller than the magenta
+background.)
+
+Style: cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG look, warm pastel
+palette, dark brown pixel outlines, crisp hard-edged chunky pixels, flat cel shading with two or
+three tones per colour, no anti-aliasing, no gradients, no glow, no text, no watermark, no border.
+Match the attached reference image(s) exactly in pixel size, outline weight, shading and palette, so
+the new picture looks drawn by the same artist on the same day. Image shape: wide landscape, 16:9 if
+the tool offers it (3:2 is fine).

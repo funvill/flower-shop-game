@@ -1,23 +1,139 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Flower Shop Game</title>    
-    <style>
-      html,
-      body,
-      #app,
-      #game {
-        margin: 0px;
-        height: 100%;
-        width: 100%;
-        overflow: hidden;
-        background: #0b1020;
-      }
-    </style>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Flower Shop</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #14121c; overflow: hidden;
+               touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center;
+         font-family: 'Courier New', ui-monospace, monospace; }
+  #stage { position: relative; width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 16 / 9;
+           overflow: hidden; background: #000; user-select: none; container-type: inline-size; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+  /* At the bottom of the street, below the villagers' feet; the type shrinks with a small stage so it stays there. */
+  #say { position: absolute; left: 15%; right: 15%; bottom: 3%; min-height: 2.9em; padding: .8em 1.1em;
+         background: #fff6e0; border: .18em solid #5a4332; border-radius: .5em; color: #3f3027;
+         font-size: min(1.15em, 1.9cqw); font-weight: bold; line-height: 1.4; box-shadow: 0 .25em 0 #0003;
+         opacity: 0; transition: opacity .4s; pointer-events: none; display: flex; align-items: center; gap: .9em; }
+  #say.on { opacity: 1; }
+  /* The speaker's head, on the left of the box. */
+  #say-face { flex: none; width: 3.2em; height: 3.2em; background: #f1e3c4; border: .14em solid #5a4332;
+              border-radius: .4em; image-rendering: pixelated; }
+  #say-face[hidden] { display: none; }
+  /* The words: a villager's name in small capitals above their line, in the same ink, no box. */
+  #say-words { flex: 1; display: flex; flex-direction: column; }
+  #say-name { font-size: .72em; line-height: 1; font-variant: small-caps; letter-spacing: .08em; margin-bottom: .1em; }
+  #say-name[hidden] { display: none; }
+
+  /* The three fades' durations (--dusk-fade, --ask-fade, --book-fade) come from src/config.ts: ui/overlays.ts setFades(). */
+  #dusk { position: absolute; inset: 0; background: #17152a; opacity: 0; transition: opacity var(--dusk-fade); pointer-events: none; }
+  #dusk.on { opacity: 1; pointer-events: auto; }
+
+  /* The welcome and "Go to the next town": a centred layer with one button (ui/overlays.ts ask()). */
+  .ask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         gap: 1.6em; opacity: 0; transition: opacity var(--ask-fade); pointer-events: none; }
+  .ask.on { opacity: 1; }
+  .ask.on .choice:enabled { pointer-events: auto; }
+  .ask h1 { margin: 0; color: #fff6e0; font-size: 2.6em; letter-spacing: .08em;
+            text-shadow: 0 .06em .25em #000d, 0 0 .8em #0009; }   /* over the bright meadow */
+  .choice { font: inherit; font-size: 1.2em; font-weight: bold; color: #3f3027; background: #fff6e0;
+            border: .15em solid #5a4332; border-radius: .5em; padding: .6em 1.4em; cursor: pointer;
+            box-shadow: 0 .25em 0 #0003; pointer-events: none; }
+  .choice:hover { background: #fffbf0; }
+  .choice:focus { outline: none; }
+  .choice:focus-visible { outline: .15em solid #fff6e0; outline-offset: .3em; }
+
+  /* The faint "i" (about 4% of the stage's height: 1em is 1/60 of its width) and the about panel (ui/about.ts). */
+  #about-i { position: absolute; top: .7em; right: .7em; z-index: 10; width: 1.6em; height: 1.6em; padding: 0;
+             display: grid; place-items: center; border: .08em solid #fff6e0; border-radius: 50%; background: #0003;
+             color: #fff6e0; font: italic bold .85em/1 Georgia, serif; opacity: .28;
+             cursor: pointer; transition: opacity .3s; }   /* 1.6em of its .85em type is 1.35 stage em */
+  #about-i:hover, #about-i:focus-visible { opacity: .8; }
+  #about-i:focus { outline: none; }
+  #about-i:focus-visible { outline: .1em solid #fff6e0; outline-offset: .15em; }
+  #about { position: absolute; inset: 0; z-index: 11; display: none; place-items: center; background: #0009; }
+  #about.on { display: grid; }
+  .about-panel { position: relative; box-sizing: border-box; width: min(30em, 70%); padding: 1.3em 2em 1.1em;
+                 background: #fff6e0; color: #3f3027; border: .18em solid #5a4332; border-radius: .5em;
+                 box-shadow: 0 .25em 0 #0003; line-height: 1.5; }
+  .about-panel h2 { margin: 0 0 .6em; font-size: 1.4em; letter-spacing: .06em; }
+  .about-panel p { margin: 0 0 .6em; }
+  .about-panel .about-small { margin: 0; font-size: .8em; color: #6b5a44; }
+  .about-panel .about-version { margin-top: 1em; }
+  .about-close { position: absolute; top: .4em; right: .5em; width: 1.6em; height: 1.6em; padding: 0;
+                 font-family: inherit; font-size: 1.2em; font-weight: bold; line-height: 1;
+                 color: #5a4332; background: none; border: .1em solid transparent; border-radius: 50%; cursor: pointer; }
+  .about-sound { display: block; margin: 1em 0 0; padding: .25em .9em; font-family: inherit; font-size: .9em;
+                 color: #3f3027; background: #f3e4c2; border: .1em solid #5a4332; border-radius: 1em; cursor: pointer; }
+  .about-sound[aria-checked="false"] { color: #6b5a44; background: none; border-color: #a8957a; }
+  .about-sound:hover { border-color: #3f3027; }
+  .about-sound:focus { outline: none; }
+  .about-sound:focus-visible { outline: .1em solid #5a4332; outline-offset: .1em; }
+  .about-close:hover { border-color: #5a4332; }
+  .about-close:focus { outline: none; }
+  .about-close:focus-visible { border-color: #5a4332; outline: .1em solid #5a4332; outline-offset: .1em; }
+
+  #book { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity var(--book-fade);
+          pointer-events: none; perspective: 2400px; }
+  #book.on { opacity: 1; }
+  .book { position: relative; width: 70%; aspect-ratio: 1.55; transform-style: preserve-3d; filter: drop-shadow(0 1em 2em #000a); }
+  /* Cream paper, slightly foxed: a few faint brown spots and a darker edge, different on each side of the spread. */
+  .pg { position: absolute; top: 0; width: 50%; height: 100%; box-sizing: border-box; background-color: #fde3bf;
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
+        gap: 1em .8em; padding: 1.6em 1.8em;
+        font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; color: #5a4634; }
+  .pg.l { left: 0; border-radius: .4em 0 0 .4em; box-shadow: inset -1.4em 0 1.6em -1em #6b5a3855, inset 0 0 2.5em #a0784022;
+          background-image: radial-gradient(circle at 18% 12%, #b0885022 0 .5em, transparent .9em),
+            radial-gradient(circle at 72% 64%, #b0885018 0 .8em, transparent 1.4em),
+            radial-gradient(circle at 40% 91%, #b088501c 0 .35em, transparent .7em),
+            radial-gradient(circle at 88% 30%, #b0885014 0 .3em, transparent .6em); }
+  .pg.r { left: 50%; border-radius: 0 .4em .4em 0; box-shadow: inset 1.4em 0 1.6em -1em #6b5a3855, inset 0 0 2.5em #a0784022;
+          background-image: radial-gradient(circle at 80% 85%, #b0885020 0 .6em, transparent 1em),
+            radial-gradient(circle at 26% 40%, #b0885016 0 .9em, transparent 1.5em),
+            radial-gradient(circle at 62% 8%, #b088501a 0 .3em, transparent .65em),
+            radial-gradient(circle at 10% 74%, #b0885012 0 .4em, transparent .8em); }
+  .leaf { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; transform-origin: 0 50%;
+          transform-style: preserve-3d; display: none; }
+  .leaf .pg { left: 0; width: 100%; backface-visibility: hidden; }
+  .leaf .back { transform: rotateY(180deg); }
+  /* A plate (ui/book.ts): a thin double rule, even on every side, round the picture and its caption. An empty slot is bare paper. */
+  .plate { position: relative; display: flex; flex-direction: column; min-height: 0; }
+  .plate:not(:empty) { border: max(3px, .2em) double #8a7258; padding: .45em .4em .35em; }
+  .plate-art { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+  .plate-art img { grid-area: 1 / 1; }
+  .plate-art img.pixel { image-rendering: pixelated; }
+  .plate-art img.drawn { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: darken; }
+  /* The label, on a strip of white tape with torn ends, laid a little askew. */
+  .plate-tape { margin: .25em -.15em 0; padding: .22em .7em .3em; background: #fffdf7;
+                clip-path: polygon(0 4%, 100% 0, 97% 22%, 100% 41%, 97% 63%, 99% 82%, 97% 100%, 1% 96%, 3% 76%, 0 58%, 3% 37%, 1% 19%); }
+  .plate:nth-child(odd) .plate-tape { transform: rotate(-.8deg); }
+  .plate:nth-child(even) .plate-tape { transform: rotate(.8deg); }
+  .plate-caption { display: flex; flex-direction: column; align-items: center; gap: .1em;
+                   text-align: center; line-height: 1.15; }
+  .plate-caption .common { font-variant: small-caps; letter-spacing: .08em; font-size: .62em; }
+  .plate-caption .botanical { font-style: italic; font-size: .56em; color: #6b5a44; }
+  /* The reason, in a small hand under the names; legible, not faded with them. */
+  .plate-reason { margin-top: .15em; text-align: center; line-height: 1.1; font-size: .62em; color: #5a4634; opacity: .85;
+                  font-family: 'Segoe Script', 'Bradley Hand', 'Snell Roundhand', 'Brush Script MT', cursive; }
+  /* A treasured thing pressed flat in the plate's top corner. */
+  .plate .pressed { position: absolute; top: .3em; right: .3em; width: 26%; height: auto; pointer-events: none; }
+  /* The one line in the dark before the book opens. */
+  .end-line { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; pointer-events: none;
+              font-size: 1.5em; letter-spacing: .04em; color: #fff6e0; opacity: 0; transition: opacity var(--end-line-fade); }
+  .end-line.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1376" height="768"></canvas>
+  <div id="say"><canvas id="say-face" width="96" height="96" hidden></canvas><div id="say-words"><span id="say-name" hidden></span><span id="say-text"></span></div></div>
+  <div id="dusk"></div>
+  <div id="book"></div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
 </html>
