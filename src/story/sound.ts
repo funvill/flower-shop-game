@@ -8,10 +8,10 @@ import { DAYS, TOTAL, BEES_NEAR, BELL_DAYS, CAT_BEHIND, CART_SOUND, LUCY_FLOWER,
 import type { Flower, GameState } from '../state/game';
 import { ambientVolume, catCount, frogOut } from '../state/rules';
 import type { TownMap } from '../world/towns';
-import { bubblesFor, hasTreasure, hush, outToday } from './story';
+import { hasTreasure, hush, outToday } from './story';
 import { CAST, type PersonId } from './script';
 
-export type LayerId = 'birds' | 'wind' | 'fiddle' | 'needles' | 'singing' | 'murmur' | 'ticking' | 'bees' | 'water' | 'frog' | 'cat' | 'bell';
+export type LayerId = 'birds' | 'wind' | 'fiddle' | 'needles' | 'singing' | 'ticking' | 'bees' | 'water' | 'frog' | 'cat' | 'bell';
 
 /** A layer and where it lives: `x` and `y` null means everywhere. */
 export interface Source { id: LayerId; x: number | null; y: number | null /* null = everywhere */; reach: number }
@@ -56,16 +56,6 @@ export function sourcesFor(s: GameState, map: TownMap): Source[] {
 
   const patch = map.owned.find(o => o.kind === 'patch');
   if (patch && s.day <= SINGING_DAYS && today.includes(patch.person)) out.push(at('singing', patch));
-
-  // The day's talking pairs, both out: a murmur between them.
-  const pairs = new Set<string>();
-  for (const b of bubblesFor(s.day)) {
-    if (b.to === null) continue;
-    const a = post(b.person), c = post(b.to), key = [b.person, b.to].sort().join('-');
-    if (!a || !c || pairs.has(key)) continue;
-    pairs.add(key);
-    out.push(at('murmur', { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 }));
-  }
 
   const nearHives = beeFlowers(s, map);
   if (nearHives.length) {

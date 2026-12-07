@@ -1,12 +1,12 @@
 /**
  * The town's sound, played as layers that each cross-fade to the level they
  * are given (src/story/sound.ts says which are alive and how near she is).
- * The wind, the far-off bell, the ticking watch, the bees (a drone and a
- * "bzz bzz" over it) and the frog are made here in code. The birdsong and the six recorded layers play from files,
+ * The wind, the far-off bell, the ticking watch and the frog are made here
+ * in code. The birdsong and the six recorded layers play from files,
  * and only from files that `available.json` lists: a missing one is never
  * asked for. The birdsong without its file stays silent; each of the six
  * without its file is made here instead, by a stand-in in code (the pond, the
- * needles, the far-off talk, the fiddle, the humming, the cat), at its own
+ * needles, the fiddle, the humming, the cat, the bees), at its own
  * STAND_IN_LEVEL; with its file the stand-in is never made. Every layer goes
  * through the master gain in sound.ts, so mute silences them all. Nothing is
  * built until the first press makes the audio context; any failure leaves
@@ -27,8 +27,8 @@ import type { LayerId } from '../story/sound';
 import { onAudioReady } from './sound';
 import { DEBUG } from '../debug';
 
-const LAYERS: LayerId[] = ['birds', 'wind', 'fiddle', 'needles', 'singing', 'murmur', 'ticking', 'bees', 'water', 'frog', 'cat', 'bell'];
-const RECORDED = ['fiddle', 'needles', 'singing', 'murmur', 'water', 'cat'] as const satisfies readonly LayerId[];   // played from `audio/<id>.mp3`, else by a stand-in
+const LAYERS: LayerId[] = ['birds', 'wind', 'fiddle', 'needles', 'singing', 'ticking', 'bees', 'water', 'frog', 'cat', 'bell'];
+const RECORDED = ['fiddle', 'needles', 'singing', 'water', 'cat', 'bees'] as const satisfies readonly LayerId[];   // played from `audio/<id>.mp3`, else by a stand-in
 type Recorded = (typeof RECORDED)[number];
 
 const BIRDS_FILE = 'ambient.mp3';
@@ -170,7 +170,7 @@ function build(context: AudioContext, master: GainNode): void {
     return;                      // no layers this visit; the rest of the sound goes on
   }
   nextBell = context.currentTime + bellGap();
-  for (const make of [makeWind, makeBees, makeTicking, makeFrog]) {
+  for (const make of [makeWind, makeTicking, makeFrog]) {
     try { make(context); } catch { /* that layer stays silent */ }
   }
   void loadRecorded(context);
@@ -206,11 +206,11 @@ function makeWind(context: AudioContext): void {
 }
 
 /**
- * The bees, as a cartoon has them: a soft drone underneath (two saws a little
+ * The bees' stand-in, as a cartoon has them: a soft drone underneath (two saws a little
  * apart through a band that wanders), and over it, every moment or two, a
  * "bzz bzz" (see `buzz`).
  */
-function makeBees(context: AudioContext): void {
+function makeDrone(context: AudioContext, into: GainNode): void {
   const band = context.createBiquadFilter(), soft = context.createBiquadFilter(), hum = context.createGain();
   band.type = 'bandpass'; band.frequency.value = 380; band.Q.value = 3;
   soft.type = 'lowpass'; soft.frequency.value = 900;
@@ -223,8 +223,7 @@ function makeBees(context: AudioContext): void {
     o.connect(band);
     o.start();
   }
-  band.connect(soft).connect(hum).connect(gains.get('bees')!);
-  addOccasional(context, 'bees', { play: buzz, rest: () => between(SOUND_REST.bees) });
+  band.connect(soft).connect(hum).connect(into);
 }
 
 /**
@@ -336,13 +335,14 @@ function standIn(context: AudioContext, id: Recorded): void {
     fromSilence.add(id);
     standInLevel.set(id, STAND_IN_LEVEL[id]);
     if (id === 'water') makePond(context, gain);
+    if (id === 'bees') makeDrone(context, gain);
     const sound: Record<Recorded, Occasional> = {
       water: { play: drip, rest: () => between(SOUND_REST.water) },
       needles: { play: stitches, rest: () => between(SOUND_REST.needles) },
-      murmur: { play: sentence, rest: () => between(SOUND_REST.murmur) },
       fiddle: { play: practise, rest: () => between(SOUND_REST.fiddle), prompt: true },
       singing: { play: hum, rest: () => between(SOUND_REST.singing) },
       cat: { play: meow, rest: () => between(SOUND_REST.cat) },
+      bees: { play: buzz, rest: () => between(SOUND_REST.bees) },
     };
     addOccasional(context, id, sound[id]);
   } catch {
@@ -427,59 +427,6 @@ function stitches(context: AudioContext, into: GainNode, t: number): number {
     o.connect(envelope(context, into, at, 0.001, 0.035, 0.5 + Math.random() * 0.5));
     at += 0.16 + Math.random() * 0.22;          // each click over before the next begins
   }
-  return at - t;
-}
-
-/** The two far-off voices, low and higher, taking turns: each a pitch and how far its mouth shifts the vowels. */
-const TALKERS = [{ hz: 118, mouth: 1 }, { hz: 198, mouth: 1.17 }];
-/** Vowels as the two bands a mouth makes of a voice: ah, eh, ee, oh, oo, uh. */
-const VOWELS: [number, number][] = [[720, 1150], [520, 1750], [310, 2150], [460, 880], [340, 780], [600, 1250]];
-let talker = 0;
-
-/**
- * One of them says something, far off and wordless: a buzz through the two
- * bands of a vowel, which slide from one vowel to the next as a mouth does,
- * in syllables of uneven length. The pitch drifts down through the sentence
- * and leans on a syllable here and there; now and then it is a question, and
- * ends going up, or a short laugh. The last syllable is drawn out. The other
- * one answers next.
- */
-function sentence(context: AudioContext, into: GainNode, t: number): number {
-  const who = TALKERS[talker];
-  talker = 1 - talker;
-  const laugh = Math.random() < 0.12, asks = !laugh && Math.random() < 0.3;
-  const syllables = laugh ? 3 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 7);
-  const plan: [number, number][] = [];
-  let at = t;
-  for (let i = 0; i < syllables; i++) {
-    const len = laugh ? 0.09 : (0.09 + Math.random() * 0.13) * (i === syllables - 1 ? 1.5 : 1);
-    plan.push([at, len]);
-    at += len + (laugh ? 0.07 : 0.025 + Math.random() * 0.06 + (Math.random() < 0.2 ? 0.16 : 0));
-  }
-  const end = at + 0.05, o = voice(context, 'sawtooth', t, end), g = context.createGain();
-  vibrato(context, o, 4.5 + Math.random(), 14, t, end);
-  const low = filter(context, 'bandpass', VOWELS[0][0] * who.mouth, 4), high = filter(context, 'bandpass', VOWELS[0][1] * who.mouth, 6);
-  const thin = context.createGain(), muffle = filter(context, 'lowpass', 2200, 0);
-  thin.gain.value = 0.5;
-  g.gain.setValueAtTime(0, t);
-  const laughVowel = pick(VOWELS);
-  plan.forEach(([s, len], i) => {
-    const along = i / Math.max(1, syllables - 1), last = i === syllables - 1;
-    const lean = Math.random() < 0.25 ? 1.12 : 1, vol = (0.55 + Math.random() * 0.35) * (lean > 1 ? 1.15 : 1);
-    const hz = who.hz * (laugh ? 1.35 - 0.3 * along : 1.08 - 0.2 * along) * lean * (0.96 + Math.random() * 0.08);
-    o.frequency.setValueAtTime(hz, s);
-    o.frequency.linearRampToValueAtTime(hz * (last && asks ? 1.3 : 0.93), s + len);
-    const [f1, f2] = laugh ? laughVowel : pick(VOWELS);
-    low.frequency.setTargetAtTime(f1 * who.mouth, s, 0.02);
-    high.frequency.setTargetAtTime(f2 * who.mouth, s, 0.02);
-    g.gain.setValueAtTime(0, s);
-    g.gain.linearRampToValueAtTime(vol, s + 0.03);
-    g.gain.linearRampToValueAtTime(vol * 0.7, s + len - 0.035);
-    g.gain.linearRampToValueAtTime(0, s + len);
-  });
-  o.connect(low).connect(muffle);
-  o.connect(high).connect(thin).connect(muffle);
-  muffle.connect(g).connect(into);
   return at - t;
 }
 

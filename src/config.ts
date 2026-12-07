@@ -134,7 +134,7 @@ export const PAGE_TURN_VOLUME = 0.05; // a page of the book turning
 
 // ---- Sound: the town, in layers that live at places in the meadow (src/story/sound.ts, src/audio/layers.ts) ----
 export const SOUND_REACH = {          // px from its place at which a layer can no longer be heard; full within a quarter of it
-  fiddle: 460, needles: 260, singing: 340, murmur: 300, ticking: 90, bees: 320, water: 380, cat: 360, frog: 190,
+  fiddle: 460, needles: 260, singing: 340, ticking: 90, bees: 320, water: 380, cat: 360, frog: 190,
 };
 export const BEES_MAX = 6;            // bees drawn round Peter's hive at most (two for each flower still near it)
 export const BEES_NEAR = 250;         // px round Peter's post: the bees stay while any flower but Lucy's stands this near
@@ -145,16 +145,16 @@ export const CART_SOUND = 0.5;        // at the cart every alive layer plays at 
 export const SOUND_TICK = 0.1;        // seconds between one setting of the layers and the next (10 Hz)
 export const LAYER_FADE = 1.5;        // seconds a layer takes to cross-fade to a new level
 export const LAYER_LEVEL = {          // each layer's loudness at level 1, under the master gain; all well under the voices
-  birds: 0.4, wind: 0.05, bell: 0.035, ticking: 0.025, bees: 0.05,
-  fiddle: 0.3, needles: 0.25, singing: 0.3, murmur: 0.25, water: 0.25, cat: 0.2,   // these six from their recordings
+  birds: 0.4, wind: 0.05, bell: 0.035, ticking: 0.025,
+  fiddle: 0.15, needles: 0.25, singing: 0.3, water: 0.25, cat: 0.2, bees: 0.2,   // these six from their recordings
   frog: 0.16,
 };
 export const STAND_IN_LEVEL = {       // the same six made in code while their recordings are missing, in place of the levels above
-  fiddle: 0.06, needles: 0.02, singing: 0.015, murmur: 0.07, water: 0.04, cat: 0.03,
+  fiddle: 0.03, needles: 0.02, singing: 0.015, water: 0.04, cat: 0.03, bees: 0.05,
 };
 export const BELL_MIN = 40, BELL_MAX = 70;   // seconds between one far-off bell and the next
-export const SOUND_REST = {           // seconds of quiet, at least and at most, after a phrase, a run of stitches, a sentence, a drip, a meow, a croak, a "bzz bzz"
-  fiddle: [2, 5], needles: [0.8, 4], singing: [3, 9], murmur: [0.4, 2.5], water: [0.3, 2.5], cat: [30, 80], frog: [6, 14], bees: [0.5, 2.2],
+export const SOUND_REST = {           // seconds of quiet, at least and at most, after a phrase, a run of stitches, a drip, a meow, a croak, a "bzz bzz"
+  fiddle: [2, 5], needles: [0.8, 4], singing: [3, 9], water: [0.3, 2.5], cat: [30, 80], frog: [6, 14], bees: [0.5, 2.2],
 } as const;
 export const FIDDLE_AGAIN = 0.65;     // how often Tom goes at the same tune again, 0 to 1, and not on to another
 export const SOUND_PROMPT_LEVEL = 0.4;   // the fiddle and the frog make their first sound once she hears them this well (0 to 1), so it meets her as she comes near

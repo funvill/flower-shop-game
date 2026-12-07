@@ -980,3 +980,14 @@ None of the sound has been listened to by the agent, which cannot hear.
 
 - Revision 5: the line was the book's last page.
 - The words on screen gain what the seller says after her apology.
+
+### Changed after the owner listened (2026-12-06)
+
+- **The far-off talk is gone.** The `murmur` layer is removed, in code
+  and as a recording to make.
+- **The fiddle is half as loud**, and sounded too electronic: it and
+  the bees are to play from recordings (`fiddle.mp3`, `bees.mp3` in
+  `public/audio/`), each approved by the owner before it is fetched.
+  The bees are now one of the six layers that play from a file, with
+  the code-made buzz as their stand-in.
+- **The birdsong loop stays as it is.**

@@ -9,7 +9,7 @@ import { placeFlowers } from '../src/world/placement';
 import { townMap } from '../src/world/towns';
 import { sourcesFor, gainAt, levelsFor, type LayerId, type Source } from '../src/story/sound';
 
-const ALL: LayerId[] = ['birds', 'wind', 'fiddle', 'needles', 'singing', 'murmur', 'ticking', 'bees', 'water', 'frog', 'cat', 'bell'];
+const ALL: LayerId[] = ['birds', 'wind', 'fiddle', 'needles', 'singing', 'ticking', 'bees', 'water', 'frog', 'cat', 'bell'];
 const DAY_ONE = ALL.filter(id => id !== 'frog' || frogOut(1));   // every layer alive on day one: the frog only if it is out then
 const flowersOf = (town: number) => placeFlowers(FLOWER_SEED + town, townMap(town));
 const morning = (day: number, town = 0) => playedUntil(flowersOf(town), day, town);
