@@ -1,4 +1,4 @@
-import { TOTAL, FLOWER_TYPES, FLOWER_SPACING, PATCH_RADIUS, LUCY_FLOWER, LUCY_TYPE } from '../config';
+import { TOTAL, FLOWER_KINDS, FLOWER_SPACING, PATCH_RADIUS, LUCY_TYPE } from '../config';
 import { rng } from '../rng';
 import type { Flower } from '../state/game';
 import type { TownMap } from './towns';
@@ -58,5 +58,17 @@ export function placeFlowers(seed: number, map: TownMap): Flower[] {
   }
 
   if (points.length < TOTAL) throw new Error(`placeFlowers: only ${points.length} of ${TOTAL} flowers fit`);
-  return points.map((p, index) => ({ id: index, x: p.x, y: p.y, type: index === LUCY_FLOWER ? LUCY_TYPE : index % FLOWER_TYPES, pickedDay: null, pickedSlot: null }));
+  const kinds = kindsFor(seed);
+  return points.map((p, index) => ({ id: index, x: p.x, y: p.y, type: kinds[index], pickedDay: null, pickedSlot: null }));
+}
+
+/**
+ * What grows at each of a town's places, no two alike: Lucy's sunflower in her patch, the red poppy on the grave and
+ * the cornflower in the window box in every town, and the rest drawn by the town's seed from all the other kinds.
+ */
+function kindsFor(seed: number): number[] {
+  const own = [LUCY_TYPE, 1, 2], random = rng(seed * 31 + 7);   // its own draw, so the places do not move
+  const rest = Array.from({ length: FLOWER_KINDS }, (_, k) => k).filter(k => !own.includes(k));
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  return [...own, ...rest].slice(0, TOTAL);
 }

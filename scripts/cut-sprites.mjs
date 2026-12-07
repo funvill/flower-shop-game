@@ -30,6 +30,7 @@ const BACKGROUNDS = [
   ['meadow-repainted', 'meadow'],
   ['stall', 'stall'],
   ['street', 'street', { zoom: 1.045, left: 4, top: 0 }],
+  ['street-treeless', 'street', { zoom: 1.043, left: 2, top: 0 }],   // the same street without its trees, which stand over it as sprites
   ['meadow-c', 'meadow-c'],
 ];
 const BG_W = 1376, BG_H = 768;
@@ -49,6 +50,9 @@ const PLATE_MAX_H = 446;
  * source pixels on every side, with no keying and no rim peel. A later row
  * for the same id wins: `anne` over the fifth figure of both villager sheets.
  */
+const FAMILIES = ['garden', 'meadow', 'cottage', 'spring', 'late-summer'];
+const family = (prefix, k) => Array.from({ length: 6 }, (_, i) => `${prefix}${7 + 6 * k + i}`);
+
 const SHEETS = [
   ['villagers', range('villager-', 8)],
   ['villagers-healthy', range('villager-', 8)],   // the crisp row, over the first
@@ -56,6 +60,16 @@ const SHEETS = [
   ['flowers', range('flower-', 6)],
   ['flowers-six', range('flower-', 6)],          // the crisp six, over the first
   ['sunflower', ['flower-6']],
+  // Thirty more kinds, six to a family: as they grow, as they are cut, and their plates for the book.
+  ...FAMILIES.flatMap((name, k) => [
+    [`${name}-planted`, family('flower-', k), { rows: 2 }],
+    [`${name}-cut`, family('flower-cut-', k), { rows: 2 }],
+    [`${name}-plates`, family('plate-', k), { grid: [3, 2], inset: 6, insetX: 56, lift: 20, drop: 28, paper: true }],
+  ]),
+  ['street-trees-leafy', ['street-tree-0', 'street-tree-1', 'street-tree-2']],
+  ['street-trees-bare', ['street-tree-bare-0', 'street-tree-bare-1', 'street-tree-bare-2']],
+  ['meadow-tree-states', ['tree-meadow-0', 'tree-meadow-1', 'tree-meadow-2']],
+  ['cart-travel-four-directions', ['down', 'left', 'right', 'up'].flatMap(d => [0, 1].map(f => `cart-roll-${d}-${f}`)), { rows: 4 }],
   ['decay', ['decay-window', 'decay-door', 'decay-roof', 'decay-pond', 'decay-path', 'decay-grass']],
   // Damage that suits any roof and any stretch of path: holes and cracks alone, six of each, three to a row.
   ['roof-damage', range('decay-roof-', 6), { rows: 2 }],
@@ -86,8 +100,8 @@ const SHEETS = [
   ['seller-set-front', ['seller-empty-front', 'seller-walk-front-0', 'seller-walk-front-1', 'seller-concerned-front']],
   ...['back', 'left', 'right'].map(d => [`seller-set-${d}`, [`seller-empty-${d}`, `seller-walk-${d}-0`, `seller-walk-${d}-1`]]),
   // The book's frames are upright, so each plate is cut upright round its flower: more is trimmed at the sides (`insetX`).
-  ['plates', range('plate-', 6), { grid: [3, 2], inset: 12, insetX: 100, lift: 24 }],   // the lower row is painted high: the iris touches its cell's top
-  ['plate-sunflower', ['plate-6'], { grid: [1, 1], inset: 12, insetX: 373 }],
+  ['plates', range('plate-', 6), { grid: [3, 2], inset: 12, insetX: 100, lift: 24, paper: true }],   // the lower row is painted high: the iris touches its cell's top
+  ['plate-sunflower', ['plate-6'], { grid: [1, 1], inset: 12, insetX: 373, paper: true }],
   ['treasures-1', ['kite', 'paintbox', 'fiddle', 'honey'].map(g => `gift-${g}`)],
   ['treasures-2', ['book', 'watch', 'booties', 'ribbon'].map(g => `gift-${g}`)],
   ['gifts-1', ['invitation', 'sugar-rose', 'apple', 'mittens'].map(g => `gift-${g}`)],
@@ -101,9 +115,9 @@ const SHEETS = [
     [`${name}-walk-worn`, ['front', 'left', 'right', 'back'].flatMap(d => [0, 1, 2].map(f => `villager-worn-walk-${i}-${d}-${f}`)), { rows: 4, head: true }]),
   // Each of the eight waving goodbye: four frames healthy, then the same four worn.
   ...['lucy', 'rose', 'tom', 'peter', 'anne', 'john', 'mary', 'sally'].map((name, i) =>
-    [`${name}-wave`, ['', 'worn-'].flatMap(k => [0, 1, 2, 3].map(f => `villager-${k}wave-${i}-${f}`)), { rows: 2 }]),
-  // Each of the eight with empty hands held out for a flower: healthy, then worn (not made yet).
-  ...['lucy', 'rose', 'tom', 'peter', 'anne', 'john', 'mary', 'sally'].map((name, i) => [`${name}-receive`, [`villager-receive-${i}`, `villager-worn-receive-${i}`]]),
+    [`${name}-wave`, ['', 'worn-'].flatMap(k => [0, 1, 2, 3].map(f => `villager-${k}wave-${i}-${f}`)), { rows: 2, wave: true }]),
+  // Each of the eight with empty hands cupped before them, for a flower: healthy, then worn.
+  ...['lucy', 'rose', 'tom', 'peter', 'anne', 'john', 'mary', 'sally'].map((name, i) => [`${name}-empty-hold`, [`villager-receive-${i}`, `villager-worn-receive-${i}`]]),
   // The same walk, worn, carrying their treasured thing up the queue.
   ...['lucy', 'rose', 'tom', 'peter', 'anne', 'john', 'mary', 'sally'].map((name, i) =>
     [`${name}-carry-worn`, ['front', 'left', 'right', 'back'].flatMap(d => [0, 1, 2].map(f => `villager-worn-carry-${i}-${d}-${f}`)), { rows: 4, head: true }]),
@@ -112,14 +126,14 @@ const SHEETS = [
 /** The file a source name was saved as, or null if it is not made yet. */
 const found = name => ['.png', '.jpg', '.jpeg', '.webp'].map(ext => join(SRC, name + ext)).find(existsSync) ?? null;
 
-/** Slice a sheet into `cols` x `rows` equal cells, each less `inset` pixels on every side (`lift`: rows after the first start that much higher). Cell edges round down, so the cells cover the sheet with no pixel lost. */
-function grid(width, height, [cols, rows], inset = 0, insetX = inset, lift = 0) {
+/** Slice a sheet into `cols` x `rows` equal cells, each less `inset` pixels on every side (`lift`: rows after the first start that much higher; `drop`: rows before the last end that much higher). Cell edges round down, so the cells cover the sheet with no pixel lost. */
+function grid(width, height, [cols, rows], inset = 0, insetX = inset, lift = 0, drop = 0) {
   const cells = [];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const x0 = Math.floor(c * width / cols), x1 = Math.floor((c + 1) * width / cols);
     const y0 = Math.floor(r * height / rows), y1 = Math.floor((r + 1) * height / rows);
     const up = r ? lift : 0;   // a lower row painted a little high in its cell reaches this far up into the gap above it
-    cells.push({ left: x0 + insetX, top: y0 + inset - up, width: x1 - x0 - 2 * insetX, height: y1 - y0 - 2 * inset + up });
+    cells.push({ left: x0 + insetX, top: y0 + inset - up, width: x1 - x0 - 2 * insetX, height: y1 - y0 - 2 * inset + up - (r < rows - 1 ? drop : 0) });
   }
   return cells;
 }
@@ -245,6 +259,101 @@ function headCentred({ data, width, height }) {
   return { data: out, width: w, height };
 }
 
+/** The book's paper (`.pg` in index.html): every plate's background is brought to it, so a plate has no edge on the page. */
+const PAPER = [253, 227, 191];
+
+/** A plate's picture with its paper (the middle value round its border) made PAPER. */
+async function onPaper(png) {
+  const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const gains = [0, 1, 2].map(ch => {
+    const border = [];
+    for (let x = 0; x < info.width; x++) border.push(data[x * 3 + ch], data[((info.height - 1) * info.width + x) * 3 + ch]);
+    for (let y = 0; y < info.height; y++) border.push(data[y * info.width * 3 + ch], data[(y * info.width + info.width - 1) * 3 + ch]);
+    return PAPER[ch] / border.sort((a, b) => a - b)[border.length >> 1];
+  });
+  return sharp(data, { raw: info }).linear(gains, [0, 0, 0]).png().toBuffer();
+}
+
+/** A pixel differing by more than this in any channel has changed between two frames of a wave. */
+const MOVED = 60;
+/** Changes thinner than this are the generator redrawing an outline; the arm is thicker. It then grows back by ARM_REACH. */
+const ARM_CORE = 2, ARM_REACH = 11;
+
+/** Each set pixel of `mask` grown (`grow`) or kept only if all round it is set, within `r` pixels. */
+function spread(mask, width, height, r, grow) {
+  const pass = (src, dx, dy) => {
+    const out = new Uint8Array(src.length);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      let hit = grow ? 0 : 1;
+      for (let d = -r; d <= r; d++) {
+        const px = x + d * dx, py = y + d * dy, v = px >= 0 && px < width && py >= 0 && py < height ? src[py * width + px] : 0;
+        if (grow ? v : !v) { hit = grow ? 1 : 0; break; }
+      }
+      out[y * width + x] = hit;
+    }
+    return out;
+  };
+  return pass(pass(mask, 1, 0), 0, 1);
+}
+
+/**
+ * The big patches of set pixels in `mask`: where the hand and arm were and where they are now. A patch much smaller
+ * than the biggest is the generator's redrawing somewhere else.
+ */
+const PATCH_SHARE = 0.12;
+function armPatches(mask, width, height) {
+  const seen = new Uint8Array(mask.length), patches = [];
+  for (let s = 0; s < mask.length; s++) {
+    if (!mask[s] || seen[s]) continue;
+    const patch = [s];
+    seen[s] = 1;
+    for (let i = 0; i < patch.length; i++) {
+      const p = patch[i], x = p % width;
+      for (const q of [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width])
+        if (q >= 0 && q < width * height && mask[q] && !seen[q]) { seen[q] = 1; patch.push(q); }
+    }
+    patches.push(patch);
+  }
+  const out = new Uint8Array(mask.length), biggest = Math.max(0, ...patches.map(p => p.length));
+  for (const patch of patches) if (patch.length >= biggest * PATCH_SHARE) for (const p of patch) out[p] = 1;
+  return out;
+}
+
+/**
+ * One row of a wave sheet: four frames, standing then three of the wave. The sheets do not put the figure at the same
+ * place in each cell, so the frames are lined up on the feet at one size; and the last two keep the first wave frame's
+ * body, taking only the arm from their own, so that nothing but the hand moves.
+ */
+function waveRow(data, width, height) {
+  const cells = [0, 1, 2, 3].map(c => {
+    const x0 = Math.floor(c * width / 4), x1 = Math.floor((c + 1) * width / 4);
+    let left = x1, right = x0, top = height, bottom = 0;
+    for (let y = 0; y < height; y++) for (let x = x0; x < x1; x++) if (data[(y * width + x) * 4 + 3]) {
+      if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y;
+    }
+    let f0 = x1, f1 = x0;                                // the feet: the opaque pixels of the lowest tenth
+    for (let y = bottom - Math.round((bottom - top) / 10); y <= bottom; y++) for (let x = x0; x < x1; x++) if (data[(y * width + x) * 4 + 3]) { if (x < f0) f0 = x; if (x > f1) f1 = x; }
+    return { left, right, top, bottom, feet: Math.round((f0 + f1) / 2) };
+  });
+  const half = Math.max(...cells.map(c => Math.max(c.feet - c.left, c.right - c.feet))) + 1;
+  const w = 2 * half, h = Math.max(...cells.map(c => c.bottom - c.top + 1));
+  const frames = cells.map(c => {
+    const out = Buffer.alloc(w * h * 4);
+    for (let y = c.top; y <= c.bottom; y++) data.copy(out, ((h - 1 - (c.bottom - y)) * w + (c.left - c.feet + half)) * 4, (y * width + c.left) * 4, (y * width + c.right + 1) * 4);
+    return out;
+  });
+  const base = frames[1];
+  for (const k of [2, 3]) {
+    let moved = new Uint8Array(w * h);
+    for (let p = 0; p < w * h; p++) for (let ch = 0; ch < 4; ch++) if (Math.abs(base[p * 4 + ch] - frames[k][p * 4 + ch]) > MOVED) { moved[p] = 1; break; }
+    moved = spread(armPatches(spread(moved, w, h, ARM_CORE, false), w, h), w, h, ARM_REACH, true);
+    const out = Buffer.from(base);
+    for (let p = 0; p < w * h; p++) if (moved[p]) frames[k].copy(out, p * 4, p * 4, p * 4 + 4);
+    frames[k] = out;
+  }
+  return frames.map(f => ({ data: f, width: w, height: h }));
+}
+
 await mkdir(ART, { recursive: true });
 
 for (const [file, id, fit] of BACKGROUNDS) {
@@ -266,8 +375,12 @@ for (const [file, ids, options] of SHEETS) {
     const [cols, rows] = options.grid;
     if (ids.length !== cols * rows) throw new Error(`${file}: a ${cols} x ${rows} grid has ${cols * rows} cells but ${ids.length} ids are named`);
     const { width, height } = await sharp(src).metadata();
-    const cells = grid(width, height, options.grid, options.inset, options.insetX, options.lift);
-    for (let i = 0; i < ids.length; i++) await sharp(src).extract(cells[i]).resize({ height: PLATE_MAX_H, withoutEnlargement: true }).png(PNG).toFile(join(ART, `${ids[i]}.png`));
+    const cells = grid(width, height, options.grid, options.inset, options.insetX, options.lift, options.drop);
+    for (let i = 0; i < ids.length; i++) {
+      let cell = sharp(src).extract(cells[i]);
+      if (options.paper) cell = sharp(await onPaper(await cell.png().toBuffer()));
+      await cell.resize({ height: PLATE_MAX_H, withoutEnlargement: true }).png(PNG).toFile(join(ART, `${ids[i]}.png`));
+    }
     console.log(`${file} -> ${ids.map((id, i) => `${id} ${cells[i].width}x${cells[i].height}`).join(', ')}`);
     continue;
   }
@@ -278,7 +391,8 @@ for (const [file, ids, options] of SHEETS) {
   let parts;
   if (options?.rows) {
     const per = ids.length / options.rows, edges = bands(data, info.width, info.height, options.rows);
-    parts = edges.slice(0, -1).flatMap((y0, r) => cut(Buffer.from(data.subarray(y0 * info.width * 4, edges[r + 1] * info.width * 4)), info.width, edges[r + 1] - y0, per)).map(p => (options.head ? headCentred(p) : p));
+    const band = r => Buffer.from(data.subarray(edges[r] * info.width * 4, edges[r + 1] * info.width * 4));
+    parts = edges.slice(0, -1).flatMap((y0, r) => (options.wave ? waveRow : cut)(band(r), info.width, edges[r + 1] - y0, per)).map(p => (options.head ? headCentred(p) : p));
   } else parts = cut(data, info.width, info.height, ids.length);
   for (let i = 0; i < ids.length; i++) {
     const p = parts[i];

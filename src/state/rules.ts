@@ -1,6 +1,7 @@
-import { FROG_DAYS, TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, APPLE_TREE, TREES_BARE, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
+import { FROG_DAYS, TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, APPLE_TREE, TREE_STAGE, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
 import type { GameState } from './game';
 import { BEARING, CAST } from '../story/script';
+import { FLOWER_COLOUR } from '../content/names';
 
 /** Whether Lucy's flower is in bloom on `day`. */
 export function bloomed(day: number): boolean {
@@ -19,9 +20,9 @@ export function canPick(s: GameState, flowerId: number): boolean {
   return flowerId !== LUCY_FLOWER || s.day >= DAYS || s.flowers.every(f => f.id === LUCY_FLOWER || f.pickedDay !== null);
 }
 
-/** Whether any flower of type `type` is still standing (its butterflies stay while one is). */
-export function kindLeft(s: GameState, type: number): boolean {
-  return s.flowers.some(f => f.type === type && f.pickedDay === null);
+/** Whether any flower of colour `colour` (FLOWER_COLOUR) is still standing (its butterfly stays while one is). */
+export function colourLeft(s: GameState, colour: number): boolean {
+  return s.flowers.some(f => FLOWER_COLOUR[f.type] === colour && f.pickedDay === null);
 }
 
 /** Villager ids in the order they look worn (BEARING's wornRank): the elderly first, the child last. */
@@ -59,9 +60,9 @@ export function appleTreeStage(day: number): number {
   return APPLE_TREE[dayIndex(day)];
 }
 
-/** Whether the town's other trees stand bare that day. */
-export function treesBare(day: number): boolean {
-  return TREES_BARE[dayIndex(day)] > 0;
+/** How the town's other trees stand that day: 0 in leaf, 1 thinning, 2 bare. */
+export function treeStage(day: number): number {
+  return TREE_STAGE[dayIndex(day)];
 }
 
 export function liveliness(villager: number, day: number): number {

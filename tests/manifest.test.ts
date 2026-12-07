@@ -1,3 +1,5 @@
+import { assetDef } from '../src/art/manifest';
+import { FLOWER_KINDS } from '../src/config';
 import { ASSETS, resolve } from '../src/art/manifest';
 import { townMap, TOWNS } from '../src/world/towns';
 import { CAST, GIFTS, SCRIPT } from '../src/story/script';
@@ -35,4 +37,8 @@ test("props: a grave stone, a window box, Lucy's patch seeded then bare (no spro
   expect(ASSETS.filter(a => a.id.startsWith('prop-')).map(a => [a.id, a.label])).toEqual([
     ['prop-grave', 'grave'], ['prop-box', 'window box'], ['prop-patch-0', 'seeds'], ['prop-patch-1', 'patch'], ['prop-hive', 'bee hive'], ['prop-easel', 'easel'], ['prop-easel-blank', 'blank easel'], ['prop-bench', 'bench'],
   ]);
+});
+
+test('every kind of flower has its picture, growing and cut, and its plate', () => {
+  for (let k = 0; k < FLOWER_KINDS; k++) for (const id of [`flower-${k}`, `flower-cut-${k}`, `plate-${k}`]) expect(assetDef(id).id).toBe(id);
 });

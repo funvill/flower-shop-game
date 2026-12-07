@@ -4,7 +4,7 @@
  * could stand on, never under the cart or in the way of her walking beside it.
  * Pure.
  */
-import { H, WAVE_FIRST, WAVE_STEP, WAVE_GAP, WAVE_SIDE_MIN, WAVE_SIDE_MAX, WAVE_SIDE_STEP } from '../config';
+import { H, WAVE_FIRST, WAVE_STEP, WAVE_GAP, WAVE_SIDE_MIN, WAVE_SIDE_MAX, WAVE_SIDE_STEP, CART_WHEEL_PX } from '../config';
 import type { TownMap } from './towns';
 import { blocked } from './movement';
 import { CART_W, CART_H, SELLER_H, SELLER_W } from './placement';
@@ -20,6 +20,15 @@ const SAMPLE = 4;                            // px between the points of the roa
 export function cartRoad(m: TownMap): Point[] {
   const pts = m.arrivalPath.map(([x, y]) => ({ x, y }));
   return [{ x: pts[0].x, y: H + CART_H + 20 }, ...pts];
+}
+
+/**
+ * The cart's picture as it rolls: going mostly up or down the road, seen from behind or in front; going across, side on
+ * with its handles on her side (`besideDx`, where she walks), so she pulls or pushes it. Its wheels turn with the road gone by.
+ */
+export function cartRolling(dx: number, dy: number, besideDx: number, rolled: number): string {
+  const way = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : besideDx < 0 ? 'left' : 'right';
+  return `cart-roll-${way}-${Math.floor(rolled / CART_WHEEL_PX) % 2}`;
 }
 
 /** Where she walks beside the cart on the road: offset from the cart's base centre. She ends on the town's start. */

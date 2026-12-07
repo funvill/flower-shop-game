@@ -1,4 +1,4 @@
-import { SAVE_KEY, SAVE_VERSION, TOTAL, DAYS, PER_DAY, QUEUE, LUCY_TYPE } from '../config';
+import { SAVE_KEY, SAVE_VERSION, TOTAL, DAYS, PER_DAY, QUEUE, FLOWER_KINDS } from '../config';
 import { TOWNS } from '../world/towns';
 import { queueFor } from '../story/story';
 import type { Flower, GameState, Phase } from './game';
@@ -18,7 +18,7 @@ function isUsable(v: unknown): v is GameState {
   if (typeof s.phase !== 'string' || !Object.prototype.hasOwnProperty.call(PHASES, s.phase)) return false;
   if (!isIntIn(s.day, 1, DAYS + 1)) return false;
   const day = s.day;
-  if (!Array.isArray(s.basket) || s.basket.length > PER_DAY || !s.basket.every(t => isIntIn(t, 0, LUCY_TYPE))) return false;
+  if (!Array.isArray(s.basket) || s.basket.length > PER_DAY || !s.basket.every(t => isIntIn(t, 0, FLOWER_KINDS - 1))) return false;
   if (!Array.isArray(s.queue)) return false;
   const queue = s.queue;
   // Empty until the shop opens, then the day's eight exactly in the script's order.

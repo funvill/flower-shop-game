@@ -27,7 +27,7 @@ export interface TownMap {
   appleTree: { x: number; y: number };
   /** The painted tree there is covered and a tree that changes by the day stands in its place: `treeCover` is what is laid
    *  over with the ground just below it; `treeLight`, a corner of that above a cottage's shadow, is plain grass. */
-  /** The other painted trees, which stand bare once the town has faded (`treesBare`), back to front. */
+  /** The other painted trees, which thin and stand bare as the town fades (`treeStage`), back to front. */
   trees: Tree[];
   treeCover: Rect;
   treeLight: Rect;

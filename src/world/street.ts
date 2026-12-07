@@ -72,3 +72,6 @@ export const GIFT_SPOTS: { x: number; y: number }[] = PILE.rows.flatMap((n, r) =
 export const STREET_WINDOWS: StreetSpot[] = STREET_SPOTS
   .filter(s => s.kind === 'window')
   .sort((a, b) => b.stage - a.stage || b.id - a.id);
+
+/** Where each of the street's three trees has its roots (the middle of its foot). */
+export const STREET_TREES = [{ x: 558, y: 308 }, { x: 1023, y: 308 }, { x: 1364, y: 308 }];

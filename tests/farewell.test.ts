@@ -1,3 +1,5 @@
+import { cartRolling } from '../src/world/farewell';
+import { CART_WHEEL_PX } from '../src/config';
 import { wavingPlaces, besideCart } from '../src/world/farewell';
 import { townMap, TOWNS } from '../src/world/towns';
 import { blocked } from '../src/world/movement';
@@ -36,4 +38,12 @@ for (let t = 0; t < TOWNS; t++) describe(`town ${t}: where the eight wave from`,
   test('the same places every time', () => {
     expect(wavingPlaces(m)).toEqual(places);
   });
+});
+
+test('the rolling cart is seen from behind or in front on the up and down of the road, side on across it with its handles to her, wheels turning', () => {
+  expect(cartRolling(0, -10, 90, 0)).toBe('cart-roll-up-0');
+  expect(cartRolling(2, 10, 90, 0)).toBe('cart-roll-down-0');
+  expect(cartRolling(-10, 1, 90, 0)).toBe('cart-roll-right-0');
+  expect(cartRolling(10, 1, -90, 0)).toBe('cart-roll-left-0');
+  expect(cartRolling(0, -10, 90, CART_WHEEL_PX)).toBe('cart-roll-up-1');
 });

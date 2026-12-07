@@ -7,9 +7,9 @@
  */
 import { W, H, PATCH_RADIUS, LUCY_FLOWER, ARRIVAL_TRAVEL, ARRIVAL_PARKED, ARRIVAL_UNFOLD, ARRIVAL_TOTAL } from '../config';
 import type { GameState, Flower } from '../state/game';
-import { appleTreeStage, bloomed, frogOut, isRunDown, treesBare } from '../state/rules';
+import { appleTreeStage, bloomed, frogOut, isRunDown, treeStage } from '../state/rules';
 import type { TownMap } from '../world/towns';
-import { cartRoad, besideCart } from '../world/farewell';
+import { cartRoad, cartRolling, besideCart } from '../world/farewell';
 import { CART_W, SELLER_H } from '../world/placement';
 import { imageSize, type Art } from '../art/loader';
 import { decayId } from '../art/manifest';
@@ -89,8 +89,8 @@ export function arrivalPose(m: TownMap, t: number): { cart: Point & { id: string
   if (t >= ARRIVAL_TOTAL) return { cart: { ...m.cartSpot, id: 'cart-open' }, her: { ...m.start }, rolling: false };
   const route = arrivalRoute(m), beside = besideCart(m);
   const u = Math.min(1, t / ARRIVAL_TRAVEL), eased = 1 - Math.pow(1 - u, 1.8);
-  const { at } = along(route.points, eased * route.length);
-  const id = t < ARRIVAL_PARKED ? 'cart-travel' : t < ARRIVAL_UNFOLD ? 'cart-closed' : 'cart-open';
+  const { at, dx, dy } = along(route.points, eased * route.length);
+  const id = u < 1 ? cartRolling(dx, dy, beside.dx, eased * route.length) : t < ARRIVAL_PARKED ? 'cart-travel' : t < ARRIVAL_UNFOLD ? 'cart-closed' : 'cart-open';
   return { cart: { x: at.x, y: at.y, id }, her: { x: at.x + beside.dx, y: at.y + beside.dy }, rolling: u < 1 };
 }
 
@@ -126,22 +126,23 @@ function drawAppleTree(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement,
   drawSpriteFaded(ctx, art.get(id), art.faded(id), fade, x - tw / 2, y - th, tw, th);
 }
 
-/** The town's other trees, bare: each painted one is laid over with the ground beside it, and the dead tree stands at its foot. */
-function drawBareTrees(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, fadeAt: (x: number, y: number) => number): void {
+/** The town's other trees, thinning or bare: each painted one is laid over with the ground beside it, and the day's picture stands at its foot. */
+function drawBareTrees(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, stage: number, fadeAt: (x: number, y: number) => number): void {
   // Every colour is read before anything is laid down, so no cover is filled from another.
   const fills = m.trees.flatMap(t => t.covers).map(c => {
     const [r, g, b] = ctx.getImageData(c.from.x, c.from.y, 1, 1).data;
     return { rect: c.rect, colour: `rgb(${r}, ${g}, ${b})` };
   });
   for (const { rect: [x0, y0, x1, y1], colour } of fills) { ctx.fillStyle = colour; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
-  const { w, h } = assetDef(BARE_TREE);
+  const id = `tree-meadow-${stage}`, k = MEADOW_TREE_H / imageSize(art.get('tree-meadow-0')).h, size = imageSize(art.get(id));
+  const w = size.w * k, h = size.h * k;
   for (const t of m.trees) {
     ctx.fillStyle = TREE_SHADOW;
     ctx.beginPath(); ctx.ellipse(t.foot.x, t.foot.y - 4, TREE_SHADOW_RX, TREE_SHADOW_RY, 0, 0, Math.PI * 2); ctx.fill();
-    drawSpriteFaded(ctx, art.get(BARE_TREE), art.faded(BARE_TREE), fadeAt(t.foot.x, t.foot.y), t.foot.x - w / 2, t.foot.y - h, w, h);
+    drawSpriteFaded(ctx, art.get(id), art.faded(id), fadeAt(t.foot.x, t.foot.y), t.foot.x - w / 2, t.foot.y - h, w, h);
   }
 }
-const BARE_TREE = 'tree-apple-2';   // until a bare tree of their own is painted, Sara's dead one
+const MEADOW_TREE_H = 150;   // a tree in leaf, drawn this tall; thinning and bare keep its scale
 
 // Which painted trees a ground no longer shows in leaf: they hide nobody (drawOccludersOver).
 const bare = new WeakMap<HTMLCanvasElement, { apple: boolean; other: boolean }>();
@@ -190,8 +191,8 @@ export function createGround(art: Art): {
       drawFaded(gctx, art.get(m.background), art.faded(m.background), amount, ps);
       for (const spot of m.decaySpots) if (spot.kind === 'fence') coverFence(gctx, canvas, spot);
       drawAppleTree(gctx, canvas, art, m, s.day, groundFadeAt(m.appleTree.x, m.appleTree.y, amount, ps));
-      if (treesBare(s.day)) drawBareTrees(gctx, art, m, (x, y) => groundFadeAt(x, y, amount, ps));
-      bare.set(canvas, { apple: appleTreeStage(s.day) > 0, other: treesBare(s.day) });
+      if (treeStage(s.day) > 0) drawBareTrees(gctx, art, m, treeStage(s.day), (x, y) => groundFadeAt(x, y, amount, ps));
+      bare.set(canvas, { apple: appleTreeStage(s.day) > 0, other: treeStage(s.day) > 0 });
       m.decaySpots.forEach((spot, n) => {
         if (spot.kind === 'fence' || !isRunDown({ x: spot.ax, y: spot.ay }, s)) return;   // the old fence is only ever covered
         drawDecay(gctx, art, spot, n, groundFadeAt(spot.x, spot.y, amount, ps));

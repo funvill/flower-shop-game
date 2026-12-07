@@ -9,11 +9,11 @@
  * where the day's flowers stand on the shelf, and leaves a hole where it stood.
  */
 import {
-  W, H, DAYS, PER_DAY, QUEUE, FLOWER_TYPES, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, KITE_SEED, LUCY_FLOWER,
+  W, H, DAYS, PER_DAY, QUEUE, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, KITE_SEED, LUCY_FLOWER,
   ARRIVAL_TOTAL, PICK_FLIGHT_SECONDS, PICK_FLIGHT_ARC, RETURN_PAUSE, RETURN_GIVE_UP, LAST_MORNING_HOLD,
 } from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
-import { bloomed, canPick, catCount, colourLevel, isRunDown, isWorn, kindLeft, frogOut } from '../state/rules';
+import { bloomed, canPick, catCount, colourLevel, isRunDown, isWorn, colourLeft, frogOut } from '../state/rules';
 import { giftsGiven, hush } from '../story/story';
 import type { Rect } from '../world/meadow';
 import { townMap } from '../world/towns';
@@ -27,7 +27,7 @@ import {
   WALK_FPS, arrivalPose, createGround, drawCart as drawMeadowCart, drawPerson as drawFigure, drawSeller as drawHer,
   drawTreasureAt, facing, handOf, ownedProps, shelfPlace, townLife, patchesOf, personSize, scaledTo, type Dir, type Item, type Point,
 } from '../render/meadow';
-import { createButterflies, type Wildlife } from '../life/wildlife';
+import { createButterflies, BUTTERFLY_TINTS, type Wildlife } from '../life/wildlife';
 import { createAmbient } from '../life/ambient';
 import { createPeople, type Villager } from '../life/people';
 import { greyCores } from '../world/posts';
@@ -96,7 +96,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   // The butterflies keep out of the grey around every picked flower, today's included: one of each kind still standing,
   // leaving when the last of its kind is picked, and all of them when one flower is left (`hush`).
   const greyCircles = () => game.state.flowers.filter(f => f.pickedDay !== null).map(f => ({ x: f.x, y: f.y, r: PATCH_RADIUS }));
-  const stays = (type: number) => kindLeft(game.state, type) && !hush(game.state);
+  const stays = (colour: number) => colourLeft(game.state, colour) && !hush(game.state);
   let wildKey = '', butterflies: Wildlife = createButterflies(0, 0), ambient = createAmbient(0, map(), false);
   let people = createPeople(0, 0, map(), 0);
   // Who each showing bubble keeps off, fixed as it appears so it does not shift about while it is read.
@@ -125,7 +125,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     const { day, town, served } = game.state, key = `${town}|${day}`;
     if (key === wildKey) return;
     wildKey = key;
-    const types = Array.from({ length: FLOWER_TYPES }, (_, t) => t).filter(stays);
+    const types = BUTTERFLY_TINTS.map((_, colour) => colour).filter(stays);
     butterflies = createButterflies(types.length, BUTTERFLY_SEED + day, BUTTERFLY_AREA, greyCircles, { types, left: stays });
     ambient = createAmbient(AMBIENT_SEED + day + 10 * town, map(), catCount(day) > 0);   // the cat keeps the street's days
     people = createPeople(day, served, map(), PEOPLE_SEED + day);
@@ -287,7 +287,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
    */
   const drawGathered = (ctx: CanvasRenderingContext2D, flying: boolean) => {
     game.state.basket.slice(0, PER_DAY).forEach((type, i) => {
-      const img = game.art.get(`flower-${type}`), slot = shelfPlace(i, cart);
+      const img = game.art.get(`flower-cut-${type}`), slot = shelfPlace(i, cart);
       const flight = flights.find(f => f.slot === i && f.t < PICK_FLIGHT_SECONDS);
       if (!!flight !== flying) return;
       let x = slot.x, y = slot.y, h = slot.h;
@@ -441,7 +441,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
         if (f.pickedDay !== null || (f.id === LUCY_FLOWER && !bloomed(s.day))) continue;   // before it blooms, her patch shows only seeds
         items.push({ y: f.y, draw: () => drawFlower(ctx, f, t) });
       }
-      items.push(...ownedProps(ctx, game.art, map(), amount, ps, !hasTreasure(EASEL_OWNER, s.day, s.served)), ...townLife(ctx, game.art, map(), s, amount, ps, t));
+      items.push(...ownedProps(ctx, game.art, map(), amount, ps, !hasTreasure(EASEL_OWNER, Math.min(s.day, DAYS), s.day > DAYS ? QUEUE : s.served)), ...townLife(ctx, game.art, map(), s, amount, ps, t));
       items.push({ y: cart.y, draw: () => { drawCart(ctx); drawGathered(ctx, false); } });
       items.push({ y: pos.y, draw: () => drawSeller(ctx) });
       const faded = amount * PEOPLE_FADE, folk = people.list();

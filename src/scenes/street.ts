@@ -17,10 +17,10 @@ import {
   HOP_MIN, HOP_MAX, HOP_PX, HOP_SECONDS, OTHER_MIN, OTHER_MAX, TOE_PX, TOE_SECONDS, LEAN_PX, LEAN_SECONDS, CHILD_RATE,
 } from '../config';
 import { openShop, serveNext, closeShop } from '../state/game';
-import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, streetStage } from '../state/rules';
+import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, streetStage, treeStage } from '../state/rules';
 import { turnFor, giftsGiven, giftCaption, holdsOutEmptyHands, passesTo, slotSoldAt } from '../story/story';
 import { BEARING, CAST, type PersonId } from '../story/script';
-import { CART, SELLER, SHELF, SHELF_FLOWER_H, QUEUE_Y, STREET_SPOTS, GIFT_SPOTS, STREET_WINDOWS, slot } from '../world/street';
+import { CART, SELLER, SHELF, SHELF_FLOWER_H, QUEUE_Y, STREET_SPOTS, GIFT_SPOTS, STREET_WINDOWS, STREET_TREES, slot } from '../world/street';
 import { GIFT_PX, giftPlace, drawGift as drawGiftAt, drawCartGifts } from '../render/gifts';
 import { assetDef } from '../art/manifest';
 import { imageSize } from '../art/loader';
@@ -51,6 +51,10 @@ const SELLER_PITCH = 130;                                    // hers, lower than
 const HOP_HAPPY = 26, WALK_BOB = 6;
 const HELD_FLOWER_H = 64;                                    // a flower in a villager's hand: smaller than on the shelf, to suit the hand
 const HELD_DX = 5, HELD_ABOVE_FEET = 48, PASS_FRONT = 10;   // a gift in hand: its centre from the sprite's left edge; a held flower's foot above theirs
+// Where each of the eight's cupped hands are in their receiving picture, as shares of its height: right of its middle, and up from its
+// foot (from pack v8's grip guide). A stem's end sits STEM_IN_HAND px below that, so the hands are round the stem.
+const GRIP: [number, number][] = [[-0.01, 0.38], [0, 0.48], [0, 0.41], [0, 0.4], [0, 0.44], [0.03, 0.42], [0, 0.37], [0, 0.41]];
+const STEM_IN_HAND = 14;
 const HAND_ARC = 30;                                         // px a flower rises on its way from the shelf to their hands
 
 // Gifts: drawn GIFT_PX across, in the hand (a treasured thing) and on the cart; held HAND_SHARE of the way up the giver.
@@ -69,7 +73,7 @@ const BREATH = 0.025, SHIFT_PX = 5, QUIET = 0.3;             // at liveliness QU
 const BUTTERFLY_SEED = 501;                                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 170, x1: W - 40, y1: 540 };   // over the road, above the dialogue box
 
-const LEAF_GREENER = 14;                                     // a painted pixel this much greener than it is red or blue is leaf, not wall
+const STREET_TREE_H = 256, STREET_TREE_SHADOW_RX = 70, STREET_TREE_SHADOW_RY = 18, STREET_TREE_SHADOW = 'rgba(20, 70, 30, 0.32)';
 const HEART_ROWS = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'], HEART_CELL = 8, HEART_COLOUR = '#f0607a';
 // The heart's mirror for those who go without: a round face, eyes, a frown and one tear, about the heart's size.
 const SAD_ROWS = ['..kkkkk..', '.kxxxxxk.', 'kxxxxxxxk', 'kxoxxxoxk', 'kxoxxxoxk', 'kxxxxxtxk', 'kxxoooxxk', '.koxxxok.', '..kkkkk..'];
@@ -158,6 +162,13 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   const receivingId = (p: Person): string | null => {
     const id = `villager-${isWorn(p.v, game.state.day) ? 'worn-' : ''}receive-${p.v}`;
     return game.art.isPlaceholder(id) ? null : id;
+  };
+
+  /** Where the foot of a flower they hold goes, from the middle of their feet: in their cupped hands, or before them as they walk. */
+  const grip = (p: Person, walking = false): { dx: number; dy: number } => {
+    if (walking || !receivingId(p)) return { dx: 0, dy: -HELD_ABOVE_FEET };
+    const tall = assetDef(`villager-${p.v}`).h;
+    return { dx: GRIP[p.v][0] * tall, dy: 6 - GRIP[p.v][1] * tall + STEM_IN_HAND };
   };
 
   /** Where a person's hands are: the left of the sprite (towards her), at hand height. */
@@ -254,7 +265,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
         p.tx = her.x - PASS_GAP; p.ty = QUEUE_Y + PASS_FRONT;   // a step nearer us, so he passes in front of whoever stands between (and behind her: drawOrder)
         await until(() => p.x === p.tx && p.y === p.ty);
         if (!alive()) return;
-        passing = { type: p.held, x0: p.x, foot0: p.y - HELD_ABOVE_FEET, to: her, t: 0 };
+        passing = { type: p.held, x0: p.x + grip(p).dx, foot0: p.y + grip(p).dy, to: her, t: 0 };
         p.held = null;
         await wait(PASS_SECONDS);
         if (!alive()) return;
@@ -266,6 +277,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       passPair = null;
 
       p.leaving = true;
+      p.held = null;                                            // the flower is gone from them as they set off
       p.tx = EXIT.x; p.ty = EXIT.y;
       const st = game.state;
       st.queue.slice(st.served).forEach((v, k) => { byVillager(v).tx = slot(k); });
@@ -328,46 +340,31 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
 
   const composeBackdrop = () => {
     const s = game.state, amount = 1 - colourLevel(s), stage = streetStage(s.day);
-    const key = `${stage}|${amount}`;
+    const key = `${stage}|${amount}|${treeStage(s.day)}`;
     if (key === backdropKey) return;
     backdropKey = key;
     drawFaded(bctx, game.art.get('street'), game.art.faded('street'), amount, []);
     STREET_SPOTS.forEach((spot, n) => {
       if (stage < spot.stage) return;
-      if (spot.kind === 'window' || spot.kind === 'door') boardBehindTrees(spot, n, amount);
-      else drawDecay(bctx, game.art, spot, n, amount);
+      drawDecay(bctx, game.art, spot, n, amount);
+    });
+    drawTrees(s.day, amount);
+  };
+
+  /** The three trees, in front of the cottages and whatever is nailed to them: in leaf, then bare; they lose colour with the street. */
+  const drawTrees = (day: number, amount: number) => {
+    const bareNow = treeStage(day) === 2;
+    STREET_TREES.forEach((root, n) => {
+      const id = bareNow ? `street-tree-bare-${n}` : `street-tree-${n}`;
+      const k = STREET_TREE_H / imageSize(game.art.get(`street-tree-${n}`)).h, size = imageSize(game.art.get(id)), w = size.w * k, h = size.h * k;
+      bctx.fillStyle = STREET_TREE_SHADOW;
+      bctx.beginPath(); bctx.ellipse(root.x, root.y - 6, STREET_TREE_SHADOW_RX, STREET_TREE_SHADOW_RY, 0, 0, Math.PI * 2); bctx.fill();
+      drawSpriteFaded(bctx, game.art.get(id), game.art.faded(id), amount, root.x - w / 2, root.y - h, w, h);
     });
   };
 
-  // The street as painted, to tell wall from leaf; and a scrap to cut a board on.
-  let painted: CanvasRenderingContext2D | null = null;
-  const scrap = document.createElement('canvas'), sctx = scrap.getContext('2d', { willReadFrequently: true })!;
-  /**
-   * A boarded window or door is on the cottage's wall, and the painted trees stand in front of the wall: the boards
-   * are cut away wherever the picture under them is leaf, so a tree is never boarded over.
-   */
-  const boardBehindTrees = (spot: (typeof STREET_SPOTS)[number], n: number, amount: number) => {
-    if (!painted) {
-      const c = document.createElement('canvas');
-      c.width = W; c.height = H;
-      painted = c.getContext('2d', { willReadFrequently: true })!;
-      painted.drawImage(game.art.get('street'), 0, 0, W, H);
-    }
-    const x = Math.floor(spot.x - spot.w / 2), y = Math.floor(spot.y - spot.h / 2), w = Math.ceil(spot.w) + 1, h = Math.ceil(spot.h) + 1;
-    scrap.width = w; scrap.height = h;
-    sctx.setTransform(1, 0, 0, 1, -x, -y);
-    drawDecay(sctx, game.art, spot, n, amount);
-    sctx.setTransform(1, 0, 0, 1, 0, 0);
-    const under = painted.getImageData(x, y, w, h).data, board = sctx.getImageData(0, 0, w, h);
-    for (let i = 0; i < under.length; i += 4) {
-      if (under[i + 1] > under[i] + LEAF_GREENER && under[i + 1] > under[i + 2] + LEAF_GREENER) board.data[i + 3] = 0;
-    }
-    sctx.putImageData(board, 0, 0);
-    bctx.drawImage(scrap, x, y);
-  };
-
   const drawFlowerAt = (ctx: CanvasRenderingContext2D, type: number, x: number, footY: number, tall = FLOWER_H) => {
-    const img = game.art.get(`flower-${type}`), w = widthAt(img, tall);
+    const img = game.art.get(`flower-cut-${type}`), w = widthAt(img, tall);
     ctx.drawImage(img, x - w / 2, footY - tall, w, tall);
   };
 
@@ -447,11 +444,11 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     if (handing) {
       // Off the shelf and into their hands, growing smaller to suit the hand.
       const from = SHELF[handing.place], to = handing.to, u = Math.min(1, handing.t / TURN_GONE_BEAT), e = u * u * (3 - 2 * u);
-      drawFlowerAt(ctx, handing.type, from.x + (to.x - from.x) * e, from.y + (to.y - HELD_ABOVE_FEET - from.y) * e - Math.sin(Math.PI * u) * HAND_ARC, FLOWER_H + (HELD_FLOWER_H - FLOWER_H) * e);
+      drawFlowerAt(ctx, handing.type, from.x + (to.x + grip(to).dx - from.x) * e, from.y + (to.y + grip(to).dy - from.y) * e - Math.sin(Math.PI * u) * HAND_ARC, FLOWER_H + (HELD_FLOWER_H - FLOWER_H) * e);
     }
     if (passing) {
       // Drawn as a held flower is, from his hands to hers.
-      const toX = passing.to.x, toFoot = passing.to.y - HELD_ABOVE_FEET, u = Math.min(1, passing.t / PASS_SECONDS), e = u * u * (3 - 2 * u);
+      const toX = passing.to.x + grip(passing.to).dx, toFoot = passing.to.y + grip(passing.to).dy, u = Math.min(1, passing.t / PASS_SECONDS), e = u * u * (3 - 2 * u);
       drawFlowerAt(ctx, passing.type, passing.x0 + (toX - passing.x0) * e, passing.foot0 + (toFoot - passing.foot0) * e, HELD_FLOWER_H);
     }
   };
@@ -480,13 +477,14 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     ctx.save();
     ctx.translate(x, feet);
     ctx.transform(1, 0, -lean / tall, 1, 0, 0);
-    const got = p.held !== null && !stride ? receivingId(p) : null;   // hands out before them, the flower in them
+    // Hands cupped before them while a flower is on its way to them, and with it in them.
+    const got = (p.held !== null || handing?.to === p || passing?.to === p) && !stride ? receivingId(p) : null;
     if (got) { const gw = widthAt(game.art.get(got), h); drawSpriteFaded(ctx, game.art.get(got), game.art.faded(got), amount, -gw / 2, -tall + 6, gw, tall); }
     else if (stride) drawSpriteFaded(ctx, game.art.get(stride.id), game.art.faded(stride.id), amount, -stride.w / 2, -stride.h + 6, stride.w, stride.h);
     else if (hold) { const hw = widthAt(game.art.get(hold), h); drawSpriteFaded(ctx, game.art.get(hold), game.art.faded(hold), amount, -hw / 2, -tall + 6, hw, tall); }
     else drawSpriteFaded(ctx, game.art.get(id), game.art.faded(id), amount, -w / 2, -tall + 6, w, tall);
     ctx.restore();
-    if (p.held !== null) drawFlowerAt(ctx, p.held, x, feet - HELD_ABOVE_FEET, HELD_FLOWER_H);   // before the middle of them
+    if (p.held !== null) { const g = grip(p, stride !== null); drawFlowerAt(ctx, p.held, x + g.dx, feet + g.dy, HELD_FLOWER_H); }   // over their hands
     // What they have brought to give, in their hand, in full colour however faded they are (when there is no picture of them holding it).
     if (gift !== null && !hold) drawGift(ctx, gift, x - w / 2 + HELD_DX, feet - h * HAND_SHARE);
     if (p.happy > 0) {

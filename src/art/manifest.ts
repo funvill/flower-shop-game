@@ -4,6 +4,7 @@
  * `npm run cut`; until then the game uses its interim, or a labelled placeholder.
  */
 import { GIFTS } from '../story/script';
+import { FLOWER_NAMES } from '../content/names';
 
 export interface AssetDef {
   id: string;            // also the file name: public/art/<id>.png, or .jpg for backgrounds
@@ -31,7 +32,6 @@ const SELLER_SET_W = { front: 146, back: 138, left: 146, right: 142 };
 const DIRS = ['front', 'back', 'left', 'right'] as const;
 // Flowers: 130 high at the cart; the meadow draws them at 56.
 const FLOWER_W = [73, 72, 69, 71, 58, 76];
-const FLOWER_NAMES = ['daisy', 'poppy', 'cornflower', 'buttercup', 'tulip', 'iris'];
 // Plates: one cell of a 3 by 2 sheet, cut upright round its flower (the cutter's insets). The book scales them to its frames.
 const PLATE_W = 357, PLATE_H = 446;
 // Decay props, sized to their spots in src/world/meadow.ts.
@@ -57,6 +57,8 @@ export function decayId(kind: string, n: number): string {
   return wear ? `decay-grass-${wear}` : `decay-${kind}`;
 }
 
+const CART_ROLL = { down: [213, 297], left: [392, 230], right: [397, 229], up: [205, 273] };
+
 export const ASSETS: AssetDef[] = [
   // Exist now, cut from the five generated JPGs.
   bg('meadow', 'meadow'),
@@ -66,6 +68,9 @@ export const ASSETS: AssetDef[] = [
   ...FLOWER_W.map((w, i) => sprite(`flower-${i}`, w, 130, FLOWER_NAMES[i])),
   // The one flower Lucy grows (LUCY_TYPE): until its own picture exists, the daisy with golden petals and a dark heart.
   { ...sprite('flower-6', 74, 130, 'sunflower'), sunflowerOf: 'flower-0' },
+  // The thirty other kinds, as they grow; and every kind as it is cut, for the cart and for a hand (the first seven have no cut picture of their own).
+  ...FLOWER_NAMES.slice(FLOWER_W.length + 1).map((name, k) => sprite(`flower-${FLOWER_W.length + 1 + k}`, 80, 130, name)),
+  ...FLOWER_NAMES.map((name, i) => sprite(`flower-cut-${i}`, 70, 130, `${name} cut`, `flower-${i}`)),
 
   // To generate, in the spec's priority order (see assets/generated/prompts.md).
   ...DECAY.map(([k, w, h, label]) => sprite(`decay-${k}`, w, h, label)),
@@ -79,8 +84,14 @@ export const ASSETS: AssetDef[] = [
   sprite('tree-apple-0', 138, 150, 'apple tree'),
   sprite('tree-apple-1', 132, 149, 'bare apple tree', 'tree-apple-0'),
   sprite('tree-apple-2', 135, 144, 'dead apple tree', 'tree-apple-1'),
+  // The town's other trees in the meadow: in leaf (only the measure for the others: the painted ones are what stand), thinning, bare.
+  ...[0, 1, 2].map(n => sprite(`tree-meadow-${n}`, 140, 150, 'meadow tree')),
+  // The street's three trees, over the treeless picture: in leaf, and bare.
+  ...[0, 1, 2].flatMap(n => [sprite(`street-tree-${n}`, 230, 256, 'street tree'), sprite(`street-tree-bare-${n}`, 220, 245, 'bare street tree', `street-tree-${n}`)]),
   // One scale for the three: folded away the cart is lower and a little narrower than with its awning up.
   sprite('cart-travel', 397, 216, 'cart travelling'),
+  // The cart rolling, each way it goes, two frames so its wheels turn (one scale for the eight: a side view is as wide as cart-travel).
+  ...(['down', 'left', 'right', 'up'] as const).flatMap(d => [0, 1].map(f => sprite(`cart-roll-${d}-${f}`, CART_ROLL[d][0], CART_ROLL[d][1], 'cart rolling', 'cart-travel'))),
   sprite('cart-closed', 398, 216, 'cart closed'),
   sprite('cart-open', 420, 387, 'cart open'),
   bg('street', 'street', 'stall'),
@@ -99,7 +110,7 @@ export const ASSETS: AssetDef[] = [
     sprite(`villager-wave-${i}-${f}`, w, h, `villager ${i} waving`),
     sprite(`villager-worn-wave-${i}-${f}`, w, h, `worn villager ${i} waving`, `villager-wave-${i}-${f}`),
   ])),
-  // Each of the eight with empty hands held out before them, for the flower they are given. Not made yet: they stand as they are.
+  // Each of the eight with empty hands cupped before them, for the flower they are given.
   ...VILLAGER_SIZE.flatMap(([w, h], i) => [sprite(`villager-receive-${i}`, w, h, `villager ${i} receiving`), sprite(`villager-worn-receive-${i}`, w, h, `worn villager ${i} receiving`, `villager-receive-${i}`)]),
   sprite('butterfly-0', 28, 20, 'butterfly'),
   sprite('butterfly-1', 13, 22, 'butterfly'),   // wings shut: the same butterfly, narrow
@@ -138,7 +149,6 @@ export const ASSETS: AssetDef[] = [
 
   // The book's botanical plates, one per flower, cut from one 3 by 2 sheet; until then the pixel flowers.
   ...FLOWER_NAMES.map((name, i) => sprite(`plate-${i}`, PLATE_W, PLATE_H, `${name} plate`, `flower-${i}`)),
-  sprite('plate-6', PLATE_W, PLATE_H, 'sunflower plate', 'flower-6'),
 
   // The other towns' meadows: the second is the first mirrored; the third is its own picture (its map: src/world/meadow-c.ts).
   { ...bg('meadow-b', 'meadow mirrored'), mirrorOf: 'meadow' },

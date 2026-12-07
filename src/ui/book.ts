@@ -68,9 +68,10 @@ function wholeScale(w: number, h: number, boxW: number, boxH: number): { w: numb
   return { w: w * scale / dpr, h: h * scale / dpr };
 }
 
-const plate = (art: string, caption: string, captionStyle: string, after = '') =>
+/** A plate: its picture, and under it a strip of white tape with the names and the reason written on it. */
+const plate = (art: string, caption: string, reason: string, after = '') =>
   `<div class="plate"><div class="plate-art">${art}</div>` +
-  `<div class="plate-caption" style="${captionStyle}">${caption}</div>${after}</div>`;
+  `<div class="plate-tape"><div class="plate-caption">${caption}</div><div class="plate-reason">${reason}</div></div>${after}</div>`;
 
 /** The pages as HTML, a page per entry: the plates, padded to a whole spread. */
 function pagesOf(entries: Plate[], art: Art, box: { w: number; h: number }): string[] {
@@ -105,8 +106,7 @@ function pagesOf(entries: Plate[], art: Art, box: { w: number; h: number }): str
     // The treasured thing lies pressed in the corner.
     const gift = entry.pressed === null ? ''
       : `<img alt="" class="pressed" src="${srcOf(art.get(`gift-${entry.pressed}`))}" style="transform:rotate(${((turn() - 0.5) * PRESSED_TILT).toFixed(0)}deg)">`;
-    return plate(`<img alt="" class="${className}" src="${src}" style="${look}">`, caption, '',
-      `<div class="plate-reason">${escape(entry.reason)}</div>${gift}`);
+    return plate(`<img alt="" class="${className}" src="${src}" style="${look}">`, caption, escape(entry.reason), gift);
   };
   const slots: (Plate | null)[] = entries.slice();
   while (slots.length % PER_SPREAD || !slots.length) slots.push(null);
@@ -126,7 +126,7 @@ export async function playBook(entries: Plate[], art: Art): Promise<void> {
   const front = leaf.querySelector<HTMLElement>('.front')!, back = leaf.querySelector<HTMLElement>('.back')!;
 
   // Measure a plate's picture window on the laid-out (still invisible) page, to size the pixel flowers.
-  left.innerHTML = plate('', '<span class="common">&nbsp;</span><span class="botanical">&nbsp;</span>', '', '<div class="plate-reason">&nbsp;</div>');
+  left.innerHTML = plate('', '<span class="common">&nbsp;</span><span class="botanical">&nbsp;</span>', '&nbsp;');
   const picture = left.querySelector<HTMLElement>('.plate-art')!.getBoundingClientRect();
   const pages = pagesOf(entries, art, { w: picture.width, h: picture.height });
 

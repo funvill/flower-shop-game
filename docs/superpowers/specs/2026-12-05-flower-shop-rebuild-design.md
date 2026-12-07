@@ -778,8 +778,16 @@ Revision 5 or from any earlier section, this revision wins.
   by two. The face over someone who goes without is blue. The cottage
   windows no longer light at dusk. A villager taking a flower will
   stand with empty hands held out once that picture is made
-  (`assets/generated/prompts.md`, 17b); the flower goes with them as
-  they walk off and fades as they do.
+  (`assets/generated/prompts.md`, 17b); the flower is gone from them as
+  soon as they turn to walk off.
+
+- **Pack v8 and after:** no two flowers in a meadow are alike (37
+  kinds; a butterfly for each colour). A villager takes a flower in
+  cupped hands. The cart is seen from the way it rolls, wheels turning.
+  The meadow's trees thin on day three and are bare from day four, and
+  the street's trees, now sprites over a treeless painting, are bare
+  with them. The wave moves only the hand. The book's pages are the
+  colour of the plates' paper, with names and reason on white tape.
 
 ### What this revision overrides
 
@@ -1026,7 +1034,7 @@ None of the sound has been listened to by the agent, which cannot hear.
   Mary; Peter's jar stands on the grass by his hive.
 - **At the cart:** the gifts heap on the ground beside it and the queue
   walks in front of the heap; a villager carries only the thing they
-  give that day; a flower handed over is carried off smaller.
+  give that day; a flower handed over is held smaller.
 - **Words:** the lines changed this day are in `src/story/script.ts`.
 
 - **Later the same day:** at the cart the gift is given first and then
@@ -1035,7 +1043,7 @@ None of the sound has been listened to by the agent, which cannot hear.
   is for; boarded windows stay behind the street's trees; the face over
   someone who goes without is a small sad face with a tear; worn
   villagers walk up with their treasured thing in their hands. In the
-  meadow the other trees stand bare from day four (`TREES_BARE`), and
+  meadow the other trees stand bare from day four (`TREE_STAGE`), and
   Rose's easel is blank once her paints are given. In the leaving shot
   the cart jolts, rocks and raises dust, and the eight no longer sway:
   they wait on waving pictures (`assets/generated/prompts.md`, 17).
@@ -1045,4 +1053,5 @@ None of the sound has been listened to by the agent, which cannot hear.
 - Revisions 5 and 9: the book's faded plates and its empty last spread.
 - Revision 5: the button before the leaving shot.
 - Revision 8: the washing line.
+- Revision 5: six kinds of flower, with butterflies for each kind.
 - Revision 5: the cottage windows lighting at dusk, and the cart leaving heaped with gifts.

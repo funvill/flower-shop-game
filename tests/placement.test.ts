@@ -1,12 +1,17 @@
 import { placeFlowers } from '../src/world/placement';
 import { TOWN_A } from '../src/world/meadow';
-import { FLOWER_SEED, FLOWER_TYPES, LUCY_FLOWER, LUCY_TYPE } from '../src/config';
+import { FLOWER_SEED, FLOWER_KINDS, LUCY_TYPE } from '../src/config';
+import { FLOWER_NAMES, BOTANICAL_NAMES, FLOWER_COLOUR } from '../src/content/names';
 const { plantBounds: PLANT_BOUNDS } = TOWN_A;
 const f = placeFlowers(FLOWER_SEED, TOWN_A);
-test("thirty flowers: Lucy's own kind once, and five of each wild kind but the one hers takes the place of", () => {
+test("thirty flowers, no two alike: Lucy's own on her patch, the poppy on the grave, the cornflower in the box", () => {
   expect(f).toHaveLength(30);
-  expect(f.filter(x => x.type === LUCY_TYPE).map(x => x.id)).toEqual([LUCY_FLOWER]);
-  for (let t = 0; t < FLOWER_TYPES; t++) expect(f.filter(x => x.type === t)).toHaveLength(t === LUCY_FLOWER % FLOWER_TYPES ? 4 : 5);
+  expect(new Set(f.map(x => x.type)).size).toBe(30);
+  expect(f.slice(0, 3).map(x => x.type)).toEqual([LUCY_TYPE, 1, 2]);
+  for (const x of f) { expect(x.type).toBeGreaterThanOrEqual(0); expect(x.type).toBeLessThan(FLOWER_KINDS); }
+});
+test('every kind has a name, a botanical name and a colour', () => {
+  for (const list of [FLOWER_NAMES, BOTANICAL_NAMES, FLOWER_COLOUR]) expect(list).toHaveLength(FLOWER_KINDS);
 });
 test('deterministic', () => { expect(placeFlowers(FLOWER_SEED, TOWN_A)).toEqual(f); });
 // Where the flowers stand in each town (blocked ground, the path, crowding, the cart, the decay spots, the owned three) is tested for every town in tests/towns.test.ts.

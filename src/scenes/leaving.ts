@@ -7,11 +7,11 @@
  * The grey keeps nobody indoors here: this is the one time all eight are out
  * in a grey town. No words, and nothing to do.
  */
-import { PEOPLE_FADE, LEAVE_WAIT, LEAVE_TRAVEL, LEAVE_AFTER, WAVE_FPS, WAVE_BOB, CART_BUMP_EVERY, CART_BUMP_PX, CART_ROCK, DUST_EVERY, DUST_SECONDS, DUST_GROW } from '../config';
+import { PEOPLE_FADE, LEAVE_WAIT, LEAVE_TRAVEL, LEAVE_AFTER, WAVE_FPS, CART_BUMP_EVERY, CART_BUMP_PX, CART_ROCK, DUST_EVERY, DUST_SECONDS, DUST_GROW } from '../config';
 import { colourLevel, isWorn } from '../state/rules';
 import type { PersonId } from '../story/script';
 import { townMap } from '../world/towns';
-import { besideCart, wavingPlaces } from '../world/farewell';
+import { besideCart, wavingPlaces, cartRolling } from '../world/farewell';
 import type { Patch } from '../render/fade';
 import type { Scene } from '../render/loop';
 import {
@@ -64,21 +64,20 @@ export function createLeaving(game: Game): Scene & {
     if (m.rolling) m.t += dt;
     const town = map(), route = arrivalRoute(town), beside = besideCart(town);
     const u = Math.min(1, Math.max(0, (m.t - LEAVE_WAIT) / LEAVE_TRAVEL)), eased = Math.pow(u, 1.8);   // slow to start, then away
-    const { at } = along(route.points, (1 - eased) * route.length);
+    const { at, dx, dy } = along(route.points, (1 - eased) * route.length);
     rolled = eased * route.length;
     if (u > 0 && u < 1 && (sinceDust += dt) >= DUST_EVERY) { sinceDust = 0; dust.push({ x: cart.x + (Math.random() - 0.5) * DUST_SPREAD, y: cart.y - 2, t: 0 }); }
     for (const d of dust) d.t += dt;
     dust = dust.filter(d => d.t < DUST_SECONDS);
-    cart = { x: at.x, y: at.y, id: m.t < LEAVE_WAIT ? 'cart-closed' : 'cart-travel' };
+    cart = { x: at.x, y: at.y, id: m.t < LEAVE_WAIT ? 'cart-closed' : cartRolling(-dx, -dy, beside.dx, rolled) };
     if (u > 0 && u < 1) moveHer({ x: at.x + beside.dx, y: at.y + beside.dy }, dt);
     if (m.t >= LEAVE_WAIT + LEAVE_TRAVEL + LEAVE_AFTER) { const done = m.done; mode = { kind: 'still' }; done(); }
   };
 
-  /** How far into a wave someone is: which of the two waving pictures, and (while those are not made) a rise on the toes. Each keeps their own time. */
+  /** Which waving picture someone shows now (only the hand differs between them). Each keeps their own time. */
   const wave = (w: Waver) => {
     const at = clock + w.person * 0.37, frame = WAVE_LOOP[Math.floor(at * WAVE_FPS) % WAVE_LOOP.length], set = isWorn(w.person, game.state.day) ? 'worn-' : '';
-    const pose = `villager-${set}wave-${w.person}-${frame}`, made = !game.art.isPlaceholder(pose);
-    return { bob: made ? 0 : Math.max(0, Math.sin(at * 7)) * WAVE_BOB, pose, stand: `villager-${set}wave-${w.person}-0` };
+    return { bob: 0, pose: `villager-${set}wave-${w.person}-${frame}`, stand: `villager-${set}wave-${w.person}-0` };
   };
 
   /** The cart as it rolls: a small jolt every little way and a slight rock, both from the road gone by, so they slow and quicken with it. */

@@ -1,4 +1,4 @@
-import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catCount, appleTreeStage, treesBare, grassSway, kindLeft, liveliness, ambientVolume, bloomed, canPick, frogOut } from '../src/state/rules';
+import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catCount, appleTreeStage, treeStage, grassSway, colourLeft, liveliness, ambientVolume, bloomed, canPick, frogOut } from '../src/state/rules';
 import { DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY, SAVE_VERSION } from '../src/config';
 const state = (day: number, pickedDays: (number | null)[]) => ({ version: SAVE_VERSION as typeof SAVE_VERSION, town: 0, day, phase: 'morning' as const, basket: [], queue: [], served: 0,
   flowers: Array.from({ length: 30 }, (_, i) => ({ id: i, x: i * 40, y: 400, type: 0, pickedDay: pickedDays[i] ?? null, pickedSlot: null })) });
@@ -19,7 +19,7 @@ test('life drains', () => {
   expect([1, 2, 3, 4, 5].map(butterflyCount)).toEqual([6, 4, 2, 0, 0]);
   expect([1, 2, 3, 4, 5, 6].map(catCount)).toEqual([2, 1, 1, 0, 0, 0]);
   expect([1, 2, 3, 4, 5, 6].map(appleTreeStage)).toEqual([0, 0, 1, 1, 2, 2]);   // in leaf, bare, dead: never back
-  expect([1, 2, 3, 4, 5, 6].map(treesBare)).toEqual([false, false, false, true, true, true]);
+  expect([1, 2, 3, 4, 5, 6].map(treeStage)).toEqual([0, 0, 1, 2, 2, 2]);
   expect([1, 2, 3, 4, 5].map(grassSway)).toEqual([1, 1, 0.8, 0.5, 0]);
   expect(ambientVolume(5)).toBe(0); expect(liveliness(6, 3)).toBeCloseTo(0.8 * 0.3, 5); expect(liveliness(0, 3)).toBeCloseTo(0.8, 5);
 });
@@ -43,14 +43,14 @@ describe('canPick', () => {
     expect(canPick(state(5, others(29).map((d, i) => (i === LUCY_FLOWER ? 5 : d))), LUCY_FLOWER)).toBe(false);
   });
 });
-test('a kind is left while any flower of that type stands', () => {
-  // state() makes every flower type 0; give them types by id as the game does.
+test("a colour is left while any flower of that colour stands", () => {
+  // Types 0 to 5 are one of each colour.
   const typed = (picked: (number | null)[]) => { const s = state(2, picked); return { ...s, flowers: s.flowers.map(f => ({ ...f, type: f.id % 6 })) }; };
-  expect([0, 1, 2, 3, 4, 5].map(t => kindLeft(typed([]), t))).toEqual([true, true, true, true, true, true]);
+  expect([0, 1, 2, 3, 4, 5].map(c => colourLeft(typed([]), c))).toEqual([true, true, true, true, true, true]);
   const allOfTwo = Array.from({ length: 30 }, (_, i) => (i % 6 === 2 ? 1 : null));
-  expect([0, 1, 2, 3, 4, 5].map(t => kindLeft(typed(allOfTwo), t))).toEqual([true, true, false, true, true, true]);
+  expect([0, 1, 2, 3, 4, 5].map(c => colourLeft(typed(allOfTwo), c))).toEqual([true, true, false, true, true, true]);
   const allButOneOfTwo = allOfTwo.map((d, i) => (i === 26 ? null : d));
-  expect(kindLeft(typed(allButOneOfTwo), 2)).toBe(true);
+  expect(colourLeft(typed(allButOneOfTwo), 2)).toBe(true);
 });
 
 test('the frog is on the pond on the first day only', () => {

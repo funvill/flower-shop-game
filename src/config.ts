@@ -10,9 +10,9 @@
 // ---- The game's shape ----
 export const W = 1376, H = 768;
 export const DAYS = 5, PER_DAY = 6, QUEUE = 8, TOTAL = DAYS * PER_DAY;
-export const FLOWER_TYPES = 6;
+export const FLOWER_KINDS = 37;   // kinds of flower (src/content/names.ts): no two in a town's meadow are alike
 export const LUCY_FLOWER = 0;      // the flower in Lucy's patch: picked only on the last day, or once every other is gone
-export const LUCY_TYPE = FLOWER_TYPES;   // its kind, the one after the six that grow wild: there is only ever one of it
+export const LUCY_TYPE = 6;         // its kind: there is only ever one of it
 export const LUCY_BLOOM_DAY = 3;   // the day it is in bloom from
 
 // ---- The town fading, day by day ----
@@ -27,7 +27,7 @@ export const CATS = [2, 1, 1, 0, 0];
 /** Sara's apple tree, day by day: 0 in leaf and fruit, 1 bare with its last apples, 2 dead. */
 export const APPLE_TREE = [0, 0, 1, 1, 2];
 /** The town's other trees, day by day: 0 in leaf as painted, 1 bare and dead. */
-export const TREES_BARE = [0, 0, 0, 1, 1];
+export const TREE_STAGE = [0, 0, 1, 2, 2];   // the other trees: in leaf, thinning, bare (the street's turn bare at 2)
 export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
 export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
 export const FROG_DAYS = 1;            // a frog sits on the pond for this many days from the first; then it is gone
@@ -124,8 +124,8 @@ export const PRESSED_TILT = 24;       // degrees: a treasured thing pressed in t
 
 // ---- The leaving shot (src/scenes/leaving.ts, src/world/farewell.ts) ----
 export const LEAVE_WAIT = 1.5, LEAVE_TRAVEL = 9, LEAVE_AFTER = 2;   // seconds: the eight wave, the cart rolls out, the road stays empty before the dusk
-export const WAVE_FPS = 4, WAVE_BOB = 4;    // a wave: its pictures a second (raised, out, in, out); were they missing, a rise on the toes of this many px
-export const CART_BUMP_EVERY = 34, CART_BUMP_PX = 3, CART_ROCK = 0.014;   // the cart rolling out: a jolt every so many px of road, how high, and radians it rocks either way
+export const WAVE_FPS = 4;    // a wave: its pictures a second (raised, out, in, out); were they missing, a rise on the toes of this many px
+export const CART_WHEEL_PX = 12, CART_BUMP_EVERY = 34, CART_BUMP_PX = 3, CART_ROCK = 0.014;   // the cart rolling out: a jolt every so many px of road, how high, and radians it rocks either way
 export const DUST_EVERY = 0.14, DUST_SECONDS = 1.1, DUST_GROW = 16;       // dust behind its wheels: seconds between puffs, how long one hangs, px it spreads
 export const WAVE_SIDE_MIN = 20, WAVE_SIDE_MAX = 240, WAVE_SIDE_STEP = 8;   // px out from the road's middle tried for a waving place
 export const WAVE_FIRST = 70, WAVE_STEP = 75;   // px back along the road from the cart's spot to the first place tried, then between places
@@ -167,5 +167,5 @@ export const SOUND_PROMPT_LEVEL = 0.4;   // the fiddle and the frog make their f
 export const SOUND_PROMPT_GAP = 3;    // seconds after such a sound before stepping away and back can set off another
 
 // ---- The saved game ----
-export const SAVE_VERSION = 5;        // bump whenever the saved game's shape changes
+export const SAVE_VERSION = 6;        // bump whenever the saved game's shape changes
 export const SAVE_KEY = `flower-shop-save-v${SAVE_VERSION}`;

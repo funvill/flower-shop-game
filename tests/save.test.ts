@@ -1,5 +1,5 @@
 import { save, restore, reset, rehydrate } from '../src/state/save';
-import { SAVE_KEY, SAVE_VERSION, LUCY_TYPE, DAYS, PER_DAY, QUEUE } from '../src/config';
+import { SAVE_KEY, SAVE_VERSION, DAYS, PER_DAY, QUEUE, FLOWER_KINDS } from '../src/config';
 import { TOWNS } from '../src/world/towns';
 import { newGame, arrive, pick, openShop, serveNext, closeShop, nextMorning, finish, leave, nextTown } from '../src/state/game';
 import { queueFor } from '../src/story/story';
@@ -17,6 +17,9 @@ test('round trip mid-queue keeps who is still waiting', () => {
   const st = mem(); let s = arrive(newGame(flowers())); for (let i = 1; i <= 6; i++) s = pick(s, i);
   s = openShop(s); s = serveNext(serveNext(s).state).state; save(s, st);
   const r = restore(st)!; expect(r.served).toBe(2); expect(r.queue).toEqual(queueFor(1)); expect(r.basket).toHaveLength(4);
+});
+test('a basket holding any kind of flower round-trips', () => {
+  const st = mem(), s = { ...arrive(newGame(flowers())), basket: [FLOWER_KINDS - 1, 7] }; save(s, st); expect(restore(st)).toEqual(s);
 });
 test('nothing saved gives null', () => { expect(restore(mem())).toBeNull(); });
 test('corrupt or foreign data gives null', () => {
@@ -74,7 +77,7 @@ describe('a saved game that does not fit the rules gives null', () => {
   test('a basket of more than six, or of flower types that do not exist', () => {
     const s = base();
     rejects({ ...s, basket: [0, 1, 2, 3, 4, 5, 0] });
-    rejects({ ...s, basket: [0, LUCY_TYPE + 1] });
+    rejects({ ...s, basket: [0, FLOWER_KINDS] });
     rejects({ ...s, basket: [0, -1] });
     rejects({ ...s, basket: [0, 1.5] });
     rejects({ ...s, basket: ['0'] });

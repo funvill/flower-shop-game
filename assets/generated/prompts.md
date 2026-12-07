@@ -762,37 +762,21 @@ worn; the columns are standing, arm raised, hand out, hand in. Cut to
 `villager-wave-<n>-0..3` and `villager-worn-wave-<n>-0..3`; the leaving
 shot loops frames 1, 2, 3, 2 (`WAVE_FPS`).
 
-### 17b. Empty hands held out, to take a flower (`<name>-receive.png`)
+### 17b to 20: made (pack v8)
 
-One sheet per villager, facing front, standing still, both hands held
-together in front of the body at the waist, open and empty, as if about
-to be handed something small. Two frames side by side in one row: the
-healthy design, then the worn. Head and feet where they are in that
-villager's standing frame, and the same height. Cut to
-`villager-receive-<n>` and `villager-worn-receive-<n>`; at the cart the
-flower is drawn in their hands. Until then they take it standing.
+Delivered in `flower-shop-v8-holding-and-trees`:
 
-### 18. A tree of the meadow's own, in three states (`tree-states.png`)
+- `<name>-empty-hold.png`: each of the eight with empty cupped hands,
+  healthy then worn. At the cart the flower is drawn in the hands (the
+  pack's grip points are `GRIP` in `src/scenes/street.ts`).
+- `meadow-tree-states.png`: in leaf, thinning, bare (`TREE_STAGE`).
+- `street-treeless.png` with `street-trees-leafy.png` and
+  `street-trees-bare.png`: the street painted without its trees, which
+  stand over it as sprites (`STREET_TREES` in `src/world/street.ts`).
+- `cart-travel-four-directions.png`: the cart rolling down, left, right
+  and up, two frames each (`cartRolling`). `cart-wheel-side.png` is in
+  the folder and not used.
 
-The round tree painted five times in `meadow.jpg` (not the apple tree):
-three pictures in one row, the same trunk in each: in full leaf as
-painted; thin, half its leaves gone and yellowing; bare and dead. No
-fruit. The same size and layout as `apple-tree-states.png`. Until then
-the other trees are the painted ones until day four and then Sara's
-dead tree (`BARE_TREE` in `src/render/meadow.ts`), which has a withered
-apple on it.
-
-### 19. The street's trees, bare (`street-trees-bare.png`)
-
-The three trees painted in `street.jpg` still stand in full leaf on the
-last day: they are part of the picture. Either the street painted again
-with no trees and the trees as separate pictures (in leaf, thin, bare),
-or one overlay the size of `street.jpg` holding only the three trees
-bare, in exactly the places of the painted ones, with the wall and
-windows behind them painted in where the leaves were.
-
-### 20. The cart rolling (`cart-roll.png`), if the leaving shot wants more
-
-The folded cart (`cart-travel`) twice, side by side, the same in
-everything but the wheels: their spokes a quarter turn on in the second.
-The game jolts and rocks the one picture now and raises dust behind it.
+The thirty more kinds of flower (`<family>-planted.png`, `-cut.png`,
+`-plates.png` for garden, meadow, cottage, spring and late-summer) come
+from pack v4's `flower-expansion`.
