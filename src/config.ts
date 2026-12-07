@@ -146,7 +146,7 @@ export const SOUND_TICK = 0.1;        // seconds between one setting of the laye
 export const LAYER_FADE = 1.5;        // seconds a layer takes to cross-fade to a new level
 export const LAYER_LEVEL = {          // each layer's loudness at level 1, under the master gain; all well under the voices
   birds: 0.4, wind: 0.05, bell: 0.035, ticking: 0.025,
-  fiddle: 0.15, needles: 0.25, singing: 0.3, water: 0.25, cat: 0.2, bees: 0.2,   // these six from their recordings
+  fiddle: 0.15, needles: 0.25, singing: 0.3, water: 0.25, cat: 0.2, bees: 0.09,   // these six from their recordings
   frog: 0.16,
 };
 export const STAND_IN_LEVEL = {       // the same six made in code while their recordings are missing, in place of the levels above

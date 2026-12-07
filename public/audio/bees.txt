@@ -1,0 +1,13 @@
+bees.mp3
+
+Peter's bees: "Bombus buzz", a bumblebee buzzing as it flies from one
+flower to another, recorded in southern Finland in summer 2007 by Mysid.
+
+Source:  https://commons.wikimedia.org/wiki/File:Bombus_buzz.ogg
+Licence: public domain (released by the author)
+Fetched: 2026-12-06
+
+How it was made: seconds 0.3 to 10.4 of the original, faded at both
+ends, its few sharp peaks softened, with a second and a half of silence
+on the end so it loops whole without a join to hear. Mono, 44.1 kHz,
+64 kbit/s MP3.

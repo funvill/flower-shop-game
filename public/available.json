@@ -22,6 +22,11 @@
     "villager-7"
   ],
   "audio": [
-    "ambient.mp3"
+    "ambient.mp3",
+    "ambient.txt",
+    "bees.mp3",
+    "bees.txt",
+    "fiddle.mp3",
+    "fiddle.txt"
   ]
 }
