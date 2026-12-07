@@ -1,0 +1,30 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-tom.png
+  2. 2-tom-worn.png
+  3. 3-tom-walk-sheet.png
+  4. 4-style-board.jpg
+------------------------------------------------------------------------
+
+Attached image 1 is Tom, a villager from our game, standing. Attached image 2 is the same Tom, worn and
+tired. Attached image 3 shows how we lay out a sprite sheet of him (rows of frames, feet on one line).
+Attached image 4 shows the art style.
+
+Draw a sprite sheet of Tom PLAYING A WOODEN FIDDLE, facing us, standing, full body: the fiddle held under
+his chin on his left shoulder, his left hand on its neck, the bow in his right hand drawn across the
+strings. Two rows of four frames. Top row: Tom exactly as in image 1. Bottom row: the same four frames
+with Tom as in image 2 (tired, pale, patched clothes, still gently smiling). In both rows the frames are:
+1) bow pushed far to the left, 2) bow in the middle, 3) bow pulled far to the right, 4) bow in the
+middle again. Only his bowing arm and the bow move between frames; his body, face and feet stay the same.
+Every frame the same size as image 1, feet on the same line, evenly spaced. Keep his face, hair, clothes
+and colours exactly as in images 1 and 2.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG look, warm pastel
+palette, thick dark brown pixel outlines, chunky crisp hard-edged pixels, flat cel shading with two
+or three tones per colour, no anti-aliasing, no gradients, no glow, no text, no watermark, no border.
+Match the attached reference images exactly in pixel size, outline weight, shading and palette, so
+the new picture looks drawn by the same artist.

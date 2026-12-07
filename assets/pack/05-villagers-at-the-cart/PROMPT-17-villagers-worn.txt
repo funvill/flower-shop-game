@@ -1,0 +1,20 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 18-villagers.jpg
+  2. 17-style-board.jpg
+------------------------------------------------------------------------
+
+Attached image 1 is the eight villagers of our game, healthy. Redraw the SAME eight, in the same order,
+the same size, pose, pixel size, outline weight and faces, but worn: tired, a little pale and thinner,
+shoulders slumped, clothes faded and patched here and there, and still gently smiling. Worn never means
+ill, frightening or in pain. One row of eight, feet on one line.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG look, warm pastel
+palette, thick dark brown pixel outlines, chunky crisp hard-edged pixels, flat cel shading with two
+or three tones per colour, no anti-aliasing, no gradients, no glow, no text, no watermark, no border.
+Match the attached reference images exactly in pixel size, outline weight, shading and palette, so
+the new picture looks drawn by the same artist.

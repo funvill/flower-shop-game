@@ -21,7 +21,7 @@ import { butterflyCount, catCount, colourLevel, grassSway, isWorn, liveliness, s
 import { turnFor, giftsGiven, giftCaption, holdsOutEmptyHands, passesTo, slotSoldAt } from '../story/story';
 import { BEARING, CAST, type PersonId } from '../story/script';
 import { CART, SELLER, SHELF, SHELF_FLOWER_H, QUEUE_Y, STREET_SPOTS, GIFT_SPOTS, STREET_WINDOWS, STREET_TREES, slot } from '../world/street';
-import { GIFT_PX, giftPlace, drawGift as drawGiftAt, drawCartGifts } from '../render/gifts';
+import { GIFT_PX, giftPx, giftPlace, drawGift as drawGiftAt, drawCartGifts } from '../render/gifts';
 import { assetDef } from '../art/manifest';
 import { imageSize } from '../art/loader';
 import { drawFaded, drawSpriteFaded } from '../render/fade';
@@ -37,7 +37,7 @@ import { chime } from '../audio/sound';
 import { tickLayers, touchCat } from '../audio/layers';
 import { levelsFor } from '../story/sound';
 import { townMap } from '../world/towns';
-import { WALK_FPS, drawDecay, facing, walkFrame, type Dir } from '../render/meadow';
+import { WALK_FPS, drawDecay, facing, kindCounter, walkFrame, type Dir } from '../render/meadow';
 import { DEBUG } from '../debug';
 
 const { w: CART_W, h: CART_H } = assetDef('cart-open');
@@ -57,7 +57,7 @@ const GRIP: [number, number][] = [[-0.01, 0.38], [0, 0.48], [0, 0.41], [0, 0.4],
 const STEM_IN_HAND = 14;
 const HAND_ARC = 30;                                         // px a flower rises on its way from the shelf to their hands
 
-// Gifts: drawn GIFT_PX across, in the hand (a treasured thing) and on the cart; held HAND_SHARE of the way up the giver.
+// Gifts: drawn giftPx(gift) across (GIFT_PX times its GIFT_SIZE), in the hand (a treasured thing) and on the cart; held HAND_SHARE of the way up the giver.
 const HAND_SHARE = 0.42;
 // A gift held up to be seen, over the cart so whoever gave it stays in view: where its middle is, and the card behind it and its line (cream, an even brown edge all round).
 const SHOW = { x: 300, y: 262 }, SHOW_PAD = 22, SHOW_RADIUS = 14, SHOW_EDGE = 3;
@@ -73,7 +73,12 @@ const BREATH = 0.025, SHIFT_PX = 5, QUIET = 0.3;             // at liveliness QU
 const BUTTERFLY_SEED = 501;                                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 170, x1: W - 40, y1: 540 };   // over the road, above the dialogue box
 
-const STREET_TREE_H = 256, STREET_TREE_SHADOW_RX = 70, STREET_TREE_SHADOW_RY = 18, STREET_TREE_SHADOW = 'rgba(20, 70, 30, 0.32)';
+const STREET_TREE_H = 256, STREET_TREE_SHADOW_RX = 70, STREET_TREE_SHADOW_RY = 18;
+/** A street tree's shadow: green, going grey with the street. */
+const streetTreeShadow = (amount: number) => {
+  const k = Math.min(1, Math.max(0, amount)), y = 0.3 * 20 + 0.59 * 70 + 0.11 * 30, c = (v: number) => Math.round(v + (y - v) * k);
+  return `rgba(${c(20)}, ${c(70)}, ${c(30)}, 0.32)`;
+};
 const HEART_ROWS = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'], HEART_CELL = 8, HEART_COLOUR = '#f0607a';
 // The heart's mirror for those who go without: a round face, eyes, a frown and one tear, about the heart's size.
 const SAD_ROWS = ['..kkkkk..', '.kxxxxxk.', 'kxxxxxxxk', 'kxoxxxoxk', 'kxoxxxoxk', 'kxxxxxtxk', 'kxxoooxxk', '.koxxxok.', '..kkkkk..'];
@@ -344,20 +349,22 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     if (key === backdropKey) return;
     backdropKey = key;
     drawFaded(bctx, game.art.get('street'), game.art.faded('street'), amount, []);
-    STREET_SPOTS.forEach((spot, n) => {
+    const nth = kindCounter();
+    STREET_SPOTS.forEach(spot => {
+      const k = nth(spot.kind);
       if (stage < spot.stage) return;
-      drawDecay(bctx, game.art, spot, n, amount);
+      drawDecay(bctx, game.art, spot, k, amount, s.town);
     });
     drawTrees(s.day, amount);
   };
 
   /** The three trees, in front of the cottages and whatever is nailed to them: in leaf, then bare; they lose colour with the street. */
   const drawTrees = (day: number, amount: number) => {
-    const bareNow = treeStage(day) === 2;
+    const stage = treeStage(day);   // in leaf, thinning, bare
     STREET_TREES.forEach((root, n) => {
-      const id = bareNow ? `street-tree-bare-${n}` : `street-tree-${n}`;
+      const id = stage === 2 ? `street-tree-bare-${n}` : stage === 1 ? `street-tree-thin-${n}` : `street-tree-${n}`;
       const k = STREET_TREE_H / imageSize(game.art.get(`street-tree-${n}`)).h, size = imageSize(game.art.get(id)), w = size.w * k, h = size.h * k;
-      bctx.fillStyle = STREET_TREE_SHADOW;
+      bctx.fillStyle = streetTreeShadow(amount);
       bctx.beginPath(); bctx.ellipse(root.x, root.y - 6, STREET_TREE_SHADOW_RX, STREET_TREE_SHADOW_RY, 0, 0, Math.PI * 2); bctx.fill();
       drawSpriteFaded(bctx, game.art.get(id), game.art.faded(id), amount, root.x - w / 2, root.y - h, w, h);
     });
@@ -422,7 +429,11 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     ctx.fillStyle = CARD_INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     rows.forEach((row, i) => ctx.fillText(row, SHOW.x, SHOW.y + GIFT_SHOW_PX / 2 + CAPTION_GAP + CAPTION_LINE * (i + 0.5)));
     ctx.globalAlpha = 1;
-    ctx.imageSmoothingEnabled = false;                         // a whole number of times its painted size, so kept crisp
+    // Crisp when drawn a whole number of times its size; smoothed when its picture is bigger than the card shows it,
+    // or nearest-neighbour would drop whole pixels.
+    const big = imageSize(game.art.get(`gift-${gift}`));
+    ctx.imageSmoothingEnabled = Math.max(big.w, big.h) > GIFT_SHOW_PX;
+    ctx.imageSmoothingQuality = 'high';
     drawGiftAt(ctx, game.art, gift, SHOW.x, SHOW.y, GIFT_SHOW_PX);
     ctx.restore();
   };
@@ -433,12 +444,12 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       const ease = (u: number) => u * u * (3 - 2 * u), t = flight.t, down = t - GIFT_SHOW_IN - GIFT_SHOW_HOLD;
       if (t < GIFT_SHOW_IN) {
         const e = ease(t / GIFT_SHOW_IN);
-        drawGiftAt(ctx, game.art, flight.gift, flight.x0 + (SHOW.x - flight.x0) * e, flight.y0 + (SHOW.y - flight.y0) * e, GIFT_PX + (GIFT_SHOW_PX - GIFT_PX) * e);
+        drawGiftAt(ctx, game.art, flight.gift, flight.x0 + (SHOW.x - flight.x0) * e, flight.y0 + (SHOW.y - flight.y0) * e, giftPx(flight.gift) + (GIFT_SHOW_PX - giftPx(flight.gift)) * e);
       } else if (down < 0) {
         drawShown(ctx, flight.gift, Math.min(1, (t - GIFT_SHOW_IN) / GIFT_SHOW_FADE, -down / GIFT_SHOW_FADE));
       } else {
         const u = Math.min(1, down / GIFT_FLIGHT_SECONDS), e = ease(u);
-        drawGiftAt(ctx, game.art, flight.gift, SHOW.x + (flight.x1 - SHOW.x) * e, SHOW.y + (flight.y1 - SHOW.y) * e - Math.sin(Math.PI * u) * GIFT_FLIGHT_ARC, GIFT_SHOW_PX + (GIFT_PX - GIFT_SHOW_PX) * e);
+        drawGiftAt(ctx, game.art, flight.gift, SHOW.x + (flight.x1 - SHOW.x) * e, SHOW.y + (flight.y1 - SHOW.y) * e - Math.sin(Math.PI * u) * GIFT_FLIGHT_ARC, GIFT_SHOW_PX + (giftPx(flight.gift) - GIFT_SHOW_PX) * e);
       }
     }
     if (handing) {

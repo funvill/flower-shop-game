@@ -1,0 +1,24 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-meadow-trees-crop.png
+  2. 4-apple-tree-now.png
+  3. (the meadow-tree-states.png you accepted)
+------------------------------------------------------------------------
+
+Attached image 1 shows the trees painted in our game's meadow. Attached image 2 is Sara's apple tree
+as we draw it now, in the wrong style. Attached image 3 is the tree sheet you made to match image 1.
+
+Draw a sprite sheet of ONE apple tree in exactly the style of images 1 and 3, the same size as the
+trees in image 3. Three in one row: 1) in full leaf with a dozen red apples; 2) bare, the leaves
+gone, three red apples still hanging; 3) dead, bare grey-brown branches, no apples. The same trunk
+and branches in all three.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art painted exactly like the attached background
+picture: soft painted shading, every edge a darker shade of its own colour rather than a black or dark
+brown outline, chunky crisp hard-edged pixels the same size as the background's, the same palette, no
+anti-aliasing, no gradients, no glow, no text, no watermark, no border. It must look painted into the
+background by the same hand, not stuck on top of it.

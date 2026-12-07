@@ -46,12 +46,17 @@ export const PICK_FLIGHT_ARC = 0.18;      // that flight's rise, as a share of t
 export const RETURN_PAUSE = 0.5;       // with six picked, she waits this long (and for the last to land) before walking back to the cart
 export const RETURN_GIVE_UP = 20;      // seconds after which she is put at the cart, so the day never hangs
 export const LAST_MORNING_HOLD = 6;    // the grey last morning, her at the cart, held this long before the dusk
+// On that last morning she looks one way and the other for any flower left: from these seconds into the hold she faces this way.
+export const LAST_MORNING_LOOKS: [number, 'front' | 'left' | 'right'][] = [[0, 'front'], [1.2, 'left'], [2.5, 'right'], [3.8, 'front']];
 
 // ---- The eight in the meadow each morning (src/life/people.ts, src/world/posts.ts) ----
 export const KITE_SEED = 601;         // her tries are timed with KITE_SEED + day
 export const PEOPLE_SEED = 401;       // a morning's talk is timed with PEOPLE_SEED + day
 export const GREY_AVOID_RADIUS = 110; // people keep out of this circle round every picked flower: the patch's solid core
 export const STAND_SEARCH = 160;      // px along the line from a post to its door searched for clear ground
+// Nobody stands within this of where someone else stands (px across, px up or down: an ellipse as wide as a person
+// and as tall as one), so two are never drawn one on the other.
+export const STAND_APART_X = 64, STAND_APART_Y = 112;
 export const PERSON_SPEED = 40;       // px a second: they walk slowly
 export const GO_IN_FADE = 120;        // someone going indoors fades out once this near their door, over the time it takes to walk this far
 export const TALK_GAP_MIN = 12, TALK_GAP_MAX = 20;   // seconds before the same exchange is said again
@@ -84,6 +89,12 @@ export const GIFT_FLIGHT_SECONDS = 0.9, GIFT_FLIGHT_ARC = 90;   // a gift's arc 
 // Before that it is held up to be seen: GIFT_SHOW_IN seconds out of their hand to the middle, growing to GIFT_SHOW_PX across
 // (four times its painted 64), held there over its line for GIFT_SHOW_HOLD seconds (a press lets it go sooner).
 export const GIFT_SHOW_IN = 0.4, GIFT_SHOW_HOLD = 3, GIFT_SHOW_PX = 256;
+// How big each gift is beside the others, on the heap, in a hand and in the air: times the 44 px square an apple fills.
+// A treasured thing stays big enough to be someone's treasure; a gift not named here is 1.
+export const GIFT_SIZE: Record<string, number> = {
+  watch: 0.75, seeds: 0.8, 'sugar-rose': 0.85, booties: 0.85, invitation: 0.95, candle: 1, honey: 1, 'paper-flower': 1,
+  mittens: 1.1, ribbon: 1.1, paintbox: 1.3, book: 1.3, painting: 1.5, fiddle: 1.75, kite: 1.9,
+};
 export const GIFT_SHOW_FADE = 0.25;   // seconds its card and line take to appear and to go
 export const NOD_SECONDS = 0.7;       // a nod instead of words
 export const OFFER_SECONDS = 0.6;     // nothing left to give: empty hands held out to her
@@ -124,6 +135,11 @@ export const PRESSED_TILT = 24;       // degrees: a treasured thing pressed in t
 
 // ---- The leaving shot (src/scenes/leaving.ts, src/world/farewell.ts) ----
 export const LEAVE_WAIT = 1.5, LEAVE_TRAVEL = 9, LEAVE_AFTER = 2;   // seconds: the eight wave, the cart rolls out, the road stays empty before the dusk
+// Tom fiddling and Mary knitting at their posts in the meadow, once their pictures are made (assets/pack 01, 02):
+// pictures a second, and how tall Mary on her bench is drawn against her standing height.
+export const FIDDLE_FPS = 3, KNIT_FPS = 2, KNIT_SCALE = 0.86;
+/** How big the street's cats are drawn against their pictures' size: about a fifth of a grown-up's height. */
+export const STREET_CAT_SCALE = 0.62;
 export const WAVE_FPS = 4;    // a wave: its pictures a second (raised, out, in, out); were they missing, a rise on the toes of this many px
 export const CART_WHEEL_PX = 12, CART_BUMP_EVERY = 34, CART_BUMP_PX = 3, CART_ROCK = 0.014;   // the cart rolling out: a jolt every so many px of road, how high, and radians it rocks either way
 export const DUST_EVERY = 0.14, DUST_SECONDS = 1.1, DUST_GROW = 16;       // dust behind its wheels: seconds between puffs, how long one hangs, px it spreads

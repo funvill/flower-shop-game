@@ -6,13 +6,17 @@
  */
 import { CART, GIFT_SPOTS } from '../world/street';
 import { imageSize, type Art } from '../art/loader';
+import { GIFT_SIZE } from '../config';
 
 type Point = { x: number; y: number };
 
-/** The square a gift is drawn inside on the street's cart, and in a hand: as large as fits, its own shape kept. */
+/** The square an apple is drawn inside on the street's cart, and in a hand: as large as fits, its own shape kept. */
 export const GIFT_PX = 44;
 
-export function drawGift(ctx: CanvasRenderingContext2D, art: Art, gift: string, x: number, y: number, px = GIFT_PX): void {
+/** The square this gift is drawn inside on the street's cart and in a hand: GIFT_PX times its GIFT_SIZE. */
+export const giftPx = (gift: string): number => GIFT_PX * (GIFT_SIZE[gift] ?? 1);
+
+export function drawGift(ctx: CanvasRenderingContext2D, art: Art, gift: string, x: number, y: number, px = giftPx(gift)): void {
   const img = art.get(`gift-${gift}`), s = imageSize(img), k = px / Math.max(s.w, s.h, 1), w = s.w * k, h = s.h * k;
   ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
 }
@@ -29,7 +33,7 @@ export function drawCartGifts(ctx: CanvasRenderingContext2D, art: Art, gifts: st
   gifts.forEach((gift, k) => {
     if (k === skip) return;
     const p = giftPlace(k, at, scale);
-    drawGift(ctx, art, gift, p.x, p.y, GIFT_PX * scale);
+    drawGift(ctx, art, gift, p.x, p.y, giftPx(gift) * scale);
   });
 }
 

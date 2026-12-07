@@ -45,8 +45,8 @@ const MORE_HIVES = [{ x: 1214, y: 366 }, { x: 1158, y: 366 }];
 const MORE_HIVE_SOLIDS: Rect[] = MORE_HIVES.map(h => [h.x - 18, h.y - 16, h.x + 18, h.y]);
 
 /** Rose's easel, a step in front of her and to her right, well clear of the pond's water, and Mary's bench just behind her (base centres); the easel 46 by 65, the bench 70 by 48. */
-const EASEL = { x: 400, y: 492 }, BENCH = { x: 555, y: 240 };
-const EASEL_SOLID: Rect = [382, 482, 418, 492], BENCH_SOLID: Rect = [522, 232, 588, 240];
+const EASEL = { x: 400, y: 492 }, BENCH = { x: 625, y: 240 };
+const EASEL_SOLID: Rect = [382, 482, 418, 492], BENCH_SOLID: Rect = [592, 232, 658, 240];
 /** No flower grows where the bench would hide it. The easel takes no flower's ground: the one that stands before its legs stays where it always was. */
 const FURNITURE: Rect[] = [[520, 192, 590, 240]];
 
@@ -153,7 +153,7 @@ const SPECS: Spec[] = [
   ['grass', 870, 680, 70, 50],
   ['grass', 1000, 500, 70, 50],
   ['grass', 1060, 620, 70, 50],
-  ['grass', 1150, 370, 70, 50],
+  ['grass', 1150, 370, 70, 50],   // round the foot of Peter's middle hive, drawn over it (it is pinned: town 0's flowers grow round these spots)
   ['grass', 1290, 520, 70, 50],
   ['grass', 1200, 700, 70, 50],
   ['grass', 1010, 740, 70, 50],
@@ -210,7 +210,7 @@ const POSTS: Post[] = [
   { person: 3, x: 1265, y: 370, door: DOOR.blue },     // Peter, among the top-right flowers, beside his hive
   { person: 4, x: 356, y: 566, door: DOOR.yellow },    // Anne, just below Rose, by the pond (clear of the cart's road in)
   { person: 5, x: 470, y: 250, door: DOOR.red },       // John, at the red cottage's far side, winding his watch
-  { person: 6, x: 555, y: 254, door: DOOR.blue },      // Mary, on the bench towards the blue door, knitting booties
+  { person: 6, x: 625, y: 254, door: DOOR.blue },      // Mary, on the bench by the blue door, knitting booties (well apart from John)
   { person: 7, x: 368, y: 262, door: DOOR.yellow },    // Sally, beside Tom
 ];
 

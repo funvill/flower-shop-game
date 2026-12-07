@@ -11,7 +11,7 @@ import { PEOPLE_FADE, LEAVE_WAIT, LEAVE_TRAVEL, LEAVE_AFTER, WAVE_FPS, CART_BUMP
 import { colourLevel, isWorn } from '../state/rules';
 import type { PersonId } from '../story/script';
 import { townMap } from '../world/towns';
-import { besideCart, wavingPlaces, cartRolling } from '../world/farewell';
+import { wavingPlaces, cartRolling, pusherAt } from '../world/farewell';
 import type { Patch } from '../render/fade';
 import type { Scene } from '../render/loop';
 import {
@@ -62,15 +62,19 @@ export function createLeaving(game: Game): Scene & {
 
   const updateLeave = (m: Extract<Mode, { kind: 'leave' }>, dt: number) => {
     if (m.rolling) m.t += dt;
-    const town = map(), route = arrivalRoute(town), beside = besideCart(town);
+    const town = map(), route = arrivalRoute(town);
     const u = Math.min(1, Math.max(0, (m.t - LEAVE_WAIT) / LEAVE_TRAVEL)), eased = Math.pow(u, 1.8);   // slow to start, then away
     const { at, dx, dy } = along(route.points, (1 - eased) * route.length);
     rolled = eased * route.length;
     if (u > 0 && u < 1 && (sinceDust += dt) >= DUST_EVERY) { sinceDust = 0; dust.push({ x: cart.x + (Math.random() - 0.5) * DUST_SPREAD, y: cart.y - 2, t: 0 }); }
     for (const d of dust) d.t += dt;
     dust = dust.filter(d => d.t < DUST_SECONDS);
-    cart = { x: at.x, y: at.y, id: m.t < LEAVE_WAIT ? 'cart-closed' : cartRolling(-dx, -dy, beside.dx, rolled) };
-    if (u > 0 && u < 1) moveHer({ x: at.x + beside.dx, y: at.y + beside.dy }, dt);
+    cart = { x: at.x, y: at.y, id: m.t < LEAVE_WAIT ? 'cart-closed' : cartRolling(-dx, -dy, rolled) };
+    if (u <= 0 && m.rolling) {
+      // While the eight wave she goes from her place to the cart's handles.
+      const to = pusherAt(route.points, route.length, -1), k = Math.min(1, m.t / LEAVE_WAIT), s = town.start;
+      moveHer({ x: s.x + (to.x - s.x) * k, y: s.y + (to.y - s.y) * k }, k < 1 ? dt : 0);
+    } else if (u < 1) moveHer(pusherAt(route.points, (1 - eased) * route.length, -1), dt);
     if (m.t >= LEAVE_WAIT + LEAVE_TRAVEL + LEAVE_AFTER) { const done = m.done; mode = { kind: 'still' }; done(); }
   };
 

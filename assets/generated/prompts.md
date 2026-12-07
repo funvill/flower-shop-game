@@ -780,3 +780,101 @@ Delivered in `flower-shop-v8-holding-and-trees`:
 The thirty more kinds of flower (`<family>-planted.png`, `-cut.png`,
 `-plates.png` for garden, meadow, cottage, spring and late-summer) come
 from pack v4's `flower-expansion`.
+
+## Review of 0.4.0 (asked for; stood in for in code until made)
+
+Same style, palette and outline as `villagers.jpg` and the villager walk
+sheets: thick dark brown outlines, chunky pixels, strong colour. Pack v8
+did not match it, which is why 22 and 23 are here. Transparent PNG,
+nearest-neighbour.
+
+### 21. Tom playing the fiddle (`tom-fiddle.png`)
+
+Must show: Tom as in `public/art/villager-2.png`, fiddle under his chin,
+the bow across the strings, in four frames: the bow drawn one way, at the
+middle, the other way, at the middle (looped while the fiddle is heard).
+Row one healthy, row two worn (same frames). The same size and feet line
+as his standing picture, so the frames can be swapped in place.
+
+    agy.exe --print-timeout 280s -p "Use your image generation tool to
+    create exactly one image named tom-fiddle. Do not end your turn until
+    generation has finished. Do not run shell commands or create other
+    files; just reply with the path of the generated image. Image
+    description: A sprite sheet of one young man villager for a cozy
+    16-bit farming-sim video game, spiky black hair, red shirt, brown
+    trousers, playing a wooden fiddle held under his chin with a bow,
+    chibi proportions, facing the camera, full body. Four frames in a
+    row, the bow moving across the strings: bow pushed left, bow in the
+    middle, bow pulled right, bow in the middle. Second row the same four
+    frames with the same man looking tired and pale, his clothes patched.
+    Every frame the same size, feet on the same line, evenly spaced.
+    Transparent background, no ground, no shadows. Style: cozy 16-bit
+    farming-sim video game pixel art, SNES-era top-down RPG look, warm
+    pastel palette, thick dark brown pixel outlines, chunky crisp
+    hard-edged pixels, no anti-aliasing, no text, no watermark, no
+    border."
+
+### 22. Empty hands again, in the villagers' own style (`<name>-empty-hold.png`)
+
+Pack v8's pictures are softer and finer than the villagers' own (thin,
+light outlines, smooth shading), so at the cart a villager changes style
+the moment they hold out their hands. Remake each of the eight from its
+standing picture (`public/art/villager-<n>.png` and
+`villager-worn-<n>.png` as input images), same layout as pack v8 (two
+cupped hands before the chest, healthy then worn), so `GRIP` in
+`src/scenes/street.ts` still fits.
+
+    ... Image description: Edit the input image: the same villager, the
+    same pixel size, outline and colours, now holding both hands cupped
+    together in front of the chest, empty, as if about to be given a
+    flower. Nothing else changes. Transparent background. Style: as the
+    input image, thick dark brown outlines, chunky crisp pixels, no
+    anti-aliasing.
+
+### 23. The street's trees, in the street's style (`street-trees-leafy.png`, `street-trees-bare.png`)
+
+The same three trees as pack v8, painted with the same pixel size and
+outline as `street-treeless.png` around them (its cottages and hedges),
+in leaf and bare. Give `street-treeless.png` as the input image.
+
+### 24. Lucy's seeds, closed (`gift-seeds` in `gifts.jpg`)
+
+The twist of seeds is drawn open at the bottom with seeds spilling out,
+so it looks torn. Must show: a small brown paper twist of seeds, whole,
+tied at the top with string, a few seeds showing only at the top. Cut
+as the fourth gift of `gifts-2.png`, or saved over
+`public/art/gift-seeds.png`; and `lucy`'s gift-holding picture
+(`villager-hold-0-gift`) with the same closed twist in her hands.
+
+    ... Image description: A single small item sprite for a cozy 16-bit
+    farming-sim video game: a closed brown paper twist of flower seeds,
+    whole and unbroken, tied at the neck with string, the paper folded
+    and creased, a few seeds peeking out of the top only. Front view,
+    centred, drawn large and simple. Transparent background. Style: as
+    above.
+
+### 25. The seller walking (`seller-walk.png`)
+
+Her two walking pictures in each direction are almost the same, so she
+seems to slide (the game puts her standing picture between them for
+now). Must show: four rows (towards us, left, right, away), three figures
+a row (standing, left foot forward, right foot forward), like the
+villager walk sheets, as she is in `seller-set-front.png` (straw hat,
+yellow dress, apron, basket on her arm).
+
+## Review of 0.4.1: the pack in `assets/pack/`
+
+Items 21 to 25 above, and what two scene reviews of 0.4.1 found
+(`review/meadow-review.md`, `review/street-review.md`, git-ignored, made with the dev panel's capture),
+are asked for in `assets/pack/`: one folder per picture, with paste-ready prompts and the pictures to
+attach, in the owner's order of making. As each comes back, record here how it was made, as above.
+
+- 01 Tom playing his fiddle (`tom-fiddle.png`, 4 frames, healthy and worn)
+- 02 Mary on her bench, knitting and then empty-handed (`mary-knitting.png`)
+- 03 The meadow's trees and Sara's apple tree in the painted meadow's style (`meadow-tree-states.png`, `apple-tree-states.png`)
+- 04 The street's trees in the street's style, with a thinning stage (`street-trees-leafy/-thin/-bare.png`)
+- 05 The eight at the cart redrawn from their standing pictures (`<name>-empty-hold.png`, `<name>-holding.png`, `villagers-worn.png`)
+- 06 The seller's walk (`seller-walk.png`)
+- 07 Lucy's seeds, closed (`seeds-closed.png`)
+- 08 Eight holes (`holes.png`)
+- 09 More of the run-down town (`boarded-windows.png`, `boarded-doors.png`, `roof-more.png`, `weeds-more.png`, `litter.png`)

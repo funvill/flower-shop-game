@@ -1,0 +1,24 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-cottage-crop.png
+  2. 2-meadow.jpg
+  3. 4-roof-now.png
+------------------------------------------------------------------------
+
+Attached image 1 is a close-up of a cottage roof in our game. Attached image 3 shows the roof damage we
+use now.
+
+Draw a sprite sheet of four different patches of roof damage, two rows of two, each a patch of the
+same roof tiles as image 1 with some tiles slipped or missing and the bare wooden battens showing
+underneath: one small, one long and thin, one in a corner shape, one where a few loose tiles have slid
+down. No black holes, no gaping hole into the house.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art painted exactly like the attached background
+picture: soft painted shading, every edge a darker shade of its own colour rather than a black or dark
+brown outline, chunky crisp hard-edged pixels the same size as the background's, the same palette, no
+anti-aliasing, no gradients, no glow, no text, no watermark, no border. It must look painted into the
+background by the same hand, not stuck on top of it.

@@ -179,6 +179,8 @@ export const SCRIPT: DayScript[] = [
       B(5, 2, "We were married right here. Bring her flowers even when there's no reason."),
       B(6, 5, 'Fifty years, John. I only hope those two get half of that.'),
       B(3, null, "They're flying farther out today.", false, 'to nobody'),
+      B(1, 4, "Don't look yet. I'm painting the meadow before the light changes.", false, 'at her easel'),
+      B(4, 1, 'The children asked if they could watch you paint. I said only if they sit still.'),
     ],
     out: [0, 1, 2, 3, 4, 5, 6, 7],
   },
@@ -198,6 +200,11 @@ export const SCRIPT: DayScript[] = [
     ],
     bubbles: [
       B(0, null, 'Look! Look! It bloomed!', true, 'standing by her flower'),
+      B(2, 7, "I'll never play it the way Dad did.", false, 'fiddle under his arm'),
+      B(7, 2, "Then play it the way you do. I'll dance either way."),
+      B(1, 4, "Somebody bought a painting! But everything I look at is so pale now.", false, 'at her easel'),
+      B(4, 1, 'The children say the meadow looks like it is holding its breath.'),
+      B(3, null, "Half of them didn't come home last night.", false, 'by his hive, to nobody'),
     ],
     out: [0, 1, 2, 3, 4, 7],
   },
@@ -215,7 +222,11 @@ export const SCRIPT: DayScript[] = [
       W(3, "I'm sorry, Peter.", "That's all right. It's quiet at the hive today.",
         ['Will they come back?', "Bees go where the flowers are. I can't be angry at them for that."]),
     ],
-    bubbles: [],
+    bubbles: [
+      B(0, null, "Good morning, flower. Don't be lonely. I'll come and see you every day.", true, 'at her patch'),
+      B(4, null, 'I read the children my flower book yesterday. They asked where all the flowers went.', false, 'to nobody'),
+      B(3, null, 'I counted them home last night. Then I stopped counting.', false, 'by his hive, to nobody'),
+    ],
     out: [0, 4, 3],
   },
   // Day five

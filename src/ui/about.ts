@@ -1,6 +1,6 @@
 /**
  * The faint "i" in the stage's top right corner and the panel it opens:
- * the game's name, a short description, a switch for the sound, the version
+ * the game's name, a short description, a link to the project page, a switch for the sound, the version
  * and the credits.
  * Escape, the close button or a press on the dim backdrop closes it.
  */
@@ -42,6 +42,14 @@ export function mountAbout(onOpenChange: (open: boolean) => void): void {
     if (className) p.className = className;
     return p;
   };
+  const link = document.createElement('a');
+  link.className = 'about-link';
+  link.href = ABOUT.link.href;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = ABOUT.link.text;
+  const linkPara = document.createElement('p');
+  linkPara.append(link);
   const sound = document.createElement('button');
   sound.type = 'button';
   sound.className = 'about-sound';
@@ -53,7 +61,7 @@ export function mountAbout(onOpenChange: (open: boolean) => void): void {
   showSound(isMuted());
   onMuteChange(showSound);                           // the M key turns it too
   sound.addEventListener('click', () => setMuted(!isMuted()));
-  panel.append(close, title, ...ABOUT.body.map(t => para(t)), sound, para(VERSION, 'about-small about-version'),
+  panel.append(close, title, ...ABOUT.body.map(t => para(t)), linkPara, sound, para(VERSION, 'about-small about-version'),
     ...ABOUT.credits.map(t => para(t, 'about-small')));
   backdrop.append(panel);
   stage.append(button, backdrop);
@@ -69,7 +77,7 @@ export function mountAbout(onOpenChange: (open: boolean) => void): void {
     } else if (focusBefore instanceof HTMLElement && focusBefore !== button && focusBefore !== document.body && focusBefore.isConnected) {
       focusBefore.focus({ preventScroll: true });   // back to the welcome or next-town button
     } else {
-      close.blur(); sound.blur();                               // so Space and Enter go back to the game
+      close.blur(); sound.blur(); link.blur();                               // so Space and Enter go back to the game
     }
     onOpenChange(open);
   };
@@ -80,9 +88,10 @@ export function mountAbout(onOpenChange: (open: boolean) => void): void {
   addEventListener('keydown', e => {
     if (!open) return;
     if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
-    else if (e.key === 'Tab') {                      // only two controls: keep the focus between them
+    else if (e.key === 'Tab') {                      // keep the focus among the panel's three controls
       e.preventDefault();
-      (document.activeElement === close ? sound : close).focus({ preventScroll: true });
+      const order = [close, link, sound], at = order.indexOf(document.activeElement as HTMLButtonElement);
+      order[(at + (e.shiftKey ? order.length - 1 : 1)) % order.length].focus({ preventScroll: true });
     }
   });
 }

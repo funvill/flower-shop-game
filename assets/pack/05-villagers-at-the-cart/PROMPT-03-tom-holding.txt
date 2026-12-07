@@ -1,0 +1,25 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 5-tom.png
+  2. 6-tom-worn.png
+  3. 17-style-board.jpg
+------------------------------------------------------------------------
+
+Attached image 1 is Tom, a young man who plays the fiddle, from our game. Attached image 2 is the same person, worn and tired.
+Attached image 3 shows the art style.
+
+Draw a sprite sheet of FOUR figures in two rows of two, each standing facing us, holding something
+in both hands before the chest to give it away. Top row, the person in image 1: 1) holding his fiddle and bow;
+2) holding a sugar rose on a little plate. Bottom row, the same two, the person in image 2. Everything else exactly as in
+images 1 and 2: the same face, hair, clothes, colours, height, pixel size and thick dark brown
+outline. The things held are drawn in the same style. Feet on the same line.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG look, warm pastel
+palette, thick dark brown pixel outlines, chunky crisp hard-edged pixels, flat cel shading with two
+or three tones per colour, no anti-aliasing, no gradients, no glow, no text, no watermark, no border.
+Match the attached reference images exactly in pixel size, outline weight, shading and palette, so
+the new picture looks drawn by the same artist.

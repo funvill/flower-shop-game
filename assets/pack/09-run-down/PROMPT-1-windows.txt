@@ -1,0 +1,24 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-cottage-crop.png
+  2. 2-meadow.jpg
+  3. 3-decay-now.png
+------------------------------------------------------------------------
+
+Attached image 1 is a close-up of a cottage in our game. Attached image 3 shows the boarded window and
+door we use now (first two things).
+
+Draw a sprite sheet of six different neglected cottage windows, each the shape and size of the windows
+in image 1, two rows of three: 1) one plank nailed diagonally across; 2) two planks crossed; 3) wooden
+shutters closed and latched; 4) one shutter hanging loose from a hinge; 5) old sacking nailed over it;
+6) cracked glass with a faded curtain drawn behind. Just the window and its frame.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art painted exactly like the attached background
+picture: soft painted shading, every edge a darker shade of its own colour rather than a black or dark
+brown outline, chunky crisp hard-edged pixels the same size as the background's, the same palette, no
+anti-aliasing, no gradients, no glow, no text, no watermark, no border. It must look painted into the
+background by the same hand, not stuck on top of it.

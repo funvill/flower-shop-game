@@ -9,10 +9,10 @@ import { W, H, PATCH_RADIUS, LUCY_FLOWER, ARRIVAL_TRAVEL, ARRIVAL_PARKED, ARRIVA
 import type { GameState, Flower } from '../state/game';
 import { appleTreeStage, bloomed, frogOut, isRunDown, treeStage } from '../state/rules';
 import type { TownMap } from '../world/towns';
-import { cartRoad, cartRolling, besideCart } from '../world/farewell';
+import { cartRoad, cartRolling, pusherAt } from '../world/farewell';
 import { CART_W, SELLER_H } from '../world/placement';
 import { imageSize, type Art } from '../art/loader';
-import { decayId } from '../art/manifest';
+import { decayId, HOLES } from '../art/manifest';
 import { CART, SHELF, SHELF_FLOWER_H } from '../world/street';
 import { assetDef } from '../art/manifest';
 import { drawFaded, drawSpriteFaded, type Patch } from './fade';
@@ -30,12 +30,19 @@ export type Item = { y: number; draw: () => void };
 export const WALK_FPS = 7;
 // The eight walk on four beats: standing, a step, standing, the other step.
 const VILLAGER_WALK_FPS = 6, WALK_LOOP = [0, 1, 0, 2];
-const BOB = 5, SHADOW_RX = 26, SHADOW_RY = 8;
+const BOB = 3, SHADOW_RX = 26, SHADOW_RY = 8;
+const SELLER_WALK_FPS = 8, SELLER_STEPS = [0, null, 1, null];
 // The eight are drawn at her scale (250 high at the cart, SELLER_H here), so the child stays shorter; their treasured thing beside them.
-const PERSON_SCALE = SELLER_H / assetDef('seller-front').h, TREASURE_PX = 22, TREASURE_HEIGHT = 0.42;
+const PERSON_SCALE = SELLER_H / assetDef('seller-empty-front').h, TREASURE_PX = 22, TREASURE_HEIGHT = 0.42;
 const CART_SCALE = CART_W / assetDef('cart-open').w;   // the meadow's cart against the street's: its gifts are drawn the same, smaller
-// A hole of turned earth where a picked flower stood, drawn in code on the ground; it never fills in.
-const HOLE_RX = 15, HOLE_RY = 6, HOLE_CLODS = 5, HOLE = '#4a3a2c', CLOD = '#6e5944';
+// A hole of turned earth where a picked flower stood; it never fills in. One of the `hole-N` pictures once they are
+// made (assets/pack 09-holes); until then drawn in code, each a little different: its size, its tilt, the earth
+// thrown up round it, and now and then a broken stem or a dropped leaf.
+const HOLE_RX = 15, HOLE_RY = 6, HOLE_CLODS = 5;
+const HOLE: [number, number, number] = [74, 58, 44], CLOD: [number, number, number] = [110, 89, 68], STEM: [number, number, number] = [93, 122, 58], LEAF: [number, number, number] = [122, 154, 72];
+// A decay spot's picture is mirrored on every other spot, and run-down ground is a little bigger or smaller, so the same
+// weed is never twice the same.
+const GROUND_SIZES = [1, 0.85, 1.08, 0.92, 1.15, 0.8];
 
 export const scaledTo = (img: CanvasImageSource, h: number) => { const s = imageSize(img); return { w: s.w * h / s.h, h }; };
 
@@ -81,18 +88,31 @@ export function arrivalRoute(m: TownMap): { points: Point[]; length: number } {
   return route;
 }
 
+// Once the cart is parked she lets go of its handles and walks round in front of it to her place beside it, this far
+// below its base as she passes, and there before it has finished opening.
+const ROUND_FRONT = 30, ROUND_SPARE = 0.3;
+
 /**
- * Where the cart (and which picture of it) and she are `t` seconds into the arrival in town `m`: it travels in,
- * parks, and unfolds its awning; then she steps away from beside it (ARRIVAL_ in config).
+ * Where the cart (and which picture of it) and she are `t` seconds into the arrival in town `m`: she pushes it in, it
+ * parks and unfolds its awning while she walks round to its side (ARRIVAL_ in config). `moving`: she is walking.
  */
-export function arrivalPose(m: TownMap, t: number): { cart: Point & { id: string }; her: Point; rolling: boolean } {
-  if (t >= ARRIVAL_TOTAL) return { cart: { ...m.cartSpot, id: 'cart-open' }, her: { ...m.start }, rolling: false };
-  const route = arrivalRoute(m), beside = besideCart(m);
-  const u = Math.min(1, t / ARRIVAL_TRAVEL), eased = 1 - Math.pow(1 - u, 1.8);
-  const { at, dx, dy } = along(route.points, eased * route.length);
-  const id = u < 1 ? cartRolling(dx, dy, beside.dx, eased * route.length) : t < ARRIVAL_PARKED ? 'cart-travel' : t < ARRIVAL_UNFOLD ? 'cart-closed' : 'cart-open';
-  return { cart: { x: at.x, y: at.y, id }, her: { x: at.x + beside.dx, y: at.y + beside.dy }, rolling: u < 1 };
+export function arrivalPose(m: TownMap, t: number): { cart: Point & { id: string }; her: Point; moving: boolean } {
+  if (t >= ARRIVAL_TOTAL) return { cart: { ...m.cartSpot, id: 'cart-open' }, her: { ...m.start }, moving: false };
+  const route = arrivalRoute(m);
+  const u = Math.min(1, t / ARRIVAL_TRAVEL), eased = 1 - Math.pow(1 - u, 1.8), s = eased * route.length;
+  const { at, dx, dy } = along(route.points, s);
+  const id = u < 1 ? cartRolling(dx, dy, s) : t < ARRIVAL_PARKED ? 'cart-travel' : t < ARRIVAL_UNFOLD ? 'cart-closed' : 'cart-open';
+  const cart = { x: at.x, y: at.y, id };
+  if (u < 1) return { cart, her: pusherAt(route.points, s, 1), moving: true };
+  // Round the front of the cart: from the handles, below its middle, to the start.
+  const from = pusherAt(route.points, route.length, 1), via = { x: m.cartSpot.x, y: m.cartSpot.y + ROUND_FRONT }, to = m.start;
+  const k = Math.min(1, (t - ARRIVAL_TRAVEL) / (ARRIVAL_TOTAL - ARRIVAL_TRAVEL - ROUND_SPARE));
+  const first = Math.hypot(via.x - from.x, via.y - from.y), d = k * (first + Math.hypot(to.x - via.x, to.y - via.y));
+  const her = d <= first ? lerp(from, via, first ? d / first : 1) : lerp(via, to, (d - first) / (Math.hypot(to.x - via.x, to.y - via.y) || 1));
+  return { cart, her, moving: k < 1 };
 }
+
+const lerp = (a: Point, b: Point, k: number): Point => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
 
 /** The grey round every picked flower, as the fade draws it: each at `strength(f)`, 0 to 1, full unless told otherwise. */
 export function patchesOf(flowers: Flower[], strength: (f: Flower) => number = () => 1): Patch[] {
@@ -113,7 +133,15 @@ const patchStage = (s: GameState) => {
 
 // Sara's apple tree. The painted one is laid over with the ground just below it (a cottage's shadow carried up with it), and
 // the day's picture of the tree stands there, its foot this far under the old crown's middle, on a shadow of its own.
-const TREE_FOOT = 104, TREE_SHADOW_RX = 50, TREE_SHADOW_RY = 13, TREE_SHADOW = 'rgba(20, 70, 30, 0.35)';
+const TREE_FOOT = 104, TREE_SHADOW_RX = 50, TREE_SHADOW_RY = 13;
+/** A colour `fade` of the way to its own grey, as the ground goes grey (the tree shadows, the holes). */
+function greyed([r, g, b]: [number, number, number], fade: number): [number, number, number] {
+  const y = 0.3 * r + 0.59 * g + 0.11 * b, k = Math.min(1, Math.max(0, fade));
+  return [Math.round(r + (y - r) * k), Math.round(g + (y - g) * k), Math.round(b + (y - b) * k)];
+}
+const rgb = (c: [number, number, number], a = 1) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
+/** A tree's shadow: green on green grass, grey on grey. */
+const treeShadow = (fade: number) => rgb(greyed([20, 70, 30], fade), 0.35);
 
 function drawAppleTree(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, art: Art, m: TownMap, day: number, fade: number): void {
   const [x0, y0, x1, y1] = m.treeCover, [lx0, ly0, lx1, ly1] = m.treeLight, w = x1 - x0;
@@ -121,7 +149,7 @@ function drawAppleTree(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement,
   const open = lx0 === x0 ? x1 - 3 : x0 + 2;                       // plain grass, on the side away from the shadow
   ctx.drawImage(canvas, open, y1 + 2, 1, 1, lx0, ly0, lx1 - lx0, ly1 - ly0);
   const id = `tree-apple-${appleTreeStage(day)}`, { w: tw, h: th } = assetDef(id), x = m.appleTree.x, y = m.appleTree.y + TREE_FOOT;
-  ctx.fillStyle = TREE_SHADOW;
+  ctx.fillStyle = treeShadow(fade);
   ctx.beginPath(); ctx.ellipse(x, y - 4, TREE_SHADOW_RX, TREE_SHADOW_RY, 0, 0, Math.PI * 2); ctx.fill();
   drawSpriteFaded(ctx, art.get(id), art.faded(id), fade, x - tw / 2, y - th, tw, th);
 }
@@ -137,7 +165,7 @@ function drawBareTrees(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, stag
   const id = `tree-meadow-${stage}`, k = MEADOW_TREE_H / imageSize(art.get('tree-meadow-0')).h, size = imageSize(art.get(id));
   const w = size.w * k, h = size.h * k;
   for (const t of m.trees) {
-    ctx.fillStyle = TREE_SHADOW;
+    ctx.fillStyle = treeShadow(fadeAt(t.foot.x, t.foot.y));
     ctx.beginPath(); ctx.ellipse(t.foot.x, t.foot.y - 4, TREE_SHADOW_RX, TREE_SHADOW_RY, 0, 0, Math.PI * 2); ctx.fill();
     drawSpriteFaded(ctx, art.get(id), art.faded(id), fadeAt(t.foot.x, t.foot.y), t.foot.x - w / 2, t.foot.y - h, w, h);
   }
@@ -155,15 +183,35 @@ function coverFence(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, sp
   ctx.drawImage(canvas, x, y - h, w, h, x, y, w, h);
 }
 
-function drawHole(ctx: CanvasRenderingContext2D, f: Flower): void {
+/** The hole a picked flower left, `fade` of the way grey with the ground round it. */
+function drawHole(ctx: CanvasRenderingContext2D, art: Art, f: Flower, fade: number): void {
   const random = rng(f.id + 1), cy = f.y - 2;
+  const made = Array.from({ length: HOLES }, (_, i) => `hole-${i}`).filter(id => !art.isPlaceholder(id));
+  if (made.length) {
+    const id = made[(f.id * 7 + f.type) % made.length], img = art.get(id), s = imageSize(img), k = (2 * HOLE_RX * (0.85 + random() * 0.3)) / s.w;
+    ctx.save();
+    if (f.id % 2) { ctx.translate(2 * f.x, 0); ctx.scale(-1, 1); }
+    drawSpriteFaded(ctx, img, art.faded(id), fade, f.x - (s.w * k) / 2, cy - (s.h * k) / 2, s.w * k, s.h * k);
+    ctx.restore();
+    return;
+  }
+  const rx = HOLE_RX * (0.75 + random() * 0.5), ry = HOLE_RY * (0.8 + random() * 0.4), tilt = (random() - 0.5) * 0.5;
   ctx.save();
-  ctx.fillStyle = HOLE;
-  ctx.beginPath(); ctx.ellipse(f.x, cy, HOLE_RX, HOLE_RY, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = CLOD;
-  for (let i = 0; i < HOLE_CLODS; i++) {
-    const a = random() * Math.PI * 2, r = 0.55 + random() * 0.5;   // turned earth heaped round the rim
-    ctx.beginPath(); ctx.ellipse(f.x + Math.cos(a) * HOLE_RX * r, cy + Math.sin(a) * HOLE_RY * r, 2.5 + random() * 2, 1.5 + random(), 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = rgb(greyed(HOLE, fade));
+  ctx.beginPath(); ctx.ellipse(f.x, cy, rx, ry, tilt, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = rgb(greyed(CLOD, fade));
+  const clods = HOLE_CLODS - 2 + Math.floor(random() * 5), side = random() < 0.5 ? -1 : 1;   // heaped more on one side
+  for (let i = 0; i < clods; i++) {
+    const a = random() * Math.PI * 2, r = 0.55 + random() * 0.6, heap = Math.cos(a) * side > 0 ? 1.3 : 0.8;
+    ctx.beginPath(); ctx.ellipse(f.x + Math.cos(a) * rx * r * heap, cy + Math.sin(a) * ry * r, (2 + random() * 2.5) * heap, 1.3 + random(), 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const left = random();
+  if (left < 0.3) {                                   // the broken stem, snapped off at the ground
+    ctx.strokeStyle = rgb(greyed(STEM, fade)); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(f.x + rx * 0.2, cy); ctx.lineTo(f.x + rx * 0.2 + 3, cy - 6); ctx.lineTo(f.x + rx * 0.2 + 7, cy - 7); ctx.stroke();
+  } else if (left < 0.55) {                           // a leaf it dropped
+    ctx.fillStyle = rgb(greyed(LEAF, fade));
+    ctx.beginPath(); ctx.ellipse(f.x - side * (rx + 4), cy + 2, 4, 1.8, side * 0.5, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }
@@ -193,19 +241,27 @@ export function createGround(art: Art): {
       drawAppleTree(gctx, canvas, art, m, s.day, groundFadeAt(m.appleTree.x, m.appleTree.y, amount, ps));
       if (treeStage(s.day) > 0) drawBareTrees(gctx, art, m, treeStage(s.day), (x, y) => groundFadeAt(x, y, amount, ps));
       bare.set(canvas, { apple: appleTreeStage(s.day) > 0, other: treeStage(s.day) > 0 });
-      m.decaySpots.forEach((spot, n) => {
+      const nth = kindCounter();
+      m.decaySpots.forEach(spot => {
+        const k = nth(spot.kind);                                  // counted whether shown or not, so a spot keeps its picture
         if (spot.kind === 'fence' || !isRunDown({ x: spot.ax, y: spot.ay }, s)) return;   // the old fence is only ever covered
-        drawDecay(gctx, art, spot, n, groundFadeAt(spot.x, spot.y, amount, ps));
+        drawDecay(gctx, art, spot, k, groundFadeAt(spot.x, spot.y, amount, ps), s.town);
       });
       const patch = m.owned.find(o => o.kind === 'patch');
       if (patch) drawProp(gctx, art, `prop-patch-${patchStage(s)}`, patch.x, patch.y + 6, amount, ps);
       // An emptied window box shows no hole: its flower is the one standing on the box's point.
       const box = m.owned.find(o => o.kind === 'box');
       const inBox = (f: Flower) => !!box && f.x === box.x && f.y === box.y;
-      for (const f of s.flowers) if (f.pickedDay !== null && !inBox(f)) drawHole(gctx, f);
+      for (const f of s.flowers) if (f.pickedDay !== null && !inBox(f)) drawHole(gctx, art, f, groundFadeAt(f.x, f.y, amount, ps));
     },
     reset() { key = ''; },
   };
+}
+
+/** Counts decay spots kind by kind: the first window is 0, the next 1, and so on. */
+export function kindCounter(): (kind: string) => number {
+  const seen = new Map<string, number>();
+  return kind => { const k = seen.get(kind) ?? 0; seen.set(kind, k + 1); return k; };
 }
 
 /** Where the grave stone's base is from its flower's foot: up and to the left, so the flower stands before it without hiding it. */
@@ -221,7 +277,7 @@ export function townLife(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, s:
 }
 
 /** The grave stone stands behind its flower, and so does the window box, so its flower's stem shows in front of the box as if planted in it; both stay, empty, once it is picked. And Peter's hive, Rose's easel (`easelBlank`: she has given her paints away) and Mary's bench. */
-export function ownedProps(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, amount: number, ps: Patch[], easelBlank = false): Item[] {
+export function ownedProps(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, amount: number, ps: Patch[], easelBlank = false, benchTaken = false): Item[] {
   const items: Item[] = [];
   for (const o of m.owned) {
     if (o.kind === 'grave') items.push({ y: o.y + GRAVE_STONE.dy, draw: () => drawProp(ctx, art, 'prop-grave', o.x + GRAVE_STONE.dx, o.y + GRAVE_STONE.dy, amount, ps) });
@@ -229,7 +285,7 @@ export function ownedProps(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, 
   }
   for (const h of [m.hive, ...m.hives]) items.push({ y: h.y, draw: () => drawProp(ctx, art, 'prop-hive', h.x, h.y, amount, ps) });
   items.push({ y: m.easel.y, draw: () => drawProp(ctx, art, easelBlank ? 'prop-easel-blank' : 'prop-easel', m.easel.x, m.easel.y, amount, ps) });
-  items.push({ y: m.bench.y, draw: () => drawProp(ctx, art, 'prop-bench', m.bench.x, m.bench.y, amount, ps) });
+  if (!benchTaken) items.push({ y: m.bench.y, draw: () => drawProp(ctx, art, 'prop-bench', m.bench.x, m.bench.y, amount, ps) });   // taken: Mary's knitting picture has it
   return items;
 }
 
@@ -237,14 +293,18 @@ export function ownedProps(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, 
  * The wear on one decay spot, the `n`th in its list, faded by `fade`. A boarded window, a murky pond and the like fill
  * their spot; a roof hole, a path crack and the other weeds and ruined things keep their own shape inside the spot.
  */
-export function drawDecay(ctx: CanvasRenderingContext2D, art: Art, spot: { kind: string; x: number; y: number; w: number; h: number }, n: number, fade: number): void {
-  const id = decayId(spot.kind, n), img = art.get(id);
+export function drawDecay(ctx: CanvasRenderingContext2D, art: Art, spot: { kind: string; x: number; y: number; w: number; h: number }, n: number, fade: number, town = 0): void {
+  const id = decayId(spot.kind, n, x => !art.isPlaceholder(x), town), img = art.get(id);
   let { w, h } = spot;
   if (id !== `decay-${spot.kind}` && !art.isPlaceholder(id)) {
-    const s = imageSize(img), k = Math.min(spot.w / s.w, spot.h / s.h);
+    const s = imageSize(img), k = Math.min(spot.w / s.w, spot.h / s.h) * (spot.kind === 'grass' ? GROUND_SIZES[n % GROUND_SIZES.length] : 1);
     w = s.w * k; h = s.h * k;
   }
+  const mirror = n % 2 === 1 && spot.kind !== 'pond' && spot.kind !== 'door';   // a door keeps its hinge side
+  ctx.save();
+  if (mirror) { ctx.translate(2 * spot.x, 0); ctx.scale(-1, 1); }
   drawSpriteFaded(ctx, img, art.faded(id), fade, spot.x - w / 2, spot.y - h / 2, w, h);
+  ctx.restore();
 }
 
 /** Redraws, from the ground canvas, whatever stands in front of someone whose sprite is `r` and whose feet are at `feetY`. */
@@ -264,10 +324,11 @@ export function drawOccludersOver(ctx: CanvasRenderingContext2D, ground: HTMLCan
 
 /** Her at `pos` facing `dir`, walking (for `walking` seconds) or standing empty-handed; then whatever she is behind over her. */
 export function drawSeller(ctx: CanvasRenderingContext2D, art: Art, ground: HTMLCanvasElement, m: TownMap, pos: Point, dir: Dir, moving: boolean, walking: number): void {
-  const frame = Math.floor(walking * WALK_FPS) % 2;
-  const id = moving ? `seller-walk-${dir}-${frame}` : `seller-empty-${dir}`;
+  // Her two strides with her standing picture between them, as the eight walk (WALK_LOOP): a step, feet together, the other step.
+  const step = SELLER_STEPS[Math.floor(walking * SELLER_WALK_FPS) % SELLER_STEPS.length];
+  const id = moving && step !== null ? `seller-walk-${dir}-${step}` : `seller-empty-${dir}`;
   const img = art.get(id), { w, h } = scaledTo(img, SELLER_H);
-  const bob = moving ? frame * BOB : 0;
+  const bob = moving && step !== null ? BOB : 0;
   const r = { x: Math.round(pos.x - w / 2), y: Math.round(pos.y - h + 4 - bob), w: Math.round(w), h };
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
   ctx.beginPath(); ctx.ellipse(pos.x, pos.y, SHADOW_RX, SHADOW_RY, 0, 0, Math.PI * 2); ctx.fill();
@@ -321,7 +382,7 @@ export interface Figure { person: PersonId; x: number; y: number; flip: boolean;
  */
 export function drawPerson(
   ctx: CanvasRenderingContext2D, art: Art, ground: HTMLCanvasElement, m: TownMap, p: Figure,
-  look: { worn: boolean; amount: number; bob: number; lean?: number; treasure?: string | null; walk?: { dir: Dir; seconds: number }; pose?: string; poseStand?: string },
+  look: { worn: boolean; amount: number; bob: number; lean?: number; treasure?: string | null; walk?: { dir: Dir; seconds: number }; pose?: string; poseStand?: string; poseH?: number },
 ): void {
   const stride = look.walk ? walkFrame(art, p.person, look.worn, look.walk.dir, look.walk.seconds, personSize(p.person).h) : null;
   // `pose`: another picture of them (a wave), drawn at their height, if it has been made.
@@ -329,7 +390,8 @@ export function drawPerson(
   const id = stride ? stride.id : pose ?? (look.worn ? `villager-worn-${p.person}` : `villager-${p.person}`);
   // A pose is scaled as its own standing frame (`poseStand`) would be to their height, so a raised hand does not shrink them.
   const stood = personSize(p.person), posed = pose ? imageSize(art.get(pose)) : null;
-  const k = posed ? stood.h / imageSize(art.get(look.poseStand && !art.isPlaceholder(look.poseStand) ? look.poseStand : pose!)).h : 1;
+  // `poseH`: a pose drawn at a height of its own (Mary seated on her bench) instead.
+  const k = posed ? (look.poseH ?? stood.h) / imageSize(art.get(look.poseStand && !art.isPlaceholder(look.poseStand) ? look.poseStand : pose!)).h : 1;
   const { w, h } = stride ?? (posed ? { w: Math.round(posed.w * k), h: Math.round(posed.h * k) } : stood), bob = stride ? 0 : look.bob;
   const r = { x: Math.round(p.x - w / 2), y: Math.round(p.y - h + 4 - bob), w, h };
   ctx.save();

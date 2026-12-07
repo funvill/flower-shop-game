@@ -1,0 +1,19 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-street-crop.png
+  2. (the street-trees-leafy.png you accepted)
+------------------------------------------------------------------------
+
+Attached image 2 is a sheet of three trees for our game. Redraw the SAME sheet exactly, the same three
+trees in the same places and the same size and style, but thinning in autumn: about half of each
+tree's leaves gone and the rest turning brown and yellow, branches showing through. Change nothing else.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art painted exactly like the attached background
+picture: soft painted shading, every edge a darker shade of its own colour rather than a black or dark
+brown outline, chunky crisp hard-edged pixels the same size as the background's, the same palette, no
+anti-aliasing, no gradients, no glow, no text, no watermark, no border. It must look painted into the
+background by the same hand, not stuck on top of it.

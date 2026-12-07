@@ -3,8 +3,9 @@
 // public/available.json: every art id and audio file the game can ask for.
 // A port of sprites() in the throwaway prototype (spike/index.html, deleted;
 // it is in git history), with three fixes noted below.
-// Run with `npm run cut`. A sheet not made yet is skipped.
+// Run with `npm run cut` (through vite-node, so it can read the TypeScript manifest). A sheet not made yet is skipped.
 import sharp from 'sharp';
+import { ASSETS } from '../src/art/manifest.ts';
 import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, parse } from 'node:path';
@@ -28,7 +29,6 @@ const range = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}${i}`
 const BACKGROUNDS = [
   ['meadow', 'meadow'],
   ['meadow-repainted', 'meadow'],
-  ['stall', 'stall'],
   ['street', 'street', { zoom: 1.045, left: 4, top: 0 }],
   ['street-treeless', 'street', { zoom: 1.043, left: 2, top: 0 }],   // the same street without its trees, which stand over it as sprites
   ['meadow-c', 'meadow-c'],
@@ -41,6 +41,27 @@ const ALPHA_CUT = 128;
 const PNG = { palette: true, colours: 256, effort: 8 };
 /** A plate is saved no taller than this (the book shows it far smaller). */
 const PLATE_MAX_H = 446;
+/**
+ * The canvas is always 1376x768, so a sprite's pixels beyond its drawn size never reach the screen: a sheet's sprites
+ * are saved at most FIT times the height the manifest draws them at (the frog came out 903 high for a 28 high spot).
+ * All the sprites from one sheet share one factor, so pictures sized against each other (a set of frames, a tree and
+ * its bare twin) keep their proportions. Pictures shown in the page rather than the canvas keep every pixel: the
+ * dialogue box's faces, the seller's faces there, and the gifts, which are also held up four times their size. And
+ * the street's trees, whose thinning and bare pictures (other sheets) are sized against the tree in leaf.
+ */
+const FIT = 2;
+const DRAWN_H = new Map(ASSETS.map(a => [a.id, a.h]));
+const FULL_SIZE = /^(gift-|plate-|street-tree-|villager-(worn-)?\d+$|seller-(empty|concerned)-front$)/;
+/** The one factor (at most 1) for a sheet's cut sprites. */
+function fitScale(ids, parts) {
+  let k = 1;
+  for (let i = 0; i < ids.length; i++) {
+    if (ids[i] === null) continue;
+    if (FULL_SIZE.test(ids[i]) || !DRAWN_H.has(ids[i])) return 1;
+    k = Math.min(k, (FIT * DRAWN_H.get(ids[i])) / parts[i].height);
+  }
+  return k;
+}
 
 /**
  * Sprite sheets: source name -> the ids it yields, left to right. A sheet on
@@ -56,7 +77,6 @@ const family = (prefix, k) => Array.from({ length: 6 }, (_, i) => `${prefix}${7 
 const SHEETS = [
   ['villagers', range('villager-', 8)],
   ['villagers-healthy', range('villager-', 8)],   // the crisp row, over the first
-  ['player', ['seller-front', 'seller-back', 'seller-left', 'seller-right']],
   ['flowers', range('flower-', 6)],
   ['flowers-six', range('flower-', 6)],          // the crisp six, over the first
   ['sunflower', ['flower-6']],
@@ -68,11 +88,21 @@ const SHEETS = [
   ]),
   ['street-trees-leafy', ['street-tree-0', 'street-tree-1', 'street-tree-2']],
   ['street-trees-bare', ['street-tree-bare-0', 'street-tree-bare-1', 'street-tree-bare-2']],
+  ['street-trees-thin', ['street-tree-thin-0', 'street-tree-thin-1', 'street-tree-thin-2']],
   ['meadow-tree-states', ['tree-meadow-0', 'tree-meadow-1', 'tree-meadow-2']],
   ['cart-travel-four-directions', ['down', 'left', 'right', 'up'].flatMap(d => [0, 1].map(f => `cart-roll-${d}-${f}`)), { rows: 4 }],
   ['decay', ['decay-window', 'decay-door', 'decay-roof', 'decay-pond', 'decay-path', 'decay-grass']],
   // Damage that suits any roof and any stretch of path: holes and cracks alone, six of each, three to a row.
-  ['roof-damage', range('decay-roof-', 6), { rows: 2 }],
+  ['roof-damage', [null, null, 'decay-roof-2', null, null, 'decay-roof-5'], { rows: 2 }],   // only the two that read as slipped tiles
+  // assets/pack (Review of 0.4.1): more of the run-down town, the holes, Tom fiddling, Mary knitting.
+  ['boarded-windows', range('decay-window-', 7).slice(1), { rows: 2 }],
+  ['boarded-doors', range('decay-door-', 4).slice(1)],
+  ['roof-more', range('decay-roof-', 10).slice(6), { rows: 2 }],
+  ['weeds-more', range('decay-grass-', 13).slice(7), { rows: 2 }],
+  ['litter', range('decay-litter-', 8), { rows: 2 }],
+  ['holes', range('hole-', 8), { rows: 2 }],
+  ['tom-fiddle', [...range('villager-fiddle-2-', 4), ...range('villager-worn-fiddle-2-', 4)], { rows: 2 }],
+  ['mary-knitting', [...range('villager-knit-6-', 2), null, ...range('villager-worn-knit-6-', 2), 'villager-worn-sit-6'], { rows: 2 }],
   ['path-cracks', range('decay-path-', 6), { rows: 2 }],
   ['frog-lily-pad', ['frog']],
   ['apple-tree-states', ['tree-apple-0', 'tree-apple-1', 'tree-apple-2']],   // in leaf and fruit, bare with three apples, dead
@@ -106,6 +136,11 @@ const SHEETS = [
   ['treasures-2', ['book', 'watch', 'booties', 'ribbon'].map(g => `gift-${g}`)],
   ['gifts-1', ['invitation', 'sugar-rose', 'apple', 'mittens'].map(g => `gift-${g}`)],
   ['gifts-2', ['painting', 'paper-flower', 'candle', 'seeds'].map(g => `gift-${g}`)],
+  // Lucy's seeds again, closed (assets/pack 06): over the torn twist in gifts-2.
+  ['seeds-closed', ['gift-seeds']],
+  // The seller's walk (assets/pack 05): standing, left foot, right foot, a row a direction; over the two near-alike
+  // steps in seller-set-*. Her standing picture stays the one from her set.
+  ['seller-walk', ['front', 'left', 'right', 'back'].flatMap(d => [null, `seller-walk-${d}-0`, `seller-walk-${d}-1`]), { rows: 4, head: true }],
   ['props', ['prop-grave', 'prop-box', 'prop-patch-0', 'prop-patch-1', 'prop-hive']],
   // Each villager's walk sheet: four rows (towards us, left, right, away), three figures a row (standing, and a step
   // on each foot). `rows` splits the sheet into that many bands first; each band is then cut like any one-row sheet.
@@ -354,6 +389,16 @@ function waveRow(data, width, height) {
   return frames.map(f => ({ data: f, width: w, height: h }));
 }
 
+/** Writes a picture, trying again a few times: on Windows a file the dev server is reading cannot be written for a moment. */
+async function save(img, file) {
+  for (let tries = 1; ; tries++) {
+    try { return await img.toFile(file); } catch (e) {
+      if (tries >= 5) throw e;
+      await new Promise(r => setTimeout(r, 300 * tries));
+    }
+  }
+}
+
 await mkdir(ART, { recursive: true });
 
 for (const [file, id, fit] of BACKGROUNDS) {
@@ -361,10 +406,10 @@ for (const [file, id, fit] of BACKGROUNDS) {
   if (!src) { console.log(`skip ${file}: not made yet`); continue; }
   const { width, height, format } = await sharp(src).metadata();
   if (fit) {
-    await sharp(src).resize(Math.round(BG_W * fit.zoom), Math.round(BG_H * fit.zoom), { fit: 'cover' })
-      .extract({ left: fit.left, top: fit.top, width: BG_W, height: BG_H }).jpeg({ quality: 92 }).toFile(join(ART, `${id}.jpg`));
+    await save(sharp(src).resize(Math.round(BG_W * fit.zoom), Math.round(BG_H * fit.zoom), { fit: 'cover' })
+      .extract({ left: fit.left, top: fit.top, width: BG_W, height: BG_H }).jpeg({ quality: 92 }), join(ART, `${id}.jpg`));
   } else if (width === BG_W && height === BG_H && format === 'jpeg') await copyFile(src, join(ART, `${id}.jpg`));
-  else await sharp(src).resize(BG_W, BG_H, { fit: 'cover' }).jpeg({ quality: 92 }).toFile(join(ART, `${id}.jpg`));
+  else await save(sharp(src).resize(BG_W, BG_H, { fit: 'cover' }).jpeg({ quality: 92 }), join(ART, `${id}.jpg`));
   console.log(`${file} -> ${id}.jpg`);
 }
 
@@ -379,7 +424,7 @@ for (const [file, ids, options] of SHEETS) {
     for (let i = 0; i < ids.length; i++) {
       let cell = sharp(src).extract(cells[i]);
       if (options.paper) cell = sharp(await onPaper(await cell.png().toBuffer()));
-      await cell.resize({ height: PLATE_MAX_H, withoutEnlargement: true }).png(PNG).toFile(join(ART, `${ids[i]}.png`));
+      await save(cell.resize({ height: PLATE_MAX_H, withoutEnlargement: true }).png(PNG), join(ART, `${ids[i]}.png`));
     }
     console.log(`${file} -> ${ids.map((id, i) => `${id} ${cells[i].width}x${cells[i].height}`).join(', ')}`);
     continue;
@@ -394,10 +439,16 @@ for (const [file, ids, options] of SHEETS) {
     const band = r => Buffer.from(data.subarray(edges[r] * info.width * 4, edges[r + 1] * info.width * 4));
     parts = edges.slice(0, -1).flatMap((y0, r) => (options.wave ? waveRow : cut)(band(r), info.width, edges[r + 1] - y0, per)).map(p => (options.head ? headCentred(p) : p));
   } else parts = cut(data, info.width, info.height, ids.length);
+  const k = fitScale(ids, parts);
   for (let i = 0; i < ids.length; i++) {
     const p = parts[i];
     if (ids[i] === null) continue;                    // a figure on the sheet the game does not use
-    await sharp(p.data, { raw: { width: p.width, height: p.height, channels: 4 } }).png(PNG).toFile(join(ART, `${ids[i]}.png`));
+    let img = sharp(p.data, { raw: { width: p.width, height: p.height, channels: 4 } });
+    if (k < 1) {
+      img = sharp(await img.resize(Math.max(1, Math.round(p.width * k)), Math.max(1, Math.round(p.height * k)), { kernel: 'lanczos3' }).png().toBuffer());
+      parts[i] = { ...p, width: Math.max(1, Math.round(p.width * k)), height: Math.max(1, Math.round(p.height * k)) };
+    }
+    await save(img.png(PNG), join(ART, `${ids[i]}.png`));
   }
   console.log(`${file} -> ${parts.map((p, i) => `${ids[i]} ${p.width}x${p.height}`).filter((_, i) => ids[i] !== null).join(', ')}`);
 }

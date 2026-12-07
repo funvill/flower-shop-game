@@ -1,4 +1,4 @@
-import { greyCores, standFor } from '../src/world/posts';
+import { apart, greyCores, standAll, standFor } from '../src/world/posts';
 import { townMap, TOWNS } from '../src/world/towns';
 import { placeFlowers } from '../src/world/placement';
 import { blocked } from '../src/world/movement';
@@ -8,8 +8,9 @@ import { CAST } from '../src/story/script';
 import { FLOWER_SEED, GREY_AVOID_RADIUS, STAND_SEARCH } from '../src/config';
 
 const DOOR_OF = { red: 0, blue: 1, yellow: 2 } as const;
-// The posts are placed by hand so that the pairs who talk on day one stand near enough to be seen talking.
-const TALK_PAIR_GAP = 90;
+// The posts are placed by hand so that the pairs who talk on day one stand near enough to be seen talking
+// (John and Mary the farthest apart, so they do not look like a couple).
+const TALK_PAIR_GAP = 160;
 
 for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   const m = townMap(t), flowers = placeFlowers(FLOWER_SEED + t, m);
@@ -79,4 +80,28 @@ test('the grey people keep out of: the solid core round every picked flower', ()
   ];
   expect(greyCores({ flowers } as never)).toEqual([{ x: 30, y: 40, r: GREY_AVOID_RADIUS }]);
   expect(GREY_AVOID_RADIUS).toBe(110);
+});
+
+describe('standing apart', () => {
+  test('someone whose spot another already stands on steps back from them', () => {
+    const m = townMap(0), p = m.posts[0];
+    const at = standFor(p, [], m, [{ x: p.x, y: p.y, atPost: false }]);
+    if (at) expect(apart(at, p)).toBe(true);
+  });
+
+  test('someone straight behind another, closer than a person is tall, is not apart', () => {
+    expect(apart({ x: 240, y: 225 }, { x: 245, y: 310 })).toBe(false);   // Lucy and Peter in town 2, as they were
+    expect(apart({ x: 100, y: 300 }, { x: 200, y: 300 })).toBe(true);
+  });
+
+  for (let t = 0; t < TOWNS; t++) test(`town ${t}: nobody who has stepped back stands on anyone else (200 seeded sets of picks)`, () => {
+    const m = townMap(t), flowers = placeFlowers(FLOWER_SEED + t, m), random = rng(2000 + t);
+    for (let k = 0; k < 200; k++) {
+      const picked = shuffle(flowers, random).slice(0, 1 + Math.floor(random() * 29)).map(f => ({ ...f, pickedDay: 1 }));
+      const stands = standAll(m.posts, greyCores({ flowers: picked } as never), m)
+        .map((a, i) => a && { ...a, atPost: a.x === m.posts[i].x && a.y === m.posts[i].y }).filter(a => a !== null);
+      for (let i = 0; i < stands.length; i++) for (let j = i + 1; j < stands.length; j++)
+        if (!(stands[i]!.atPost && stands[j]!.atPost)) expect(apart(stands[i]!, stands[j]!)).toBe(true);
+    }
+  });
 });

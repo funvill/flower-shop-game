@@ -34,7 +34,7 @@ const SPECS: Spec[] = [
   // Stage 1: weeds at the road edge, one boarded window.
   ['grass', 560, 332, 70, 50, 1],
   ['grass', 1290, 326, 70, 50, 1],
-  ['grass', 330, 598, 70, 50, 1],
+  ['grass', 1190, 612, 70, 50, 1],   // by the hedge behind the queue's tail, clear of the gift heap
   ['window', 660, 210, 50, 60, 1],
   // Stage 2: more windows, a door, long grass.
   ['window', 838, 210, 50, 60, 2],
@@ -42,7 +42,7 @@ const SPECS: Spec[] = [
   ['door', 745, 223, 96, 110, 2],
   ['grass', 960, 330, 70, 50, 2],
   ['grass', 90, 610, 70, 50, 2],
-  ['grass', 520, 616, 70, 50, 2],
+  ['grass', 1300, 618, 70, 50, 2],
   // Stage 3: every remaining window and door, the roofs.
   ['window', 1094, 212, 50, 60, 3],
   ['window', 1185, 88, 50, 60, 3],

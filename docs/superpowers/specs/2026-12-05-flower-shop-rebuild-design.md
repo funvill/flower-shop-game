@@ -1048,6 +1048,17 @@ None of the sound has been listened to by the agent, which cannot hear.
   the cart jolts, rocks and raises dust, and the eight no longer sway:
   they wait on waving pictures (`assets/generated/prompts.md`, 17).
 
+- **Review of 0.4.0:** she pushes the cart in and out from its handle end
+  (`pusherAt`) and walks round to its side once it stops; on the last
+  morning she looks one way and the other before the dark
+  (`LAST_MORNING_LOOKS`); her walk steps (her standing picture between
+  her two strides). Anne's book is not shown in the meadow. Mary and
+  her bench stand well apart from John. The meadow cat keeps out of the
+  grey as the bees and butterflies do. Whoever has given their treasured
+  thing away looks worn from the next day. Everyone out in the meadow has
+  a line, on days two to four. Still to make: `assets/generated/prompts.md`,
+  21 to 25.
+
 ### What this revision overrides
 
 - Revisions 5 and 9: the book's faded plates and its empty last spread.

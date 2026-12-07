@@ -81,8 +81,14 @@ function hueOf(id: string): number {
   return h;
 }
 
+/**
+ * What stands in for a picture not made yet, with no interim either: in development a labelled box the
+ * size the picture will be, so it can be seen what is missing; in the released game an empty one, so
+ * the player never sees a label or a box (the size is kept, so everything round it is placed the same).
+ */
 function placeholder(def: AssetDef): HTMLCanvasElement {
   const [c, g] = canvas(def.w, def.h);
+  if (!import.meta.env.DEV) return c;
   const hue = hueOf(def.id), border = 3, radius = Math.min(12, def.w / 4, def.h / 4);
   g.beginPath();
   if (typeof g.roundRect === 'function') g.roundRect(border / 2, border / 2, def.w - border, def.h - border, radius);
@@ -207,7 +213,9 @@ export async function loadArt(): Promise<Art> {
     else images.set(def.id, { img: flip(src.img), faded: flip(src.faded), placeholder: false });
   }
 
-  const entry = (id: string) => { assetDef(id); return images.get(id)!; };   // throws on an unknown id
+  // In development, every picture asked for is noted (`__artUsed`), so the dev capture can list the pictures never drawn.
+  const used = import.meta.env.DEV ? ((globalThis as { __artUsed?: Set<string> }).__artUsed = new Set<string>()) : null;
+  const entry = (id: string, draw = true) => { assetDef(id); if (draw) used?.add(id); return images.get(id)!; };   // throws on an unknown id
   const tints = new Map<string, HTMLCanvasElement>();
   const tint = (id: string, colour: string) => {
     const key = `${id}|${colour}`;
@@ -218,7 +226,7 @@ export async function loadArt(): Promise<Art> {
   return {
     get: id => entry(id).img,
     faded: id => entry(id).faded,
-    isPlaceholder: id => entry(id).placeholder,
+    isPlaceholder: id => entry(id, false).placeholder,
     mirrored: id => flip(entry(id).img),
     tinted: tint,
   };

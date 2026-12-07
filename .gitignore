@@ -7,3 +7,7 @@ release/
 /.playwright-mcp
 /.superpowers
 /flower-shop-asset-pack.zip
+
+# Dev review pictures (the dev panel's capture)
+/review/shots/
+/flower-shop-art-request-*.zip

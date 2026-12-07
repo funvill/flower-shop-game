@@ -15,6 +15,10 @@ export interface Scene {
 
 const MAX_DT = 0.1;
 
+let timeScale = 1;
+/** DEVELOPMENT ONLY (`?speed=N`): how many times as fast the scenes run. */
+export function setTimeScale(k: number): void { timeScale = k; }
+
 /** Runs `current()` every animation frame; calls its `enter()` whenever the scene changes. */
 export function startLoop(canvas: HTMLCanvasElement, current: () => Scene): void {
   canvas.width = W; canvas.height = H;
@@ -30,7 +34,7 @@ export function startLoop(canvas: HTMLCanvasElement, current: () => Scene): void
   let scene: Scene | null = null, last: number | null = null, reported = false;
   const frame = (now: number) => {
     requestAnimationFrame(frame);            // first, so one exception cannot stop the game
-    const dt = last === null ? 0 : Math.min(MAX_DT, Math.max(0, (now - last) / 1000));
+    const dt = (last === null ? 0 : Math.min(MAX_DT, Math.max(0, (now - last) / 1000))) * timeScale;
     last = now;
     try {
       const s = current();

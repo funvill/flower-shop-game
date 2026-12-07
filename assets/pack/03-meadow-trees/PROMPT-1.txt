@@ -1,0 +1,28 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-meadow-trees-crop.png
+  2. 2-meadow.jpg
+  3. 3-tree-now.png
+------------------------------------------------------------------------
+
+Attached image 1 is a close-up of trees painted in our game's meadow background. Attached image 2 is
+the whole meadow. Attached image 3 is the tree sprite we use now, which is in the WRONG style: use it
+only for the idea of the three stages.
+
+Draw a sprite sheet of ONE round leafy village tree, painted exactly like the trees in image 1 (the
+same soft painted shading, a darker green edge rather than a black outline, the same chunky pixel
+size, the same short brown trunk and green crown), seen from the same slightly-from-above angle. Show
+the SAME tree three times in one row, the same size: 1) in full summer leaf; 2) thinning, about half
+its leaves gone and the rest turning brown, branches showing through; 3) bare, only the trunk and the
+branches left, the bark a soft grey-brown (not pale, not bleached). The trunk and branches are the
+same in all three; only the leaves change.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art painted exactly like the attached background
+picture: soft painted shading, every edge a darker shade of its own colour rather than a black or dark
+brown outline, chunky crisp hard-edged pixels the same size as the background's, the same palette, no
+anti-aliasing, no gradients, no glow, no text, no watermark, no border. It must look painted into the
+background by the same hand, not stuck on top of it.

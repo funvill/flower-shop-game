@@ -10,7 +10,7 @@
  */
 import {
   W, H, DAYS, PER_DAY, QUEUE, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, KITE_SEED, LUCY_FLOWER,
-  ARRIVAL_TOTAL, PICK_FLIGHT_SECONDS, PICK_FLIGHT_ARC, RETURN_PAUSE, RETURN_GIVE_UP, LAST_MORNING_HOLD,
+  ARRIVAL_TOTAL, PICK_FLIGHT_SECONDS, PICK_FLIGHT_ARC, RETURN_PAUSE, RETURN_GIVE_UP, LAST_MORNING_HOLD, LAST_MORNING_LOOKS, FIDDLE_FPS, KNIT_FPS, KNIT_SCALE,
 } from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
 import { bloomed, canPick, catCount, colourLevel, isRunDown, isWorn, colourLeft, frogOut } from '../state/rules';
@@ -72,6 +72,12 @@ const PERSON_BOB = 3;
 const KITE_OWNER = CAST.find(c => c.treasure === 'kite')!.id;
 const JAR_OWNER = CAST.find(c => c.treasure === 'honey')!.id;
 const EASEL_OWNER = CAST.find(c => c.treasure === 'paintbox')!.id;
+const BOOK_OWNER = CAST.find(c => c.treasure === 'book')!.id;
+const FIDDLE_OWNER = CAST.find(c => c.treasure === 'fiddle')!.id;
+const KNITTER = CAST.find(c => c.treasure === 'booties')!.id;
+/** How near her bench Mary must stand to be sitting on it. */
+const ON_BENCH = 24;
+const SITTING = `villager-worn-sit-${KNITTER}`;
 const KITE_STRING = 'rgba(70, 55, 40, 0.75)';
 
 export function createMeadow(game: Game, events: { onReturned(): void }): Scene & {
@@ -127,7 +133,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     wildKey = key;
     const types = BUTTERFLY_TINTS.map((_, colour) => colour).filter(stays);
     butterflies = createButterflies(types.length, BUTTERFLY_SEED + day, BUTTERFLY_AREA, greyCircles, { types, left: stays });
-    ambient = createAmbient(AMBIENT_SEED + day + 10 * town, map(), catCount(day) > 0);   // the cat keeps the street's days
+    ambient = createAmbient(AMBIENT_SEED + day + 10 * town, map(), catCount(day) > 0, greyCircles);   // the cat keeps the street's days, and out of the grey
     people = createPeople(day, served, map(), PEOPLE_SEED + day);
     kite = createKite(KITE_SEED + day, kiteHand);
   };
@@ -256,9 +262,25 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   /** One of the eight, faded and worn as the villagers fade, with their treasured thing beside them in full colour; then whatever they are behind. */
   const drawPerson = (ctx: CanvasRenderingContext2D, p: Villager, i: number, t: number, amount: number) => {
     const bob = p.walking ? (Math.floor(t * WALK_FPS + i * 0.5) % 2) * PERSON_BOB : 0;
-    const inHand = (p.person === KITE_OWNER && kite.pose().aloft) || p.person === JAR_OWNER ? null : p.treasure;   // her kite is in the air, his jar by the hive
-    drawFigure(ctx, game.art, ground.canvas, map(), facingKite(p), { worn: isWorn(p.person, game.state.day), amount, bob, treasure: inHand, walk: p.walking ? { dir: p.dir, seconds: t + i * 0.5 } : undefined });
+    // Her kite is in the air, his jar by the hive; Anne's book is not shown in the meadow at all.
+    let inHand = (p.person === KITE_OWNER && kite.pose().aloft) || p.person === JAR_OWNER || p.person === BOOK_OWNER ? null : p.treasure;
+    const worn = isWorn(p.person, game.state.day), set = worn ? 'worn-' : '';
+    let figure = facingKite(p), pose: { pose: string; poseStand?: string; poseH?: number } | undefined;
+    // Tom plays his fiddle at his post while he has it; Mary knits on her bench. Each only once the pictures exist.
+    const fiddle = `villager-${set}fiddle-${FIDDLE_OWNER}-${Math.floor(t * FIDDLE_FPS) % 4}`;
+    if (p.person === FIDDLE_OWNER && p.treasure && !p.walking && !game.art.isPlaceholder(fiddle)) {
+      pose = { pose: fiddle, poseStand: `villager-${set}fiddle-${FIDDLE_OWNER}-0` }; inHand = null;
+    }
+    if (onBench(p)) {
+      const m = map();
+      pose = { pose: p.treasure ? `villager-${set}knit-${KNITTER}-${Math.floor(t * KNIT_FPS) % 2}` : SITTING, poseH: personSize(KNITTER).h * KNIT_SCALE };
+      figure = { ...figure, x: m.bench.x, y: m.bench.y, flip: false }; inHand = null;
+    }
+    drawFigure(ctx, game.art, ground.canvas, map(), figure, { worn, amount, bob, treasure: inHand, walk: p.walking ? { dir: p.dir, seconds: t + i * 0.5 } : undefined, ...pose });
   };
+  /** Mary at her post, on her bench: knitting while she has her booties, then sitting with empty hands; once those pictures are made. */
+  const onBench = (p: Villager) => p.person === KNITTER && !p.walking && !game.art.isPlaceholder(p.treasure ? `villager-knit-${KNITTER}-0` : SITTING)
+    && Math.hypot(p.x - map().bench.x, p.y - map().bench.y) < ON_BENCH;
 
   /** Lucy's kite in the air or on the grass, on its string from her hand. */
   const drawKite = (ctx: CanvasRenderingContext2D, folk: Villager[]) => {
@@ -377,7 +399,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     const pose = arrivalPose(map(), m.t), dx = pose.her.x - pos.x, dy = pose.her.y - pos.y;
     cart = pose.cart;
     pos.x = pose.her.x; pos.y = pose.her.y;
-    if (pose.rolling && dt > 0 && Math.hypot(dx, dy) > 0.01) { dir = facing(dx, dy, dir); moving = true; } else if (!pose.rolling) dir = 'front';
+    if (pose.moving && dt > 0 && Math.hypot(dx, dy) > 0.01) { dir = facing(dx, dy, dir); moving = true; } else if (!pose.moving) { dir = 'front'; moving = false; }
     if (m.t >= ARRIVAL_TOTAL) {
       mode = { kind: 'free' };
       m.done();
@@ -417,6 +439,8 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       else if (mode.kind === 'arrival') updateArrival(mode, dt);
       else if (mode.kind === 'hold') {
         mode.t += dt;
+        const t = mode.t;
+        dir = LAST_MORNING_LOOKS.filter(([at]) => t >= at).pop()?.[1] ?? 'front';   // looking both ways: there is nothing left
         if (mode.t >= LAST_MORNING_HOLD) { const done = mode.done; mode = { kind: 'free' }; done(); }
       }
       walking = moving ? walking + dt : 0;
@@ -441,10 +465,11 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
         if (f.pickedDay !== null || (f.id === LUCY_FLOWER && !bloomed(s.day))) continue;   // before it blooms, her patch shows only seeds
         items.push({ y: f.y, draw: () => drawFlower(ctx, f, t) });
       }
-      items.push(...ownedProps(ctx, game.art, map(), amount, ps, !hasTreasure(EASEL_OWNER, Math.min(s.day, DAYS), s.day > DAYS ? QUEUE : s.served)), ...townLife(ctx, game.art, map(), s, amount, ps, t));
+      const folk = people.list();
+      items.push(...ownedProps(ctx, game.art, map(), amount, ps, !hasTreasure(EASEL_OWNER, Math.min(s.day, DAYS), s.day > DAYS ? QUEUE : s.served), folk.some(onBench)), ...townLife(ctx, game.art, map(), s, amount, ps, t));
       items.push({ y: cart.y, draw: () => { drawCart(ctx); drawGathered(ctx, false); } });
       items.push({ y: pos.y, draw: () => drawSeller(ctx) });
-      const faded = amount * PEOPLE_FADE, folk = people.list();
+      const faded = amount * PEOPLE_FADE;
       folk.forEach((p, i) => items.push({ y: p.y, draw: () => drawPerson(ctx, p, i, t, faded) }));
       items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
       butterflies.draw(ctx, game.art);

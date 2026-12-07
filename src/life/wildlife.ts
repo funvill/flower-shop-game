@@ -7,7 +7,7 @@
  * meadow each butterfly is the colour of one kind of flower and leaves when
  * the last of that kind is picked.
  */
-import { W } from '../config';
+import { W, STREET_CAT_SCALE } from '../config';
 import { rng } from '../rng';
 import { assetDef, BUTTERFLY_COLOURS } from '../art/manifest';
 import type { Art } from '../art/loader';
@@ -209,7 +209,7 @@ const between = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Draws a cat sprite with its feet at (x, CAT_Y - lift). The art faces right; a placeholder is never flipped (no backwards label). */
 function drawCat(ctx: CanvasRenderingContext2D, art: Art, id: string, x: number, facing: Facing, lift = 0): void {
-  const { w, h } = assetDef(id);
+  const def = assetDef(id), w = def.w * STREET_CAT_SCALE, h = def.h * STREET_CAT_SCALE;
   const img = facing < 0 && !art.isPlaceholder(id) ? art.mirrored(id) : art.get(id);
   ctx.drawImage(img, x - w / 2, CAT_Y - h - lift, w, h);
 }

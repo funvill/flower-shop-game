@@ -1,0 +1,27 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-seller.png
+  2. 2-seller-now.png
+  3. 3-walk-sheet-layout.png
+  4. 4-style-board.jpg
+------------------------------------------------------------------------
+
+Attached image 1 is the flower seller from our game, standing, facing us, with her empty basket.
+Attached image 2 shows her standing and her two walking pictures now (too alike: she seems to slide). Attached image 3 shows how we lay out a walk sheet (rows of
+three frames, feet on one line). Attached image 4 shows the art style.
+
+Draw a walk sprite sheet of her: four rows of three. Row 1 walking towards us, row 2 walking to the
+left, row 3 walking to the right, row 4 walking away from us. In each row: 1) standing, 2) left foot
+forward, 3) right foot forward, with the arms swinging a little and the basket on her arm. The two
+steps must be clearly different. She is exactly as in images 1 and 2: the same straw hat, yellow dress,
+white apron, face, size, pixel size and outline as in image 1. Feet on the same line in each row.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG look, warm pastel
+palette, thick dark brown pixel outlines, chunky crisp hard-edged pixels, flat cel shading with two
+or three tones per colour, no anti-aliasing, no gradients, no glow, no text, no watermark, no border.
+Match the attached reference images exactly in pixel size, outline weight, shading and palette, so
+the new picture looks drawn by the same artist.

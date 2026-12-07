@@ -13,7 +13,7 @@ test('disrepair appears the next day, near the pick', () => {
 });
 test('street and villagers by day', () => {
   expect([1, 2, 3, 4, 5, 6].map(streetStage)).toEqual([0, 0, 1, 2, 3, 3]);
-  expect([1, 2, 3, 4, 5].map(d => [0, 1, 2, 3, 4, 5, 6, 7].filter(v => isWorn(v, d)).length)).toEqual([0, 0, 2, 5, 8]);
+  expect([1, 2, 3, 4, 5].map(d => [0, 1, 2, 3, 4, 5, 6, 7].filter(v => isWorn(v, d)).length)).toEqual([0, 0, 2, 7, 8]);   // day four: five in their turn, and Rose and Tom, their treasures gone
 });
 test('life drains', () => {
   expect([1, 2, 3, 4, 5].map(butterflyCount)).toEqual([6, 4, 2, 0, 0]);
@@ -56,4 +56,12 @@ test("a colour is left while any flower of that colour stands", () => {
 test('the frog is on the pond on the first day only', () => {
   expect(frogOut(1)).toBe(true);
   for (const day of [0, 2, 3, 4, 5, 6]) expect(frogOut(day), `day ${day}`).toBe(false);
+});
+
+test('whoever has given their treasured thing away looks worn from the next day, whatever their turn', () => {
+  // Rose gives her paint set and Tom his fiddle on day three (src/story/script.ts); in their turn they would wear only on day five.
+  expect(isWorn(1, 3)).toBe(false);
+  expect(isWorn(1, 4)).toBe(true);
+  expect(isWorn(2, 4)).toBe(true);
+  expect(isWorn(0, 4)).toBe(false);   // Lucy keeps her kite until the last day
 });

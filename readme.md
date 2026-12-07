@@ -28,8 +28,16 @@ These work only under `npm run dev`. The built site ignores them completely (the
 - `?day=N` (1 to 6): start on morning N, the earlier days already played with a fixed choice of flowers. `?day=6` is the held last morning before the ending.
 - `?day=N&phase=afternoon`: the same, but the morning's flowers already picked and the cart open; add `&served=N` (0 to 8) to start part-way down the queue.
 - `?debug`: draw the hand-authored map data over the scene (in the meadow the walk bounds, solid ground, occluders and decay spots; on the street the decay spots and queue places).
+- `?day=6&phase=book`: the book at the end; `?day=6&phase=leaving`: the leaving shot.
+- `?speed=N` (0.25 to 16): everything that moves in the scenes moves N times as fast (fades and the book keep their time).
+- `?gallery`: every picture the game knows, grouped, at one height, each marked as its own, an interim (amber: another picture stands in) or a placeholder (red); every numbered set (walks, waves, the seller's steps, butterflies, decay variants) plays as a loop at the top.
+- `?capture`: plays every scene worth reviewing (each town's five mornings, each afternoon as it opens and after six are served, the last morning, the leaving and the book) one after another and saves a picture of each to `review/shots/` (git-ignored), with `review/shots/art-used.json`: every picture the scenes drew, and every one in the manifest they never did. `?capture=t1-` captures only the scenes whose names start so. Keep the tab in front while it runs (a hidden tab is throttled), or run it headless: `msedge --headless=new --user-data-dir=<an empty folder> "http://localhost:5173/?capture"` (Chrome takes the same flags).
 
-`reset`, `town`, `day`, `phase` and `served` are applied once and then removed from the address, so a reload resumes the save; `debug` stays until you remove it.
+`reset`, `town`, `day`, `phase` and `served` are applied once and then removed from the address, so a reload resumes the save; `debug` and `speed` stay until you remove them.
+
+### The dev panel
+
+Under `npm run dev` a small "dev" tab sits at the bottom left (or press the backquote key). It shows where the game is (town, day, phase, how many are served and picked) and has a link for every town's mornings (`d1` to `d5`), afternoons (`pm`, and `pm6` with six served), last morning, book, leaving and arrival; reset; the debug overlay; the speed (1x to 8x); and the gallery and capture pages. Each link reloads the page with the parameters above. None of it is in the build.
 
 ## Test
 
@@ -69,7 +77,7 @@ builds into `dist/` and copies it to `release/`. The output is plain static file
 One-time steps for the owner, not done by the workflow:
 
 1. In the repository on GitHub, open Settings, then Pages, and set Source to "GitHub Actions".
-2. The repository is private. GitHub Pages for a private repository needs a paid plan (GitHub Pro, Team or Enterprise); on the free plan the repository must be made public first.
+2. The repository is public, which GitHub Pages needs on the free plan (a private repository needs GitHub Pro, Team or Enterprise).
 3. In Settings, then Environments, then `github-pages`, add a deployment tag rule for `*.*.*`. GitHub otherwise lets only the default branch deploy, and refuses a tag.
 4. Push a version tag, or re-run the failed run for one; the run shows the site's address.
 
@@ -87,7 +95,29 @@ No source code changes are needed: the game picks up any art listed in `public/a
 
 ## Waiting on art
 
-The twenty pictures the pack in `assets/pack/` asked for have come back and are in the game: their sources are the `.png` files in `assets/generated/`, and `npm run cut` cuts them into `public/art/`. A sheet that comes back already transparent has its faint haze cleared by the cutter (`ALPHA_CUT`); the street is zoomed a little so it lines up with the stall picture its positions were authored against; the book's plates are cut upright round each flower.
+**Now asked for: the pack in `assets/pack/` (Review of 0.4.1).** One folder per picture with its README, prompts,
+attachments and the game as it looks now; `00-style-reference/` says what everything must match and how big it is
+drawn. Save what you accept in `assets/generated/` under the name its README gives and run `npm run cut`: every one
+of them already has its place in the cutter and the game, and until it exists the game shows what it does now: its
+interim if it has one, otherwise (in development only) a labelled box; the released game draws nothing there.
+
+| Folder | Picture(s) | Until it exists |
+|---|---|---|
+| `01-tom-fiddle` | `tom-fiddle.png` | Tom stands with the fiddle beside him |
+| `02-mary-bench` | `mary-knitting.png` | Mary stands in front of her bench |
+| `03-meadow-trees` | `meadow-tree-states.png`, `apple-tree-states.png` (redone) | the trees in another style from day three |
+| `04-street-trees` | `street-trees-leafy.png`, `-thin.png` (new), `-bare.png` (redone) | the street's trees in another style, no thinning |
+| `05-villagers-at-the-cart` | `<name>-empty-hold.png`, `<name>-holding.png`, `villagers-worn.png` (redone) | the villagers change style at the cart |
+| `06-seller-walk` | `seller-walk.png` | her standing picture between two near-alike steps |
+| `07-lucy-seeds` | `seeds-closed.png` | the twist of seeds looks torn |
+| `08-holes` | `holes.png` | holes drawn in code, varied in size and spill |
+| `09-run-down` | `boarded-windows`, `boarded-doors`, `roof-more`, `weeds-more`, `litter` | the few there are, mirrored and taken in turn |
+
+Copy it to another computer as `flower-shop-art-request-0.4.1.zip` at the repository root (git-ignored).
+
+### Before
+
+The twenty pictures the first pack asked for have come back and are in the game: their sources are the `.png` files in `assets/generated/`, and `npm run cut` cuts them into `public/art/`. A sheet that comes back already transparent has its faint haze cleared by the cutter (`ALPHA_CUT`); the street is zoomed a little so it lines up with the stall picture its positions were authored against; the book's plates are cut upright round each flower.
 
 The fourth pack answered the list that stood here: roof holes and path cracks as overlays that suit any roof and path (`roof-damage`, `path-cracks`, six of each, taken in turn by the decay spots), a crisp healthy row and six crisp flowers (`villagers-healthy`, `flowers-six`), Anne redrawn in the others' proportions, the eight walking worn (`<name>-walk-worn`), and the frog on its lily pad (`frog-lily-pad`).
 
@@ -98,8 +128,9 @@ The fifth and sixth packs: Rose's easel with a blank canvas (`easel-bench-washin
 Still to make:
 
 - **The eight carrying, walking, healthy; and with their small gift.** Only the worn walk with the treasured thing exists, so anyone else who has brought something bobs up the queue on their holding picture.
+- Everything from the review of 0.4.0 (`assets/generated/prompts.md`, 21 to 25) is in the pack above.
 
-Stand-ins that remain: `seller-front`, `-back`, `-left`, `-right` (her first painting, basket full) are no longer drawn anywhere but stay as the interim for her new set; `decay-fence` is not drawn (the painted fence is covered with grass and nothing stands there; there is no washing line); the frog is drawn in code if its picture is missing. `stall` is kept only as the picture the street's positions were measured against.
+Stand-ins that remain: `decay-fence` is not drawn (the painted fence is covered with grass and nothing stands there; there is no washing line); the frog is drawn in code if its picture is missing. Her first painting (`player.jpg`, cut as `seller-front` and so on) and the stall picture (`stall.jpg`, which the street's positions were measured against) stay in `assets/generated/` as references; nothing in the game uses them any more.
 
 Sound:
 

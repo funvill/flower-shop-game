@@ -1,6 +1,6 @@
 /**
  * What moves over the meadow besides its people: birds crossing in ones and twos, petals on the wind, rings on the
- * pond, and a cat that wanders, sits a while and wanders on. All of it is
+ * pond, and a cat that wanders, sits a while and wanders on, keeping out of the grey as the bees and butterflies do. All of it is
  * drawn in code except the cat. How much there is follows `life` (1 in the
  * full town, 0 in the grey one): fewer birds and petals as the colour goes,
  * dry leaves in their place.
@@ -14,6 +14,7 @@ import { findPath } from '../world/path';
 import { blocked } from '../world/movement';
 
 type Point = { x: number; y: number };
+type Circle = Point & { r: number };
 
 // Birds: a few cross together, then the sky is empty a while. Their shadows cross the grass below them.
 const BIRD_GAP_MIN = 7, BIRD_GAP_MAX = 16, BIRD_SPEED = 170, BIRD_FLAP = 11, BIRD_WING = 7, BIRD_SHADOW_DROP = 130, BIRD = '#2f3340';
@@ -24,7 +25,7 @@ const PETAL_COLOURS = ['#f6f2e6', '#f29bb6', '#f2c933', '#e0453a', '#b79ae6'], L
 const RING_GAP_MIN = 1.6, RING_GAP_MAX = 4.5, RING_SECONDS = 2.2, RING_REACH = 46, RING_MAX = 15;
 // The cat: the size of the street's against the people there, at the meadow's scale.
 const CAT_HIT_W = 46, CAT_HIT_H = 42;   // a little more than the cat itself, so a finger finds it
-const CAT_SCALE = 0.43, CAT_SPEED = 44, CAT_FPS = 6, CAT_SIT_MIN = 4, CAT_SIT_MAX = 10, CAT_TRIES = 8;
+const CAT_SCALE = 0.43, CAT_SPEED = 44, CAT_FPS = 6, CAT_SIT_MIN = 4, CAT_SIT_MAX = 10, CAT_TRIES = 8, CAT_ROUTE_STEP = 8;
 
 export interface Ambient {
   /** `life`: 1 in the full town, 0 in the grey one. */
@@ -41,7 +42,9 @@ export interface Ambient {
   catHit(x: number, y: number): boolean;
 }
 
-export function createAmbient(seed: number, map: TownMap, withCat: boolean): Ambient {
+/** `avoid`: the grey the cat keeps out of, read every frame (as the butterflies' is). */
+export function createAmbient(seed: number, map: TownMap, withCat: boolean, avoid: () => Circle[] = () => []): Ambient {
+  const inGrey = (p: Point, circles = avoid()) => circles.some(c => Math.hypot(p.x - c.x, p.y - c.y) < c.r);
   const random = rng(seed);
   const between = (a: number, b: number) => a + random() * (b - a);
   let t = 0, life = 1;
@@ -57,20 +60,36 @@ export function createAmbient(seed: number, map: TownMap, withCat: boolean): Amb
 
   let rings: { x: number; y: number; t: number }[] = [], nextRing = between(RING_GAP_MIN, RING_GAP_MAX);
 
-  // The cat starts somewhere it can stand, sitting.
+  // The cat starts somewhere it can stand, out of the grey, sitting.
   const open = (): Point | null => {
-    const [x0, y0, x1, y1] = map.walkBounds;
-    for (let i = 0; i < CAT_TRIES * 4; i++) { const p = { x: Math.round(between(x0 + 30, x1 - 30)), y: Math.round(between(y0 + 60, y1 - 20)) }; if (!blocked(p.x, p.y, map)) return p; }
+    const [x0, y0, x1, y1] = map.walkBounds, circles = avoid();
+    for (let i = 0; i < CAT_TRIES * 4; i++) { const p = { x: Math.round(between(x0 + 30, x1 - 30)), y: Math.round(between(y0 + 60, y1 - 20)) }; if (!blocked(p.x, p.y, map) && !inGrey(p, circles)) return p; }
     return null;
+  };
+  // A way to `to` that never crosses the grey (tested every few px), or none.
+  const clearRoute = (from: Point, to: Point): Point[] => {
+    const route = findPath(from, to, map), circles = avoid();
+    let a = from;
+    for (const b of route) {
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / CAT_ROUTE_STEP));
+      for (let k = 1; k <= n; k++) if (inGrey({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }, circles)) return [];
+      a = b;
+    }
+    return route;
   };
   const home = withCat ? open() : null;
   const cat = home && { x: home.x, y: home.y, route: [] as Point[], sit: between(1, CAT_SIT_MAX), walkT: 0, facing: 1 as 1 | -1 };
 
   const updateCat = (dt: number) => {
     if (!cat) return;
+    const greyHere = inGrey(cat);
     if (!cat.route.length) {
-      if ((cat.sit -= dt) > 0) return;
-      for (let i = 0; i < CAT_TRIES && !cat.route.length; i++) { const to = open(); if (to) cat.route = findPath(cat, to, map); }
+      if ((cat.sit -= dt) > 0 && !greyHere) return;                       // the grey reaching where it sits gets it up at once
+      for (let i = 0; i < CAT_TRIES && !cat.route.length; i++) {
+        const to = open();
+        // Out of the grey it never walks through any; caught in it, it takes the way out it is given.
+        if (to) cat.route = greyHere ? findPath(cat, to, map) : clearRoute(cat, to);
+      }
       cat.sit = between(CAT_SIT_MIN, CAT_SIT_MAX);
       return;
     }
@@ -78,7 +97,7 @@ export function createAmbient(seed: number, map: TownMap, withCat: boolean): Amb
     if (d <= go) { cat.x = next.x; cat.y = next.y; cat.route.shift(); }
     else {
       const x = cat.x + dx / d * go, y = cat.y + dy / d * go;
-      if (blocked(x, y, map)) { cat.route = []; return; }                // never into anything solid: it sits where it is instead
+      if (blocked(x, y, map) || (!greyHere && inGrey({ x, y }))) { cat.route = []; return; }   // never into anything solid, nor into new grey: it stops and thinks again
       cat.x = x; cat.y = y;
     }
     if (Math.abs(dx) > 0.5) cat.facing = dx < 0 ? -1 : 1;

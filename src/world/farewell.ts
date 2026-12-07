@@ -23,30 +23,52 @@ export function cartRoad(m: TownMap): Point[] {
 }
 
 /**
- * The cart's picture as it rolls: going mostly up or down the road, seen from behind or in front; going across, side on
- * with its handles on her side (`besideDx`, where she walks), so she pulls or pushes it. Its wheels turn with the road gone by.
+ * The cart's picture as it rolls the way (dx, dy): always the one with its handles behind it, where she walks pushing
+ * it. Going up the road its handles face us ('down'); going down they point away ('up'); going across, side on with
+ * them on the side it has come from. Its wheels turn with the road gone by.
  */
-export function cartRolling(dx: number, dy: number, besideDx: number, rolled: number): string {
-  const way = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : besideDx < 0 ? 'left' : 'right';
+export function cartRolling(dx: number, dy: number, rolled: number): string {
+  const way = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'down' : 'up') : dx < 0 ? 'right' : 'left';
   return `cart-roll-${way}-${Math.floor(rolled / CART_WHEEL_PX) % 2}`;
 }
 
-/** Where she walks beside the cart on the road: offset from the cart's base centre. She ends on the town's start. */
-export function besideCart(m: TownMap): { dx: number; dy: number } {
-  return { dx: m.start.x - m.cartSpot.x, dy: m.start.y - m.cartSpot.y };
+// How far back along the road her feet are from the cart's base centre as she pushes it, so her hands are on its handles:
+// going across they stick out behind it; going up she stands below them; going down, behind it and above.
+const PUSH_ACROSS = 82, PUSH_UP = 46, PUSH_DOWN = 56;
+const PUSH_CHORD = 60;   // px of road over which the way it is going is judged, so she does not jump where the road bends
+
+/** The point `s` px along a road (a line through `points`), carried on straight past either end. */
+export function roadPoint(points: Point[], s: number): Point {
+  let left = s;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    if (left <= len || i === points.length - 1) return { x: a.x + (b.x - a.x) * left / len, y: a.y + (b.y - a.y) * left / len };
+    left -= len;
+  }
+  return { ...points[0] };
 }
 
-/** Whether a person with feet at `p` stands clear of the cart and of her wherever they are on the road. */
-function offRoad(p: Point, road: Point[], beside: { dx: number; dy: number }): boolean {
-  const overlaps = (cx: number, cy: number, w: number, h: number) =>
-    p.x + PERSON_HALF_W + CLEAR_PAD > cx - w / 2 && p.x - PERSON_HALF_W - CLEAR_PAD < cx + w / 2 &&
-    p.y + CLEAR_PAD > cy - h && p.y - PERSON_H - CLEAR_PAD < cy;
-  for (let i = 1; i < road.length; i++) {
-    const a = road[i - 1], b = road[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / SAMPLE));
-    for (let k = 0; k <= n; k++) {
-      const cx = a.x + (b.x - a.x) * k / n, cy = a.y + (b.y - a.y) * k / n;
-      if (overlaps(cx, cy, CART_W, CART_H) || overlaps(cx + beside.dx, cy + beside.dy, SELLER_W, SELLER_H)) return false;
-    }
+/** Where her feet are as she pushes the cart whose base is `s` px along `road`, going along it (`sign` 1) or back (-1). */
+export function pusherAt(road: Point[], s: number, sign: 1 | -1): Point {
+  const a = roadPoint(road, s - sign * PUSH_CHORD), b = roadPoint(road, s);
+  const tx = b.x - a.x, ty = b.y - a.y, len2 = tx * tx + ty * ty || 1;
+  const back = (PUSH_ACROSS * tx * tx + (ty < 0 ? PUSH_UP : PUSH_DOWN) * ty * ty) / len2;
+  return roadPoint(road, s - sign * back);
+}
+
+/** The length of a road. */
+export const roadLength = (points: Point[]): number => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.y - points[i].y), 0);
+
+/** Whether a person with feet at `p` stands clear of the cart, and of her pushing it either way, wherever they are on the road. */
+function offRoad(p: Point, road: Point[]): boolean {
+  const overlaps = (c: Point, w: number, h: number) =>
+    p.x + PERSON_HALF_W + CLEAR_PAD > c.x - w / 2 && p.x - PERSON_HALF_W - CLEAR_PAD < c.x + w / 2 &&
+    p.y + CLEAR_PAD > c.y - h && p.y - PERSON_H - CLEAR_PAD < c.y;
+  const length = roadLength(road);
+  for (let s = 0; s <= length + SAMPLE; s += SAMPLE) {
+    const at = Math.min(s, length);
+    if (overlaps(roadPoint(road, at), CART_W, CART_H)) return false;
+    if (overlaps(pusherAt(road, at, 1), SELLER_W, SELLER_H) || overlaps(pusherAt(road, at, -1), SELLER_W, SELLER_H)) return false;
   }
   return true;
 }
@@ -60,9 +82,9 @@ const EVERYONE = CAST.length;
  * person is given the free place nearest their own door.
  */
 export function wavingPlaces(m: TownMap): Point[] {
-  const road = cartRoad(m), beside = besideCart(m);
+  const road = cartRoad(m);
   const places: Point[] = [];
-  const free = (p: Point) => !blocked(p.x, p.y, m) && places.every(q => Math.hypot(p.x - q.x, p.y - q.y) >= WAVE_GAP) && offRoad(p, road, beside);
+  const free = (p: Point) => !blocked(p.x, p.y, m) && places.every(q => Math.hypot(p.x - q.x, p.y - q.y) >= WAVE_GAP) && offRoad(p, road);
   let back = WAVE_FIRST;
   for (let i = road.length - 1; i > 0 && places.length < EVERYONE; i--) {
     const a = road[i], b = road[i - 1], len = Math.hypot(b.x - a.x, b.y - a.y);

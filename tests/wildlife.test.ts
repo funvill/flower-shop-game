@@ -61,3 +61,20 @@ test('the meadow cat wanders on ground it can stand on, in every town, and there
     expect(far, `town ${t}`).toBeGreaterThan(60);
   }
 });
+
+test('the meadow cat keeps out of the grey, and gets up and leaves when the grey reaches it', () => {
+  for (let t = 0; t < TOWNS; t++) {
+    const m = townMap(t), circles: { x: number; y: number; r: number }[] = [];
+    const a = createAmbient(9 + t, m, true, () => circles), start = a.catAt()!;
+    circles.push({ x: start.x, y: start.y, r: 70 });                    // grey spreads over where it sits
+    let out = -1;
+    for (let i = 0; i < 3600; i++) {
+      a.update(1 / 30, 1);
+      const at = a.catAt()!, inside = Math.hypot(at.x - start.x, at.y - start.y) < 70;
+      if (out < 0 && !inside) out = i;
+      if (out >= 0) expect(inside, `town ${t} back in the grey at step ${i}`).toBe(false);
+    }
+    expect(out, `town ${t}: it left the grey`).toBeGreaterThanOrEqual(0);
+    expect(out, `town ${t}: and soon`).toBeLessThan(30 * 6);
+  }
+});

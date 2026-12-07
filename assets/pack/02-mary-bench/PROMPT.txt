@@ -1,0 +1,31 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-mary.png
+  2. 2-mary-worn.png
+  3. 3-bench.png
+  4. 4-booties.png
+  5. 5-style-board.jpg
+------------------------------------------------------------------------
+
+Attached image 1 is Mary, a grandmother villager from our game. Attached image 2 is the same Mary,
+worn and tired. Attached image 3 is her wooden garden bench. Attached image 4 is the pair of knitted
+baby booties she is making. Attached image 5 shows the art style.
+
+Draw a sprite sheet of Mary SITTING ON HER BENCH, facing us, the whole bench visible, seen from the
+front and a little from above. Two rows of three. Top row, Mary exactly as in image 1: 1) knitting,
+two needles held up before her chest with a half-made pale yellow bootie (like image 4) hanging from
+them, a ball of the same yarn beside her on the bench; 2) the same, the needles crossed the other way;
+3) the same Mary sitting quietly with her empty hands folded in her lap, no knitting and no yarn
+anywhere. Bottom row: the same three frames with Mary as in image 2 (tired, pale, patched shawl,
+still gentle). The bench is exactly the bench in image 3 in every frame. Every frame the same size,
+the bench's feet on the same line, evenly spaced.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG look, warm pastel
+palette, thick dark brown pixel outlines, chunky crisp hard-edged pixels, flat cel shading with two
+or three tones per colour, no anti-aliasing, no gradients, no glow, no text, no watermark, no border.
+Match the attached reference images exactly in pixel size, outline weight, shading and palette, so
+the new picture looks drawn by the same artist.

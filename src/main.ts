@@ -8,6 +8,7 @@ import { loadArt } from './art/loader';
 import { startLoop, type Scene } from './render/loop';
 import { bindInput } from './input';
 import { newGame, arrive, nextMorning, finish, leave, nextTown, nextTownIndex, type GameState } from './state/game';
+import { setTimeScale } from './render/loop';
 import { resume, afterFailure } from './state/resume';
 import { playedUntil, afternoonOf } from './state/dev';
 import { save, restore, reset, rehydrate, safeLocalStorage } from './state/save';
@@ -40,11 +41,19 @@ function devTown(params: URLSearchParams): number | null {
   return Math.min(TOWNS - 1, Math.max(0, Math.round(Number(params.get('town')) || 0)));
 }
 
-/** DEVELOPMENT ONLY: the game `?day=N` (with `&phase=afternoon`, `&served=N`, `&town=N`) asks for, or null. */
+/**
+ * DEVELOPMENT ONLY: the game `?day=N` (with `&phase=afternoon`, `&served=N`, `&town=N`) asks for, or null.
+ * `&phase=book` and `&phase=leaving` go straight to the town's book or its leaving shot (any day).
+ */
 function devGame(params: URLSearchParams): GameState | null {
   if (!params.has('day')) return null;
   const day = Math.min(6, Math.max(1, Math.round(Number(params.get('day')) || 1)));
   const town = devTown(params) ?? 0;
+  const phase = params.get('phase');
+  if (phase === 'book' || phase === 'leaving') {
+    const ended = finish(playedUntil(flowersFor(town), 6, town));
+    return phase === 'book' ? ended : leave(ended);
+  }
   const s = playedUntil(flowersFor(town), day, town);
   if (params.get('phase') !== 'afternoon' || s.phase !== 'morning') return s;
   const served = Math.min(QUEUE, Math.max(0, Math.round(Number(params.get('served')) || 0)));
@@ -54,6 +63,12 @@ function devGame(params: URLSearchParams): GameState | null {
 async function start(canvas: HTMLCanvasElement) {
   setFades();                                // before anything can fade
   const art = await loadArt();
+  if (import.meta.env.DEV) {
+    // The dev panel's review pages, instead of the game.
+    const params = new URLSearchParams(location.search);
+    if (params.has('gallery')) { const { showGallery } = await import('./dev/gallery'); await showGallery(art); return; }
+    if (params.has('capture')) { const { runCapture } = await import('./dev/capture'); await runCapture(); return; }
+  }
   const store = safeLocalStorage();
 
   const saved = restore(store);
@@ -61,6 +76,10 @@ async function start(canvas: HTMLCanvasElement) {
   if (import.meta.env.DEV) {
     // One-shot: applied, then taken out of the address so a reload resumes the save.
     const params = new URLSearchParams(location.search);
+    // `?speed=N` stays in the address: everything that moves in the scenes moves N times as fast (fades and the book do not).
+    if (params.has('speed')) setTimeScale(Math.min(16, Math.max(0.25, Number(params.get('speed')) || 1)));
+    const { mountDevPanel } = await import('./dev/panel');
+    mountDevPanel(() => state);
     const town = devTown(params);
     if (params.has('reset') || town !== null) { reset(store); restored = null; }   // `?town=N` alone: a fresh game there
     freshTown = town ?? 0;

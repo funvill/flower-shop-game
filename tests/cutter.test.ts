@@ -12,6 +12,7 @@ function cutterGiftIds(source: string): string[] {
 
 test('the sprite cutter names every gift in GIFTS, and no other', () => {
   const named = cutterGiftIds(cutter);
-  expect(new Set(named).size).toBe(named.length);
-  expect([...named].sort()).toEqual(GIFTS.map(g => `gift-${g.id}`).sort());
+  const again = ['gift-seeds'];   // a later sheet of its own replaces the torn twist in gifts-2
+  expect(new Set(named).size).toBe(named.length - again.length);
+  expect([...new Set(named)].sort()).toEqual(GIFTS.map(g => `gift-${g.id}`).sort());
 });

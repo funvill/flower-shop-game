@@ -1,0 +1,22 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-gifts-now.png
+  2. 2-style-board.jpg
+------------------------------------------------------------------------
+
+Attached image 1 shows four small gifts from our game; the fourth, a twist of seeds, looks torn.
+Attached image 2 shows the art style.
+
+Draw ONE small item, centred and drawn large: a closed brown paper twist of flower seeds, whole and
+unbroken, folded and creased, tied at the neck with a bit of string, a few seeds peeking out of the
+top only. Front view. In exactly the style of the gifts in image 1.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge (or fully
+transparent), with no ground, no floor line, no shadows and no vignette. Leave a clear band of plain
+background between neighbours and around the outside, and keep every figure the same size with its
+feet (or base) on the same line. Nothing in the drawing itself may be magenta or hot pink.
+
+Style: cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG look, warm pastel
+palette, thick dark brown pixel outlines, chunky crisp hard-edged pixels, flat cel shading with two
+or three tones per colour, no anti-aliasing, no gradients, no glow, no text, no watermark, no border.
+Match the attached reference images exactly in pixel size, outline weight, shading and palette, so
+the new picture looks drawn by the same artist.

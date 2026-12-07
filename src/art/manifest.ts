@@ -25,9 +25,8 @@ const sprite = (id: string, w: number, h: number, label: string, interim?: strin
 const VILLAGER_SIZE: [number, number][] = [[113, 199], [95, 230], [94, 237], [103, 234], [89, 230], [102, 216], [101, 227], [101, 234]];
 // The worn row is its own painting: the same heights, each width following its own cut shape.
 const WORN_W = [109, 91, 90, 91, 89, 90, 89, 93];
-// Seller: 250 high at the cart; the meadow draws her at 108.
-const SELLER_W = { front: 146, back: 143, left: 144, right: 144 };
-// Her empty-basket set (standing, walking, concerned) is a second painting with its own shapes.
+// Seller: 250 high at the cart; the meadow draws her at 108. Her set (standing with an empty basket, walking,
+// concerned) is the second painting of her, which replaced the first (`player.jpg`) everywhere.
 const SELLER_SET_W = { front: 146, back: 138, left: 146, right: 142 };
 const DIRS = ['front', 'back', 'left', 'right'] as const;
 // Flowers: 130 high at the cart; the meadow draws them at 56.
@@ -44,27 +43,44 @@ const DECAY: [kind: string, w: number, h: number, label: string][] = [
 const DECAY_VARIANTS = 6;
 /** How many colours of butterfly there are: the first (`butterfly-0`, `-1`) and `butterfly-c1-…` on. */
 export const BUTTERFLY_COLOURS = 7;
-// Run-down ground is not all one weed: four kinds of weed, and here and there something left to ruin
-// (6, a dead shrub). Spots take these in turn.
 // Roofs take only the two holes that read as slipped tiles over bare battens, turn about.
 const ROOF_WEAR = [2, 5];
-const GROUND_WEAR = [0, 1, 3, 2, 6, 3, 0, 1, 2, 3];
-/** The picture for the `n`th decay spot of its kind: roofs, paths and run-down ground take turns through their variants. */
-export function decayId(kind: string, n: number): string {
-  if (kind === 'roof') return `decay-roof-${ROOF_WEAR[n % ROOF_WEAR.length]}`;
-  if (kind === 'path') return `decay-path-${n % DECAY_VARIANTS}`;
-  const wear = kind === 'grass' ? GROUND_WEAR[n % GROUND_WEAR.length] : 0;
-  return wear ? `decay-grass-${wear}` : `decay-${kind}`;
+/** More of the run-down town, asked for in assets/pack (`10-debris`): until each exists, the spots share the ones made. */
+export const MORE_WINDOWS = 6, MORE_DOORS = 3, MORE_WEEDS = 6, LITTER = 8, MORE_ROOFS = 4;
+/**
+ * Every picture a decay spot of `kind` may take, in order. Run-down ground is not all one weed: four kinds of weed,
+ * a dead shrub (6), more weeds (7 on) and things left to ruin (litter); windows and doors have boarded variants.
+ */
+export function decayChoices(kind: string): string[] {
+  const range = (stem: string, from: number, n: number) => Array.from({ length: n }, (_, i) => `${stem}${from + i}`);
+  if (kind === 'roof') return [...ROOF_WEAR.map(n => `decay-roof-${n}`), ...range('decay-roof-', 6, MORE_ROOFS)];
+  if (kind === 'path') return range('decay-path-', 0, DECAY_VARIANTS);
+  if (kind === 'grass') return ['decay-grass', ...[1, 2, 3, 6].map(n => `decay-grass-${n}`), ...range('decay-grass-', 7, MORE_WEEDS), ...range('decay-litter-', 0, LITTER)];
+  if (kind === 'window') return ['decay-window', ...range('decay-window-', 1, MORE_WINDOWS)];
+  if (kind === 'door') return ['decay-door', ...range('decay-door-', 1, MORE_DOORS)];
+  return [`decay-${kind}`];
 }
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/**
+ * The picture for the `k`th decay spot of its kind (counted within its kind) in `town`, from those `made` (all of
+ * them, if not given). It steps through the choices by a stride that shares no factor with how many there are, so
+ * two spots one after the other never take the same picture, and each town starts somewhere else.
+ */
+export function decayId(kind: string, k: number, made: (id: string) => boolean = () => true, town = 0): string {
+  const choices = decayChoices(kind).filter(made), n = choices.length;
+  if (!n) return `decay-${kind}`;
+  const stride = [7, 5, 3, 2, 1].find(s => s % n !== 0 && gcd(s, n) === 1) ?? 1;
+  return choices[(k * stride + town * 2) % n];
+}
+/** How many kinds of hole a picked flower may leave (assets/pack `09-holes`); until they exist the hole is drawn in code. */
+export const HOLES = 8;
 
 const CART_ROLL = { down: [213, 297], left: [392, 230], right: [397, 229], up: [205, 273] };
 
 export const ASSETS: AssetDef[] = [
   // Exist now, cut from the five generated JPGs.
   bg('meadow', 'meadow'),
-  bg('stall', 'stall'),
   ...VILLAGER_SIZE.map(([w, h], i) => sprite(`villager-${i}`, w, h, `villager ${i}`)),
-  ...DIRS.map(d => sprite(`seller-${d}`, SELLER_W[d], 250, `seller ${d}`)),
   ...FLOWER_W.map((w, i) => sprite(`flower-${i}`, w, 130, FLOWER_NAMES[i])),
   // The one flower Lucy grows (LUCY_TYPE): until its own picture exists, the daisy with golden petals and a dark heart.
   { ...sprite('flower-6', 74, 130, 'sunflower'), sunflowerOf: 'flower-0' },
@@ -76,8 +92,18 @@ export const ASSETS: AssetDef[] = [
   ...DECAY.map(([k, w, h, label]) => sprite(`decay-${k}`, w, h, label)),
   // Roof holes and path cracks that suit any roof and any path: six of each, so no two spots side by side look alike.
   // Each is drawn inside its spot at its own shape (drawDecay). Until they exist, the one painted patch of each.
-  ...(['roof', 'path'] as const).flatMap(k => Array.from({ length: DECAY_VARIANTS }, (_, n) => sprite(`decay-${k}-${n}`, 90, 60, `${k} damage`, `decay-${k}`))),
+  // (Of the six roof holes painted, only the two that read as slipped tiles are kept.)
+  ...ROOF_WEAR.map(n => sprite(`decay-roof-${n}`, 90, 60, 'roof damage', 'decay-roof')),
+  ...Array.from({ length: DECAY_VARIANTS }, (_, n) => sprite(`decay-path-${n}`, 90, 60, 'path damage', 'decay-path')),
   ...[1, 2, 3, 6].map(n => sprite(`decay-grass-${n}`, 70, 50, n < 4 ? 'weeds' : 'dead shrub', 'decay-grass')),
+  // More of the run-down town (assets/pack 10-debris), no interims: a spot takes only the ones made (decayId).
+  ...Array.from({ length: MORE_WEEDS }, (_, i) => sprite(`decay-grass-${7 + i}`, 70, 50, 'weeds')),
+  ...Array.from({ length: LITTER }, (_, i) => sprite(`decay-litter-${i}`, 70, 50, 'litter')),
+  ...Array.from({ length: MORE_WINDOWS }, (_, i) => sprite(`decay-window-${1 + i}`, 40, 36, 'boarded window')),
+  ...Array.from({ length: MORE_DOORS }, (_, i) => sprite(`decay-door-${1 + i}`, 50, 60, 'boarded door')),
+  ...Array.from({ length: MORE_ROOFS }, (_, i) => sprite(`decay-roof-${6 + i}`, 90, 60, 'roof damage')),
+  // The holes picked flowers leave (assets/pack 09-holes); until they exist, drawn in code.
+  ...Array.from({ length: HOLES }, (_, i) => sprite(`hole-${i}`, 34, 16, 'hole')),
   // The frog on its lily pad, on the pond the first day; until it exists the frog is drawn in code.
   sprite('frog', 36, 28, 'frog'),
   // Sara's apple tree, standing where the painted one was: in leaf and fruit, bare with its last three apples, dead.
@@ -88,13 +114,15 @@ export const ASSETS: AssetDef[] = [
   ...[0, 1, 2].map(n => sprite(`tree-meadow-${n}`, 140, 150, 'meadow tree')),
   // The street's three trees, over the treeless picture: in leaf, and bare.
   ...[0, 1, 2].flatMap(n => [sprite(`street-tree-${n}`, 230, 256, 'street tree'), sprite(`street-tree-bare-${n}`, 220, 245, 'bare street tree', `street-tree-${n}`)]),
+  // ...and thinning, on the day the meadow's trees thin (assets/pack 04); until then still in leaf that day.
+  ...[0, 1, 2].map(n => sprite(`street-tree-thin-${n}`, 230, 256, 'thinning street tree', `street-tree-${n}`)),
   // One scale for the three: folded away the cart is lower and a little narrower than with its awning up.
   sprite('cart-travel', 397, 216, 'cart travelling'),
   // The cart rolling, each way it goes, two frames so its wheels turn (one scale for the eight: a side view is as wide as cart-travel).
   ...(['down', 'left', 'right', 'up'] as const).flatMap(d => [0, 1].map(f => sprite(`cart-roll-${d}-${f}`, CART_ROLL[d][0], CART_ROLL[d][1], 'cart rolling', 'cart-travel'))),
   sprite('cart-closed', 398, 216, 'cart closed'),
   sprite('cart-open', 420, 387, 'cart open'),
-  bg('street', 'street', 'stall'),
+  bg('street', 'street'),
   ...VILLAGER_SIZE.map(([, h], i) => sprite(`villager-worn-${i}`, WORN_W[i], h, `worn villager ${i}`, `villager-${i}`)),
   // Each of the eight walking: four ways, three frames a way (0 standing, 1 and 2 a step with each foot). The nominal size is the
   // standing one; the game scales each frame from its own picture (walkFrame in src/render/meadow.ts). The worn walk is its
@@ -110,6 +138,12 @@ export const ASSETS: AssetDef[] = [
     sprite(`villager-wave-${i}-${f}`, w, h, `villager ${i} waving`),
     sprite(`villager-worn-wave-${i}-${f}`, w, h, `worn villager ${i} waving`, `villager-wave-${i}-${f}`),
   ])),
+  // Tom playing his fiddle at his post in the meadow while he has it, and Mary knitting on her bench (bench and all):
+  // drawn at their standing height, so the frames share their standing picture's scale (assets/pack 01, 02).
+  ...[0, 1, 2, 3].flatMap(f => [sprite(`villager-fiddle-2-${f}`, 110, 237, 'Tom fiddling'), sprite(`villager-worn-fiddle-2-${f}`, 110, 237, 'worn Tom fiddling', `villager-fiddle-2-${f}`)]),
+  ...[0, 1].flatMap(f => [sprite(`villager-knit-6-${f}`, 150, 190, 'Mary knitting'), sprite(`villager-worn-knit-6-${f}`, 150, 190, 'worn Mary knitting', `villager-knit-6-${f}`)]),
+  // ...and on it with her hands empty in her lap, once she has given her booties away (worn by then).
+  sprite('villager-worn-sit-6', 150, 190, 'worn Mary sitting'),
   // Each of the eight with empty hands cupped before them, for the flower they are given.
   ...VILLAGER_SIZE.flatMap(([w, h], i) => [sprite(`villager-receive-${i}`, w, h, `villager ${i} receiving`), sprite(`villager-worn-receive-${i}`, w, h, `worn villager ${i} receiving`, `villager-receive-${i}`)]),
   sprite('butterfly-0', 28, 20, 'butterfly'),
@@ -127,9 +161,9 @@ export const ASSETS: AssetDef[] = [
     sprite(`villager-hold-${i}-${k}`, w, h, `villager ${i} holding`),
     sprite(`villager-worn-hold-${i}-${k}`, w, h, `worn villager ${i} holding`, `villager-hold-${i}-${k}`),
   ])),
-  ...DIRS.map(d => sprite(`seller-empty-${d}`, SELLER_SET_W[d], 250, `seller empty ${d}`, `seller-${d}`)),
+  ...DIRS.map(d => sprite(`seller-empty-${d}`, SELLER_SET_W[d], 250, `seller empty ${d}`)),
   sprite('seller-concerned-front', SELLER_SET_W.front, 250, 'seller concerned', 'seller-empty-front'),
-  ...DIRS.flatMap(d => [0, 1].map(f => sprite(`seller-walk-${d}-${f}`, SELLER_SET_W[d], 250, `seller walk ${d} ${f}`, `seller-${d}`))),
+  ...DIRS.flatMap(d => [0, 1].map(f => sprite(`seller-walk-${d}-${f}`, SELLER_SET_W[d], 250, `seller walk ${d} ${f}`, `seller-empty-${d}`))),
 
   // The gifts left on her cart, named once in src/story/script.ts: each person's small gift, then their treasured thing.
   ...GIFTS.map(({ id, label }) => sprite(`gift-${id}`, 64, 64, label)),

@@ -1,6 +1,6 @@
 import { FROG_DAYS, TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, APPLE_TREE, TREE_STAGE, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
 import type { GameState } from './game';
-import { BEARING, CAST } from '../story/script';
+import { BEARING, CAST, SCRIPT } from '../story/script';
 import { FLOWER_COLOUR } from '../content/names';
 
 /** Whether Lucy's flower is in bloom on `day`. */
@@ -43,8 +43,15 @@ export function streetStage(day: number): 0 | 1 | 2 | 3 {
   return STREET_STAGE[dayIndex(day)] as 0 | 1 | 2 | 3;
 }
 
+/** The day on which each of the eight gives their treasured thing away at the cart (Infinity if never). */
+const TREASURE_GIVEN: number[] = CAST.map(p => {
+  const d = SCRIPT.findIndex(day => day.queue.some(t => t.person === p.id && t.gift === p.treasure));
+  return d < 0 ? Infinity : d + 1;
+});
+
+/** Worn in their turn (WORN_ORDER, WORN_COUNT), and from the day after they give their treasured thing away, whatever their turn. */
 export function isWorn(villager: number, day: number): boolean {
-  return WORN_ORDER.indexOf(villager) < WORN_COUNT[dayIndex(day)];
+  return WORN_ORDER.indexOf(villager) < WORN_COUNT[dayIndex(day)] || day > TREASURE_GIVEN[villager];
 }
 
 export function butterflyCount(day: number): number {

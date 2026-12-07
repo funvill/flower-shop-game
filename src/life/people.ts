@@ -12,7 +12,7 @@ import { outToday, bubblesFor, hasTreasure } from '../story/story';
 import { CAST, STROLLERS, type Bubble, type PersonId } from '../story/script';
 import type { Post } from '../world/meadow';
 import type { TownMap } from '../world/towns';
-import { standFor, clear, type Core } from '../world/posts';
+import { standAll, clear, type Core } from '../world/posts';
 import { findPath } from '../world/path';
 import { step } from '../world/movement';
 
@@ -154,10 +154,11 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
 
   return {
     update(dt, cores, seller) {
+      const out = walkers.filter(w => !w.gone && !w.goingIn), stands = standAll(out.map(w => w.post), cores, map);
       for (const w of walkers) {
         if (w.gone) continue;
         if (!w.goingIn) {
-          const at = standFor(w.post, cores, map);
+          const at = stands[out.indexOf(w)];
           if (!placed) {                               // the morning opens with everyone already where they can stand
             if (at) { w.x = at.x; w.y = at.y; w.goal = at; } else w.gone = true;
             continue;

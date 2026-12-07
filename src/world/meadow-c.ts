@@ -20,8 +20,8 @@ const MORE_HIVES = [{ x: 164, y: 334 }, { x: 220, y: 334 }];
 const MORE_HIVE_SOLIDS: Rect[] = MORE_HIVES.map(h => [h.x - 18, h.y - 16, h.x + 18, h.y]);
 
 /** Rose's easel and Mary's bench (base centres), each just behind where she stands; the easel 46 by 65, the bench 70 by 48. */
-const EASEL = { x: 1110, y: 330 }, BENCH = { x: 928, y: 240 };
-const EASEL_SOLID: Rect = [1092, 320, 1128, 330], BENCH_SOLID: Rect = [895, 232, 961, 240];
+const EASEL = { x: 1110, y: 330 }, BENCH = { x: 858, y: 240 };
+const EASEL_SOLID: Rect = [1092, 320, 1128, 330], BENCH_SOLID: Rect = [825, 232, 891, 240];
 /** No flower grows where either would hide it: at the easel's legs (its canvas stands clear above a flower behind it) and all of the bench. */
 const FURNITURE: Rect[] = [[1087, 300, 1133, 330], [893, 192, 963, 240]];
 
@@ -166,7 +166,7 @@ const POSTS: Post[] = [
   { person: 3, x: 112, y: 330, door: DOOR.blue },      // Peter, in the grass on the left, beside his hive
   { person: 4, x: 1236, y: 348, door: DOOR.yellow },   // Anne, beside Rose, by the pond
   { person: 5, x: 1012, y: 250, door: DOOR.red },      // John, at the red cottage's far side, winding his watch
-  { person: 6, x: 928, y: 254, door: DOOR.blue },      // Mary, on the bench towards the blue door, knitting booties
+  { person: 6, x: 858, y: 254, door: DOOR.blue },      // Mary, on the bench by the blue door, knitting booties (well apart from John)
   { person: 7, x: 1114, y: 262, door: DOOR.yellow },   // Sally, beside Tom
 ];
 
