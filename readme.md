@@ -64,13 +64,14 @@ builds into `dist/` and copies it to `release/`. The output is plain static file
 
 ## Publish (GitHub Pages)
 
-`.github/workflows/pages.yml` runs on every push to `main` (and by hand from the Actions tab): it installs, runs the tests, builds `dist/` and deploys it to GitHub Pages. It does nothing until it is on `main`.
+`.github/workflows/pages.yml` runs when a version tag (`0.4.0` or `v0.4.0`) is pushed (and by hand from the Actions tab, once the workflow is on `main`): it installs, runs the tests and the typecheck, builds `dist/` and deploys it to GitHub Pages. Pushing a branch publishes nothing. To publish a version, set it in `package.json` (`npm version 0.5.0 --no-git-tag-version`; the about panel shows it), commit, then tag that commit and push the tag.
 
 One-time steps for the owner, not done by the workflow:
 
 1. In the repository on GitHub, open Settings, then Pages, and set Source to "GitHub Actions".
 2. The repository is private. GitHub Pages for a private repository needs a paid plan (GitHub Pro, Team or Enterprise); on the free plan the repository must be made public first.
-3. Merge or push to `main`; the first run publishes the site and shows its address on the workflow run.
+3. In Settings, then Environments, then `github-pages`, add a deployment tag rule for `*.*.*`. GitHub otherwise lets only the default branch deploy, and refuses a tag.
+4. Push a version tag, or re-run the failed run for one; the run shows the site's address.
 
 ## Add art
 
