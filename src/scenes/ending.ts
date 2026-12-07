@@ -1,16 +1,17 @@
 /**
  * The end of a town: in the dark, one line, "There are no more flowers.";
- * then the book of every flower turning its own pages to an empty spread;
- * then one button in the dark: "Move on to the next town".
+ * then the book of every flower turning its own pages. The one button,
+ * "Go to the next town", comes later: over the grey town, once the cart
+ * has gone from it (`askNextTown`, after the leaving shot).
  */
 import type { Scene } from '../render/loop';
-import { darkNow, ask } from '../ui/overlays';
+import { darkNow, ask, dismiss } from '../ui/overlays';
 import { clearBook, playBook, plates } from '../ui/book';
 import { sleep } from '../ui/sleep';
 import type { Game } from './meadow';
 import { BOOK_BEFORE_MS, BOOK_FADE_MS, END_LINE_FADE_MS, END_LINE_MS } from '../config';
 
-const NEXT_TOWN = 'Move on to the next town';
+const NEXT_TOWN = 'Go to the next town';
 const NO_MORE = 'There are no more flowers.';
 const DARK = '#17152a';                     // the same as #dusk
 
@@ -49,7 +50,7 @@ async function showLine(text: string): Promise<void> {
   }
 }
 
-/** The line, the book, then "Move on to the next town"; resolves when that is pressed, with the stage still dark. */
+/** The line, then the book; resolves once the book has gone, with the stage still dark. */
 export async function playEnding(game: Game): Promise<void> {
   darkNow();                                // already dark after the last morning; at once on a reload
   await sleep(BOOK_BEFORE_MS);
@@ -58,10 +59,14 @@ export async function playEnding(game: Game): Promise<void> {
   await playBook(plates(game.state.flowers), game.art);
   await sleep(BOOK_FADE_MS);               // #book's fade, so the button comes once the book has gone
   clearBook();                              // faded out: its plates need not stay in the page through the next town
+}
+
+/** "Go to the next town", over whatever the stage shows; resolves when it is pressed. */
+export async function askNextTown(): Promise<void> {
   const { layer, pressed } = ask(NEXT_TOWN);
   void layer.offsetWidth;                   // commit the hidden start so the button fades in
   layer.classList.add('on');
   layer.querySelector('button')?.focus({ preventScroll: true });
   await pressed;
-  layer.remove();                           // gone at once, so it never shows over the leaving shot as the dark lifts
+  dismiss(layer);
 }

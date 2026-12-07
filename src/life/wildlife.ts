@@ -9,10 +9,14 @@
  */
 import { W } from '../config';
 import { rng } from '../rng';
-import { assetDef } from '../art/manifest';
+import { assetDef, BUTTERFLY_COLOURS } from '../art/manifest';
 import type { Art } from '../art/loader';
 
-export interface Wildlife { update(dt: number): void; draw(ctx: CanvasRenderingContext2D, art: Art): void }
+export interface Wildlife {
+  update(dt: number): void; draw(ctx: CanvasRenderingContext2D, art: Art): void;
+  /** Whether a press at (x, y) lands on one of them (the cats only). */
+  hit?(x: number, y: number): boolean;
+}
 
 /** Where butterflies may wander, in game pixels. Kept below the dialogue box. */
 export interface Area { x0: number; y0: number; x1: number; y1: number }
@@ -40,7 +44,7 @@ export function createButterflies(count: number, seed: number, area: Area = WHOL
   if (avoid) return createSteeringButterflies(count, seed, area, avoid, kinds);
   const random = rng(seed);
   const between = (a: number, b: number) => a + random() * (b - a);
-  const flies = Array.from({ length: count }, () => {
+  const flies = Array.from({ length: count }, (_, i) => {
     const ax = between(110, 260), ay = between(45, 110);
     const cx = between(area.x0 + ax + FLUTTER_X, area.x1 - ax - FLUTTER_X);
     const cy = between(area.y0 + ay + FLUTTER_Y, area.y1 - ay - FLUTTER_Y);
@@ -51,6 +55,7 @@ export function createButterflies(count: number, seed: number, area: Area = WHOL
       px: between(0, 2 * Math.PI), py: between(0, 2 * Math.PI),
       wobble: between(1.6, 2.6), wp: between(0, 2 * Math.PI),
       flap: between(FLAP_MIN, FLAP_MAX), fp: random(),
+      colour: i % BUTTERFLY_COLOURS,                              // each a different colour, as far as the colours go
     };
   });
   let t = 0;
@@ -60,7 +65,7 @@ export function createButterflies(count: number, seed: number, area: Area = WHOL
       for (const b of flies) {
         const x = b.cx + b.ax * Math.sin(b.fx * t + b.px) + FLUTTER_X * Math.sin(b.wobble * t + b.wp);
         const y = b.cy + b.ay * Math.sin(b.fy * t + b.py) + FLUTTER_Y * Math.sin(b.wobble * 2.3 * t + b.wp);
-        const id = `butterfly-${Math.floor(t * b.flap + b.fp) % 2}`, { w, h } = assetDef(id);
+        const frame = Math.floor(t * b.flap + b.fp) % 2, id = b.colour ? `butterfly-c${b.colour}-${frame}` : `butterfly-${frame}`, { w, h } = assetDef(id);
         ctx.drawImage(art.get(id), x - w / 2, y - h / 2, w, h);
       }
     },
@@ -209,6 +214,10 @@ function drawCat(ctx: CanvasRenderingContext2D, art: Art, id: string, x: number,
   ctx.drawImage(img, x - w / 2, CAT_Y - h - lift, w, h);
 }
 
+/** Whether (x, y) is on a cat whose feet are at `catX` on the road. */
+const onCat = (catX: number, x: number, y: number) => Math.abs(x - catX) <= CAT_HIT_W / 2 && y <= CAT_Y + 6 && y >= CAT_Y - CAT_HIT_H;
+const CAT_HIT_W = 96, CAT_HIT_H = 90;
+
 /** The street's cats: none, one that strolls and sits (`count` 1), or two that play (`count` 2). */
 export function createCats(count: number): Wildlife {
   if (count <= 0) return { update() {}, draw() {} };
@@ -235,6 +244,7 @@ function createStrollingCat(): Wildlife {
       if (state.kind === 'away') return;
       drawCat(ctx, art, state.kind === 'sit' ? 'cat-sit' : `cat-walk-${Math.floor(walkT * CAT_FPS) % 2}`, x, -1);
     },
+    hit(px, py) { return state.kind !== 'away' && onCat(x, px, py); },
   };
 }
 
@@ -294,12 +304,14 @@ function createPlayingCats(): Wildlife {
     },
     draw(ctx, art) {
       cats.forEach((cat, i) => {
-        if (play.kind === 'rest') return drawCat(ctx, art, 'cat-sit', cat.x, cat.facing);
+        const kind = i ? 'cat-b' : 'cat';                     // two cats, two coats: ginger, and black and white
+        if (play.kind === 'rest') return drawCat(ctx, art, `${kind}-sit`, cat.x, cat.facing);
         const moving = play.kind === 'tumble' || i === runner || chasing(play);
         const lift = play.kind === 'tumble' ? Math.sin(Math.PI * play.t / TUMBLE_SECONDS) * TUMBLE_HOP : 0;
-        const id = moving ? `cat-walk-${Math.floor(cat.runT * RUN_FPS) % 2}` : 'cat-sit';
+        const id = moving ? `${kind}-walk-${Math.floor(cat.runT * RUN_FPS) % 2}` : `${kind}-sit`;
         drawCat(ctx, art, id, cat.x, cat.facing, lift);
       });
     },
+    hit(px, py) { return cats.some(cat => onCat(cat.x, px, py)); },
   };
 }

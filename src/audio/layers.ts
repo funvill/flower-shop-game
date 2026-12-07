@@ -22,7 +22,7 @@
  * rest happens to end: walk up to the frog and it croaks.
  */
 import { availableAudio } from '../art/loader';
-import { BELL_MAX, BELL_MIN, FIDDLE_AGAIN, LAYER_FADE, LAYER_LEVEL, SOUND_PROMPT_GAP, SOUND_PROMPT_LEVEL, SOUND_REST, SOUND_TICK, STAND_IN_LEVEL } from '../config';
+import { BELL_MAX, BELL_MIN, FIDDLE_AGAIN, LAYER_FADE, LAYER_LEVEL, SOUND_PROMPT_GAP, SOUND_PROMPT_LEVEL, SOUND_REST, SOUND_TICK, STAND_IN_LEVEL, TOUCH_CROAK, TOUCH_MEOW } from '../config';
 import type { LayerId } from '../story/sound';
 import { onAudioReady } from './sound';
 import { DEBUG } from '../debug';
@@ -60,6 +60,27 @@ const LEAD = 0.05;                               // seconds ahead a sound is sch
 let logged: Partial<Record<LayerId, number>> = {};
 
 onAudioReady(build);
+
+let out: { context: AudioContext; master: GainNode } | null = null;
+onAudioReady((context, master) => { out = { context, master }; });
+
+/** One sound made now, at `level` under the master gain, wherever she stands. */
+function once(play: Occasional['play'], level: number): void {
+  if (!out) return;
+  try {
+    const g = out.context.createGain();
+    g.gain.value = level;
+    g.connect(out.master);
+    play(out.context, g, out.context.currentTime + LEAD);
+  } catch {
+    // No sound for this press.
+  }
+}
+
+/** The frog, pressed: it croaks. */
+export function touchFrog(): void { once(croak, TOUCH_CROAK); }
+/** A cat, pressed: it meows. */
+export function touchCat(): void { once(meow, TOUCH_MEOW); }
 
 /**
  * Each layer to its level, 0 to 1, cross-fading there over LAYER_FADE

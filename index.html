@@ -33,7 +33,7 @@
   #dusk { position: absolute; inset: 0; background: #17152a; opacity: 0; transition: opacity var(--dusk-fade); pointer-events: none; }
   #dusk.on { opacity: 1; pointer-events: auto; }
 
-  /* The welcome and "Move on to the next town": a centred layer with one button (ui/overlays.ts ask()). */
+  /* The welcome and "Go to the next town": a centred layer with one button (ui/overlays.ts ask()). */
   .ask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
          gap: 1.6em; opacity: 0; transition: opacity var(--ask-fade); pointer-events: none; }
   .ask.on { opacity: 1; }
@@ -83,7 +83,7 @@
   .book { position: relative; width: 70%; aspect-ratio: 1.55; transform-style: preserve-3d; filter: drop-shadow(0 1em 2em #000a); }
   /* Cream paper, slightly foxed: a few faint brown spots and a darker edge, different on each side of the spread. */
   .pg { position: absolute; top: 0; width: 50%; height: 100%; box-sizing: border-box; background-color: #efe4cc;
-        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
         gap: 1em .8em; padding: 1.6em 1.8em;
         font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; color: #5a4634; }
   .pg.l { left: 0; border-radius: .4em 0 0 .4em; box-shadow: inset -1.4em 0 1.6em -1em #6b5a3855, inset 0 0 2.5em #a0784022;
@@ -115,7 +115,7 @@
   .plate-reason { margin-top: .15em; text-align: center; line-height: 1.1; font-size: .62em; color: #5a4634; opacity: .85;
                   font-family: 'Segoe Script', 'Bradley Hand', 'Snell Roundhand', 'Brush Script MT', cursive; }
   /* A treasured thing pressed flat in the plate's top corner. */
-  .plate .pressed { position: absolute; top: .3em; right: .3em; width: 26%; height: auto; opacity: .4; pointer-events: none; }
+  .plate .pressed { position: absolute; top: .3em; right: .3em; width: 26%; height: auto; pointer-events: none; }
   /* The one line in the dark before the book opens. */
   .end-line { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; pointer-events: none;
               font-size: 1.5em; letter-spacing: .04em; color: #fff6e0; opacity: 0; transition: opacity var(--end-line-fade); }

@@ -7,15 +7,16 @@
  */
 import { W, H, PATCH_RADIUS, LUCY_FLOWER, ARRIVAL_TRAVEL, ARRIVAL_PARKED, ARRIVAL_UNFOLD, ARRIVAL_TOTAL } from '../config';
 import type { GameState, Flower } from '../state/game';
-import { bloomed, frogOut, isRunDown } from '../state/rules';
+import { appleTreeStage, bloomed, frogOut, isRunDown, treesBare } from '../state/rules';
 import type { TownMap } from '../world/towns';
 import { cartRoad, besideCart } from '../world/farewell';
-import { CART_W, CART_H, SELLER_H } from '../world/placement';
+import { CART_W, SELLER_H } from '../world/placement';
 import { imageSize, type Art } from '../art/loader';
+import { decayId } from '../art/manifest';
+import { CART, SHELF, SHELF_FLOWER_H } from '../world/street';
 import { assetDef } from '../art/manifest';
-import { drawFaded, drawSpriteFaded, fadedColour, type Patch } from './fade';
+import { drawFaded, drawSpriteFaded, type Patch } from './fade';
 import { drawFrog } from '../life/frog';
-import { drawWashing } from '../life/washing';
 import { drawCartGifts, drawGift } from './gifts';
 import { rng } from '../rng';
 import type { PersonId } from '../story/script';
@@ -27,6 +28,8 @@ type Rect = { x: number; y: number; w: number; h: number };
 export type Item = { y: number; draw: () => void };
 
 export const WALK_FPS = 7;
+// The eight walk on four beats: standing, a step, standing, the other step.
+const VILLAGER_WALK_FPS = 6, WALK_LOOP = [0, 1, 0, 2];
 const BOB = 5, SHADOW_RX = 26, SHADOW_RY = 8;
 // The eight are drawn at her scale (250 high at the cart, SELLER_H here), so the child stays shorter; their treasured thing beside them.
 const PERSON_SCALE = SELLER_H / assetDef('seller-front').h, TREASURE_PX = 22, TREASURE_HEIGHT = 0.42;
@@ -108,22 +111,42 @@ const patchStage = (s: GameState) => {
   return f && f.pickedDay === null && !bloomed(s.day) ? 0 : 1;
 };
 
-// The apples on Sara's tree: how many, how far from the crown's middle they hang, and their colours.
-const APPLES = 9, APPLE_RX = 46, APPLE_RY = 34, APPLE_SEED = 77;
-const APPLE = '#d8342c', APPLE_DARK = '#7a1a18', APPLE_SHINE = '#f6a08c';
+// Sara's apple tree. The painted one is laid over with the ground just below it (a cottage's shadow carried up with it), and
+// the day's picture of the tree stands there, its foot this far under the old crown's middle, on a shadow of its own.
+const TREE_FOOT = 104, TREE_SHADOW_RX = 50, TREE_SHADOW_RY = 13, TREE_SHADOW = 'rgba(20, 70, 30, 0.35)';
 
-function drawApples(ctx: CanvasRenderingContext2D, tree: Point, fade: number): void {
-  const random = rng(APPLE_SEED);
-  for (let i = 0; i < APPLES; i++) {
-    const a = (i + random() * 0.7) / APPLES * Math.PI * 2, r = 0.35 + random() * 0.65;
-    const x = Math.round(tree.x + Math.cos(a) * APPLE_RX * r), y = Math.round(tree.y + Math.sin(a) * APPLE_RY * r);
-    ctx.fillStyle = fadedColour(APPLE_DARK, fade); ctx.fillRect(x - 4, y - 3, 8, 6); ctx.fillRect(x - 3, y - 4, 6, 8);
-    ctx.fillStyle = fadedColour(APPLE, fade); ctx.fillRect(x - 3, y - 3, 6, 6);
-    ctx.fillStyle = fadedColour(APPLE_SHINE, fade); ctx.fillRect(x - 2, y - 2, 2, 2);
-  }
+function drawAppleTree(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, art: Art, m: TownMap, day: number, fade: number): void {
+  const [x0, y0, x1, y1] = m.treeCover, [lx0, ly0, lx1, ly1] = m.treeLight, w = x1 - x0;
+  ctx.drawImage(canvas, x0, y1 + 2, w, 1, x0, y0, w, y1 - y0 + 2);
+  const open = lx0 === x0 ? x1 - 3 : x0 + 2;                       // plain grass, on the side away from the shadow
+  ctx.drawImage(canvas, open, y1 + 2, 1, 1, lx0, ly0, lx1 - lx0, ly1 - ly0);
+  const id = `tree-apple-${appleTreeStage(day)}`, { w: tw, h: th } = assetDef(id), x = m.appleTree.x, y = m.appleTree.y + TREE_FOOT;
+  ctx.fillStyle = TREE_SHADOW;
+  ctx.beginPath(); ctx.ellipse(x, y - 4, TREE_SHADOW_RX, TREE_SHADOW_RY, 0, 0, Math.PI * 2); ctx.fill();
+  drawSpriteFaded(ctx, art.get(id), art.faded(id), fade, x - tw / 2, y - th, tw, th);
 }
 
-// The painted fence is covered with the clear grass just above it, and the washing line stands there instead.
+/** The town's other trees, bare: each painted one is laid over with the ground beside it, and the dead tree stands at its foot. */
+function drawBareTrees(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, fadeAt: (x: number, y: number) => number): void {
+  // Every colour is read before anything is laid down, so no cover is filled from another.
+  const fills = m.trees.flatMap(t => t.covers).map(c => {
+    const [r, g, b] = ctx.getImageData(c.from.x, c.from.y, 1, 1).data;
+    return { rect: c.rect, colour: `rgb(${r}, ${g}, ${b})` };
+  });
+  for (const { rect: [x0, y0, x1, y1], colour } of fills) { ctx.fillStyle = colour; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  const { w, h } = assetDef(BARE_TREE);
+  for (const t of m.trees) {
+    ctx.fillStyle = TREE_SHADOW;
+    ctx.beginPath(); ctx.ellipse(t.foot.x, t.foot.y - 4, TREE_SHADOW_RX, TREE_SHADOW_RY, 0, 0, Math.PI * 2); ctx.fill();
+    drawSpriteFaded(ctx, art.get(BARE_TREE), art.faded(BARE_TREE), fadeAt(t.foot.x, t.foot.y), t.foot.x - w / 2, t.foot.y - h, w, h);
+  }
+}
+const BARE_TREE = 'tree-apple-2';   // until a bare tree of their own is painted, Sara's dead one
+
+// Which painted trees a ground no longer shows in leaf: they hide nobody (drawOccludersOver).
+const bare = new WeakMap<HTMLCanvasElement, { apple: boolean; other: boolean }>();
+
+// The painted fence is covered with the clear grass just above it: nothing stands there now.
 const COVER_PAD = 6, COVER_ABOVE = 2;
 
 function coverFence(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, spot: { x: number; y: number; w: number; h: number }): void {
@@ -166,12 +189,13 @@ export function createGround(art: Art): {
       key = next;
       drawFaded(gctx, art.get(m.background), art.faded(m.background), amount, ps);
       for (const spot of m.decaySpots) if (spot.kind === 'fence') coverFence(gctx, canvas, spot);
-      drawApples(gctx, m.appleTree, groundFadeAt(m.appleTree.x, m.appleTree.y, amount, ps));
-      for (const spot of m.decaySpots) {
-        if (spot.kind === 'fence' || !isRunDown({ x: spot.ax, y: spot.ay }, s)) continue;   // the washing line shows its own wear
-        const id = `decay-${spot.kind}`;
-        drawSpriteFaded(gctx, art.get(id), art.faded(id), groundFadeAt(spot.x, spot.y, amount, ps), spot.x - spot.w / 2, spot.y - spot.h / 2, spot.w, spot.h);
-      }
+      drawAppleTree(gctx, canvas, art, m, s.day, groundFadeAt(m.appleTree.x, m.appleTree.y, amount, ps));
+      if (treesBare(s.day)) drawBareTrees(gctx, art, m, (x, y) => groundFadeAt(x, y, amount, ps));
+      bare.set(canvas, { apple: appleTreeStage(s.day) > 0, other: treesBare(s.day) });
+      m.decaySpots.forEach((spot, n) => {
+        if (spot.kind === 'fence' || !isRunDown({ x: spot.ax, y: spot.ay }, s)) return;   // the old fence is only ever covered
+        drawDecay(gctx, art, spot, n, groundFadeAt(spot.x, spot.y, amount, ps));
+      });
       const patch = m.owned.find(o => o.kind === 'patch');
       if (patch) drawProp(gctx, art, `prop-patch-${patchStage(s)}`, patch.x, patch.y + 6, amount, ps);
       // An emptied window box shows no hole: its flower is the one standing on the box's point.
@@ -187,35 +211,46 @@ export function createGround(art: Art): {
 export const GRAVE_STONE = { dx: -22, dy: -14 };
 
 /**
- * What lives in the town besides its people: the washing line, bare once the ground under it has run down, and on the
- * first day the frog on the pond.
+ * What lives in the town besides its people: on the first day, the frog on the pond.
  */
-export function townLife(ctx: CanvasRenderingContext2D, m: TownMap, s: GameState, amount: number, ps: Patch[], t: number): Item[] {
+export function townLife(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, s: GameState, amount: number, ps: Patch[], t: number): Item[] {
   const items: Item[] = [];
-  for (const spot of m.decaySpots) {
-    if (spot.kind !== 'fence') continue;
-    const base = { x: spot.x, y: spot.y + spot.h / 2 - 2 };
-    items.push({ y: base.y, draw: () => drawWashing(ctx, base, spot.w, t, groundFadeAt(spot.x, spot.y, amount, ps), isRunDown({ x: spot.ax, y: spot.ay }, s)) });
-  }
-  if (frogOut(s.day)) items.push({ y: m.frog.y, draw: () => drawFrog(ctx, m.frog, t, groundFadeAt(m.frog.x, m.frog.y, amount, ps)) });
+  if (frogOut(s.day)) items.push({ y: m.frog.y, draw: () => drawFrog(ctx, art, m.frog, t, groundFadeAt(m.frog.x, m.frog.y, amount, ps)) });
   return items;
 }
 
-/** The grave stone stands behind its flower, the window box in front of its stems; both stay, empty, once it is picked. And Peter's hive. */
-export function ownedProps(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, amount: number, ps: Patch[]): Item[] {
+/** The grave stone stands behind its flower, and so does the window box, so its flower's stem shows in front of the box as if planted in it; both stay, empty, once it is picked. And Peter's hive, Rose's easel (`easelBlank`: she has given her paints away) and Mary's bench. */
+export function ownedProps(ctx: CanvasRenderingContext2D, art: Art, m: TownMap, amount: number, ps: Patch[], easelBlank = false): Item[] {
   const items: Item[] = [];
   for (const o of m.owned) {
     if (o.kind === 'grave') items.push({ y: o.y + GRAVE_STONE.dy, draw: () => drawProp(ctx, art, 'prop-grave', o.x + GRAVE_STONE.dx, o.y + GRAVE_STONE.dy, amount, ps) });
-    if (o.kind === 'box') items.push({ y: o.y + 1, draw: () => drawProp(ctx, art, 'prop-box', o.x, o.y + 4, amount, ps) });
+    if (o.kind === 'box') items.push({ y: o.y - 1, draw: () => drawProp(ctx, art, 'prop-box', o.x, o.y + 4, amount, ps) });
   }
-  items.push({ y: m.hive.y, draw: () => drawProp(ctx, art, 'prop-hive', m.hive.x, m.hive.y, amount, ps) });
+  for (const h of [m.hive, ...m.hives]) items.push({ y: h.y, draw: () => drawProp(ctx, art, 'prop-hive', h.x, h.y, amount, ps) });
+  items.push({ y: m.easel.y, draw: () => drawProp(ctx, art, easelBlank ? 'prop-easel-blank' : 'prop-easel', m.easel.x, m.easel.y, amount, ps) });
+  items.push({ y: m.bench.y, draw: () => drawProp(ctx, art, 'prop-bench', m.bench.x, m.bench.y, amount, ps) });
   return items;
+}
+
+/**
+ * The wear on one decay spot, the `n`th in its list, faded by `fade`. A boarded window, a murky pond and the like fill
+ * their spot; a roof hole, a path crack and the other weeds and ruined things keep their own shape inside the spot.
+ */
+export function drawDecay(ctx: CanvasRenderingContext2D, art: Art, spot: { kind: string; x: number; y: number; w: number; h: number }, n: number, fade: number): void {
+  const id = decayId(spot.kind, n), img = art.get(id);
+  let { w, h } = spot;
+  if (id !== `decay-${spot.kind}` && !art.isPlaceholder(id)) {
+    const s = imageSize(img), k = Math.min(spot.w / s.w, spot.h / s.h);
+    w = s.w * k; h = s.h * k;
+  }
+  drawSpriteFaded(ctx, img, art.faded(id), fade, spot.x - w / 2, spot.y - h / 2, w, h);
 }
 
 /** Redraws, from the ground canvas, whatever stands in front of someone whose sprite is `r` and whose feet are at `feetY`. */
 export function drawOccludersOver(ctx: CanvasRenderingContext2D, ground: HTMLCanvasElement, m: TownMap, r: Rect, feetY: number): void {
+  const leafless = bare.get(ground);
   for (const o of m.occluders) {
-    if (o.baseY <= feetY) continue;
+    if (o.baseY <= feetY || (o.tree && leafless?.[o.tree])) continue;   // a bare tree hides nobody
     const xs = o.poly.map(p => p[0]), ys = o.poly.map(p => p[1]);
     if (Math.max(...xs) < r.x || Math.min(...xs) > r.x + r.w || Math.max(...ys) < r.y || Math.min(...ys) > r.y + r.h) continue;
     ctx.save();
@@ -239,6 +274,20 @@ export function drawSeller(ctx: CanvasRenderingContext2D, art: Art, ground: HTML
   drawOccludersOver(ctx, ground, m, r, pos.y);
 }
 
+/**
+ * The picture of one of the eight mid-stride: facing `dir`, `seconds` into the walk, sized so that standing they are `tall`
+ * (each frame keeps its own shape, so a long stride is wider). Null while the walk pictures are not made.
+ */
+export function walkFrame(art: Art, person: number, worn: boolean, dir: Dir, seconds: number, tall: number, carry = false): { id: string; w: number; h: number } | null {
+  const frame = WALK_LOOP[Math.floor(Math.max(0, seconds) * VILLAGER_WALK_FPS) % WALK_LOOP.length];
+  // `carry`: the worn walk with their treasured thing in their hands, a set of its own with its own standing frame.
+  const set = carry ? 'worn-carry' : `${worn ? 'worn-' : ''}walk`;
+  const id = `villager-${set}-${person}-${dir}-${frame}`, stand = carry ? `villager-worn-carry-${person}-front-0` : `villager-walk-${person}-front-0`;
+  if (art.isPlaceholder(id) || art.isPlaceholder(stand)) return null;
+  const k = tall / imageSize(art.get(stand)).h, s = imageSize(art.get(id));
+  return { id, w: Math.round(s.w * k), h: Math.round(s.h * k) };
+}
+
 /** How big one of the eight is drawn in the meadow. */
 export function personSize(person: PersonId): { w: number; h: number } {
   const def = assetDef(`villager-${person}`);
@@ -252,11 +301,11 @@ export function handOf(p: Figure): Point {
 }
 
 /** A treasured thing out of its owner's hand in the meadow (Lucy's kite in the air): centred on `at`, turned `tilt` radians. */
-export function drawTreasureAt(ctx: CanvasRenderingContext2D, art: Art, treasure: string, at: Point, tilt: number, alpha: number): void {
+export function drawTreasureAt(ctx: CanvasRenderingContext2D, art: Art, treasure: string, at: Point, tilt: number, alpha: number, px = TREASURE_PX): void {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(at.x, at.y); ctx.rotate(tilt);
-  drawGift(ctx, art, treasure, 0, 0, TREASURE_PX);
+  drawGift(ctx, art, treasure, 0, 0, px);
   ctx.restore();
 }
 
@@ -267,33 +316,47 @@ export interface Figure { person: PersonId; x: number; y: number; flip: boolean;
  * One of the eight, `worn` or not, faded by `amount`, lifted `bob` px and
  * leaning `lean` radians about their feet; their treasured thing, if they
  * still have it, beside them in full colour; then whatever they are behind.
+ * With `walk` they are mid-stride the way they are going (the bob is only for when those pictures are missing).
  */
 export function drawPerson(
   ctx: CanvasRenderingContext2D, art: Art, ground: HTMLCanvasElement, m: TownMap, p: Figure,
-  look: { worn: boolean; amount: number; bob: number; lean?: number; treasure?: string | null },
+  look: { worn: boolean; amount: number; bob: number; lean?: number; treasure?: string | null; walk?: { dir: Dir; seconds: number }; pose?: string; poseStand?: string },
 ): void {
-  const id = look.worn ? `villager-worn-${p.person}` : `villager-${p.person}`;
-  const { w, h } = personSize(p.person);
-  const r = { x: Math.round(p.x - w / 2), y: Math.round(p.y - h + 4 - look.bob), w, h };
+  const stride = look.walk ? walkFrame(art, p.person, look.worn, look.walk.dir, look.walk.seconds, personSize(p.person).h) : null;
+  // `pose`: another picture of them (a wave), drawn at their height, if it has been made.
+  const pose = !stride && look.pose && !art.isPlaceholder(look.pose) ? look.pose : null;
+  const id = stride ? stride.id : pose ?? (look.worn ? `villager-worn-${p.person}` : `villager-${p.person}`);
+  // A pose is scaled as its own standing frame (`poseStand`) would be to their height, so a raised hand does not shrink them.
+  const stood = personSize(p.person), posed = pose ? imageSize(art.get(pose)) : null;
+  const k = posed ? stood.h / imageSize(art.get(look.poseStand && !art.isPlaceholder(look.poseStand) ? look.poseStand : pose!)).h : 1;
+  const { w, h } = stride ?? (posed ? { w: Math.round(posed.w * k), h: Math.round(posed.h * k) } : stood), bob = stride ? 0 : look.bob;
+  const r = { x: Math.round(p.x - w / 2), y: Math.round(p.y - h + 4 - bob), w, h };
   ctx.save();
   ctx.globalAlpha = p.alpha;
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
   ctx.beginPath(); ctx.ellipse(p.x, p.y, SHADOW_RX * 0.8, SHADOW_RY * 0.8, 0, 0, Math.PI * 2); ctx.fill();
   if (look.lean) { ctx.translate(p.x, p.y); ctx.rotate(look.lean); ctx.translate(-p.x, -p.y); }
-  if (p.flip && !art.isPlaceholder(id)) { ctx.translate(2 * p.x, 0); ctx.scale(-1, 1); }   // mirrored about their feet; never a backwards label
+  if (p.flip && !stride && !art.isPlaceholder(id)) { ctx.translate(2 * p.x, 0); ctx.scale(-1, 1); }   // mirrored about their feet; never a backwards label; a stride is drawn the way it goes
   drawSpriteFaded(ctx, art.get(id), art.faded(id), look.amount, r.x, r.y, r.w, r.h);
   ctx.restore();
   if (look.treasure) {
     ctx.globalAlpha = p.alpha;
     const hand = handOf(p);
-    drawGift(ctx, art, look.treasure, hand.x, hand.y - look.bob, TREASURE_PX);
+    drawGift(ctx, art, look.treasure, hand.x, hand.y - bob, TREASURE_PX);
     ctx.globalAlpha = 1;
   }
   drawOccludersOver(ctx, ground, m, { x: r.x - TREASURE_PX, y: r.y, w: r.w + 2 * TREASURE_PX, h: r.h }, p.y);
 }
 
+/** Where the `i`th flower of the day stands on the meadow's cart at `at`, and how tall: the street's shelf, at the meadow's scale. */
+export function shelfPlace(i: number, at: Point): Point & { h: number } {
+  const p = SHELF[i % SHELF.length];
+  return { x: at.x + (p.x - CART.x) * CART_SCALE, y: at.y + (p.y - CART.y) * CART_SCALE, h: SHELF_FLOWER_H * CART_SCALE };
+}
+
 /** The meadow's cart (`id`: travelling, closed or open) with its base centre at `at`, this town's `gifts` on it. */
 export function drawCart(ctx: CanvasRenderingContext2D, art: Art, at: Point & { id: string }, gifts: string[]): void {
-  ctx.drawImage(art.get(at.id), at.x - CART_W / 2, at.y - CART_H, CART_W, CART_H);
+  const { w, h } = assetDef(at.id);                    // folded away it is lower and narrower, at the same scale
+  ctx.drawImage(art.get(at.id), at.x - w * CART_SCALE / 2, at.y - h * CART_SCALE, w * CART_SCALE, h * CART_SCALE);
   drawCartGifts(ctx, art, gifts, at, CART_SCALE);
 }

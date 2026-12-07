@@ -1,4 +1,4 @@
-import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catCount, grassSway, kindLeft, liveliness, ambientVolume, bloomed, canPick, frogOut } from '../src/state/rules';
+import { colourLevel, isRunDown, streetStage, isWorn, butterflyCount, catCount, appleTreeStage, treesBare, grassSway, kindLeft, liveliness, ambientVolume, bloomed, canPick, frogOut } from '../src/state/rules';
 import { DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY, SAVE_VERSION } from '../src/config';
 const state = (day: number, pickedDays: (number | null)[]) => ({ version: SAVE_VERSION as typeof SAVE_VERSION, town: 0, day, phase: 'morning' as const, basket: [], queue: [], served: 0,
   flowers: Array.from({ length: 30 }, (_, i) => ({ id: i, x: i * 40, y: 400, type: 0, pickedDay: pickedDays[i] ?? null, pickedSlot: null })) });
@@ -18,6 +18,8 @@ test('street and villagers by day', () => {
 test('life drains', () => {
   expect([1, 2, 3, 4, 5].map(butterflyCount)).toEqual([6, 4, 2, 0, 0]);
   expect([1, 2, 3, 4, 5, 6].map(catCount)).toEqual([2, 1, 1, 0, 0, 0]);
+  expect([1, 2, 3, 4, 5, 6].map(appleTreeStage)).toEqual([0, 0, 1, 1, 2, 2]);   // in leaf, bare, dead: never back
+  expect([1, 2, 3, 4, 5, 6].map(treesBare)).toEqual([false, false, false, true, true, true]);
   expect([1, 2, 3, 4, 5].map(grassSway)).toEqual([1, 1, 0.8, 0.5, 0]);
   expect(ambientVolume(5)).toBe(0); expect(liveliness(6, 3)).toBeCloseTo(0.8 * 0.3, 5); expect(liveliness(0, 3)).toBeCloseTo(0.8, 5);
 });

@@ -16,16 +16,16 @@ import { standFor, clear, type Core } from '../world/posts';
 import { findPath } from '../world/path';
 import { step } from '../world/movement';
 
-/** One person as the scene draws them. `flip`: mirrored, facing left. */
+/** One person as the scene draws them. `flip`: mirrored, facing left. `dir`: the way they walk, or last walked. */
 export interface Villager {
-  person: PersonId; x: number; y: number; flip: boolean; walking: boolean;
+  person: PersonId; x: number; y: number; flip: boolean; dir: 'front' | 'back' | 'left' | 'right'; walking: boolean;
   treasure: string | null; bubble: string | null; alpha: number;
 }
 
 type Point = { x: number; y: number };
 
 interface Walker {
-  person: PersonId; post: Post; x: number; y: number; flip: boolean;
+  person: PersonId; post: Post; x: number; y: number; flip: boolean; dir: Villager['dir'];
   route: Point[]; goal: Point | null; stuck: number; walking: boolean;
   goingIn: boolean; gone: boolean; alpha: number;
   /** A stroller's spot away from their place, while they are out at it; the seconds until they next set off. */
@@ -36,6 +36,8 @@ interface Walker {
 interface Talk { who: PersonId[]; lines: Bubble[]; near: boolean; wait: number; at: number; left: number; beat: boolean; armed: boolean }
 
 const STUCK_SECONDS = 0.6, STUCK_SHARE = 0.3;   // a waypoint they make almost no headway towards for this long is given up
+const TURN_BIAS = 1.3;                           // how much more one axis must lead before a walker turns to face it
+const ASKED = 1000;                              // seconds a pressed person's talk is put ahead of every other
 const ARRIVED = 0.5;                             // px
 const STROLL_TRIES = 6;                          // spots tried for a stroll before waiting for the next
 const STROLL_DETOUR = 2;                         // a spot whose way there is longer than this many times the straight line is passed over
@@ -45,6 +47,8 @@ const readSeconds = (b: Bubble) => BUBBLE_READ + BUBBLE_READ_PER_CHAR * b.line.l
 export function createPeople(day: number, served: number, map: TownMap, seed: number): {
   update(dt: number, cores: Core[], seller: Point): void;
   list(): Villager[];
+  /** `person` is pressed: what they have to say today is said now, or as soon as they stand still. False if they have nothing to say or are not out. */
+  speak(person: PersonId): boolean;
 } {
   const today = Number.isInteger(day) && day >= 1 && day <= DAYS ? day : 0;   // nobody is out on the morning after the last day
   const random = rng(seed);
@@ -52,7 +56,7 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
 
   const walkers: Walker[] = (today ? outToday(today) : []).map(person => {
     const post = map.posts.find(p => p.person === person)!;
-    return { person, post, x: post.x, y: post.y, flip: false, route: [], goal: null, stuck: 0, walking: false, goingIn: false, gone: false, alpha: 1, spot: null, rest: between(STROLL_REST_MIN, STROLL_REST_MAX) };
+    return { person, post, x: post.x, y: post.y, flip: false, dir: 'front', route: [], goal: null, stuck: 0, walking: false, goingIn: false, gone: false, alpha: 1, spot: null, rest: between(STROLL_REST_MIN, STROLL_REST_MAX) };
   });
   const byId = (id: PersonId) => walkers.find(w => w.person === id);
 
@@ -76,6 +80,13 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
     const to = step(w, dx, dy, t, map, PERSON_SPEED), moved = Math.hypot(to.x - w.x, to.y - w.y);
     w.x = to.x; w.y = to.y;
     if (Math.abs(dx) > ARRIVED) w.flip = dx < 0;
+    // The way they are going: sideways when it is mostly across, else up or down the meadow. On a slant they keep
+    // the way they already face (TURN_BIAS), so a winding route does not flick them between side-on and face-on.
+    if (moved > 0) {
+      const sideways = w.dir === 'left' || w.dir === 'right';
+      const across = Math.abs(dx) * (sideways ? TURN_BIAS : 1) >= Math.abs(dy) * (sideways ? 1 : TURN_BIAS);
+      w.dir = across ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'back' : 'front');
+    }
     w.stuck = moved < PERSON_SPEED * t * STUCK_SHARE ? w.stuck + dt : 0;
     if (w.stuck > STUCK_SECONDS) { w.route.shift(); w.stuck = 0; }
   };
@@ -183,10 +194,22 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
     },
     list() {
       return walkers.filter(w => !w.gone).map(w => ({
-        person: w.person, x: w.x, y: w.y, flip: w.flip, walking: w.walking, alpha: w.alpha,
+        person: w.person, x: w.x, y: w.y, flip: w.flip, dir: w.dir, walking: w.walking, alpha: w.alpha,
         treasure: hasTreasure(w.person, today, served) ? CAST[w.person].treasure : null,
         bubble: saying(w.person),
       }));
+    },
+
+    speak(person) {
+      const w = byId(person);
+      if (!w || w.gone || w.goingIn) return false;
+      const t = talks.find(k => k.lines.some(b => b.person === person)) ?? talks.find(k => k.who.includes(person));
+      if (!t || !possible(t)) return false;
+      if (t.at >= 0) return true;                                      // already being said
+      for (const k of talks) if (k.at >= 0) { k.at = -1; k.beat = false; k.wait = 0; }
+      pause = 0;
+      if (ready(t)) start(t); else t.wait = -ASKED;                    // first in line once everyone in it stands still
+      return true;
     },
   };
 }

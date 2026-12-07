@@ -771,6 +771,16 @@ Revision 5 or from any earlier section, this revision wins.
   with all eight waving, is the last picture of every town.
 - **The end button** reads "Move on to the next town".
 
+- **Later again:** Peter keeps three hives in a row (`hives` on each
+  town map) and says "A few hives" and "The last jar." The eight wave
+  the cart off with their waving pictures (pack v7), and its gifts are
+  packed away as it leaves. The book shows four plates to a page, two
+  by two. The face over someone who goes without is blue. The cottage
+  windows no longer light at dusk. A villager taking a flower will
+  stand with empty hands held out once that picture is made
+  (`assets/generated/prompts.md`, 17b); the flower goes with them as
+  they walk off and fades as they do.
+
 ### What this revision overrides
 
 - Revision 4, "Words on screen" and change 13: the end button's words
@@ -991,3 +1001,48 @@ None of the sound has been listened to by the agent, which cannot hear.
   The bees are now one of the six layers that play from a file, with
   the code-made buzz as their stand-in.
 - **The birdsong loop stays as it is.**
+
+## Revision 10: the owner's changes of 2026-12-06 (after playing it)
+
+- **The book is bright.** Its plates are sharp and in full colour, each
+  a little askew; none is faded, blurred or lost. It closes on the last
+  spread that has a flower on it: there is no empty spread.
+- **The button comes after the cart has gone.** The book closes, the
+  leaving shot plays, and once the road is empty "Move on to the next
+  town" appears over the grey town.
+- **The button reads "Go to the next town"** (it was "Move on to the next
+  town").
+- **Pressing things in the meadow.** One of the eight says what they
+  have to say that day (nothing, if they have no line); the frog croaks;
+  a cat meows, in the meadow and on the street.
+- **Sara's apple tree changes.** The painted tree is covered and a tree
+  of three pictures stands there: in leaf and fruit, bare with its last
+  three apples, dead (`APPLE_TREE` in `src/config.ts`).
+- **Gone:** the washing line (nothing stands where the fence was), the
+  drifting cloud shadows, and the potted plants, planter and wheelbarrow
+  among the run-down ground.
+- **The meadow's people walk** with their own walking pictures; picked
+  flowers fly to her cart; the easel and the bench stand by Rose and
+  Mary; Peter's jar stands on the grass by his hive.
+- **At the cart:** the gifts heap on the ground beside it and the queue
+  walks in front of the heap; a villager carries only the thing they
+  give that day; a flower handed over is carried off smaller.
+- **Words:** the lines changed this day are in `src/story/script.ts`.
+
+- **Later the same day:** at the cart the gift is given first and then
+  the flower goes from the shelf to the middle of their hands; whoever
+  passes a flower on walks in front of the queue but behind the one it
+  is for; boarded windows stay behind the street's trees; the face over
+  someone who goes without is a small sad face with a tear; worn
+  villagers walk up with their treasured thing in their hands. In the
+  meadow the other trees stand bare from day four (`TREES_BARE`), and
+  Rose's easel is blank once her paints are given. In the leaving shot
+  the cart jolts, rocks and raises dust, and the eight no longer sway:
+  they wait on waving pictures (`assets/generated/prompts.md`, 17).
+
+### What this revision overrides
+
+- Revisions 5 and 9: the book's faded plates and its empty last spread.
+- Revision 5: the button before the leaving shot.
+- Revision 8: the washing line.
+- Revision 5: the cottage windows lighting at dusk, and the cart leaving heaped with gifts.

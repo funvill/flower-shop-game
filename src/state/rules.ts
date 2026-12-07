@@ -1,4 +1,4 @@
-import { FROG_DAYS, TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
+import { FROG_DAYS, TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, APPLE_TREE, TREES_BARE, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
 import type { GameState } from './game';
 import { BEARING, CAST } from '../story/script';
 
@@ -52,6 +52,16 @@ export function butterflyCount(day: number): number {
 
 export function catCount(day: number): number {
   return CATS[dayIndex(day)];
+}
+
+/** Which picture of Sara's apple tree the day shows: 0 in leaf and fruit, 1 bare with its last apples, 2 dead. */
+export function appleTreeStage(day: number): number {
+  return APPLE_TREE[dayIndex(day)];
+}
+
+/** Whether the town's other trees stand bare that day. */
+export function treesBare(day: number): boolean {
+  return TREES_BARE[dayIndex(day)] > 0;
 }
 
 export function liveliness(villager: number, day: number): number {

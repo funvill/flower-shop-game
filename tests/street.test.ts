@@ -33,10 +33,12 @@ test('no gift place covers the seller or a shelf flower', () => {
     for (const p of SHELF) expect(meet(giftRect(g), rect(p.x, p.y, FLOWER)), `${g.x},${g.y} meets a flower`).toBe(false);
   }
 });
-test('gift places are at least 48 px apart', () => {
+test('the gifts make one heap beside the cart: no two in the same place, all close together, below her feet', () => {
   for (let i = 0; i < GIFT_SPOTS.length; i++) for (let j = i + 1; j < GIFT_SPOTS.length; j++) {
     const a = GIFT_SPOTS[i], b = GIFT_SPOTS[j];
-    expect(Math.hypot(a.x - b.x, a.y - b.y), `${i} and ${j}`).toBeGreaterThanOrEqual(48);
+    expect(Math.hypot(a.x - b.x, a.y - b.y), `${i} and ${j}`).toBeGreaterThanOrEqual(24);
+    expect(Math.hypot(a.x - b.x, a.y - b.y), `${i} and ${j}`).toBeLessThanOrEqual(200);
+    expect(a.y - GIFT.h / 2).toBeGreaterThan(SELLER.y);
   }
 });
 test('gift places and the windows are on screen', () => {

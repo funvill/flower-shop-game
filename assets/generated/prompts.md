@@ -735,10 +735,12 @@ wooden fence right of the pond removed and plain grass in its place,
 with a washing line on two wooden posts standing there instead (a
 sheet, a red shirt, blue trousers, a yellow cloth); red apples in the
 crown of the round tree between the red and the blue cottage; one lily
-pad on the pond. When this exists, the code-drawn washing line, apples
-and grass cover come out (`src/render/meadow.ts`, `src/life/washing.ts`),
-and the run-down washing line (bare, one post leaning) takes the place
-of the broken fence in `decay.jpg`. The frog stays drawn in code, since
+pad on the pond. Since Revision 10 the game has no washing line, and
+Sara's tree is its own three pictures (`apple-tree-states.png`: in leaf
+and fruit, bare with three apples, dead; cut to `tree-apple-0..2` and
+drawn over the painted tree, which is covered with grass). A repaint now
+wants only the fence gone and that tree gone, so the covers in
+`src/render/meadow.ts` can come out. The frog stays drawn in code, since
 it is there on day one only.
 
 ### 16. The gifts, larger
@@ -746,3 +748,51 @@ it is there on day one only.
 `treasures.jpg` and `gifts.jpg` (10 and 11 above) are now also shown
 large, 256 px across, when given. Nothing new to make: paint them with
 enough detail to be looked at closely.
+
+## Revision 10 (asked for; stood in for in code until made)
+
+Same style, palette and outline as the villager walk sheets and the
+apple tree. Transparent PNG, nearest-neighbour.
+
+### 17. The eight waving goodbye (`<name>-wave.png`): made
+
+Delivered in pack v7 (`flower-shop-v7-waves`): one sheet per villager,
+four columns by two rows. Row one is the healthy design, row two the
+worn; the columns are standing, arm raised, hand out, hand in. Cut to
+`villager-wave-<n>-0..3` and `villager-worn-wave-<n>-0..3`; the leaving
+shot loops frames 1, 2, 3, 2 (`WAVE_FPS`).
+
+### 17b. Empty hands held out, to take a flower (`<name>-receive.png`)
+
+One sheet per villager, facing front, standing still, both hands held
+together in front of the body at the waist, open and empty, as if about
+to be handed something small. Two frames side by side in one row: the
+healthy design, then the worn. Head and feet where they are in that
+villager's standing frame, and the same height. Cut to
+`villager-receive-<n>` and `villager-worn-receive-<n>`; at the cart the
+flower is drawn in their hands. Until then they take it standing.
+
+### 18. A tree of the meadow's own, in three states (`tree-states.png`)
+
+The round tree painted five times in `meadow.jpg` (not the apple tree):
+three pictures in one row, the same trunk in each: in full leaf as
+painted; thin, half its leaves gone and yellowing; bare and dead. No
+fruit. The same size and layout as `apple-tree-states.png`. Until then
+the other trees are the painted ones until day four and then Sara's
+dead tree (`BARE_TREE` in `src/render/meadow.ts`), which has a withered
+apple on it.
+
+### 19. The street's trees, bare (`street-trees-bare.png`)
+
+The three trees painted in `street.jpg` still stand in full leaf on the
+last day: they are part of the picture. Either the street painted again
+with no trees and the trees as separate pictures (in leaf, thin, bare),
+or one overlay the size of `street.jpg` holding only the three trees
+bare, in exactly the places of the painted ones, with the wall and
+windows behind them painted in where the leaves were.
+
+### 20. The cart rolling (`cart-roll.png`), if the leaving shot wants more
+
+The folded cart (`cart-travel`) twice, side by side, the same in
+everything but the wheels: their spokes a quarter turn on in the second.
+The game jolts and rocks the one picture now and raises dust behind it.

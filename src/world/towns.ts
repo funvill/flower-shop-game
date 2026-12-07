@@ -3,7 +3,8 @@
  * that goes with it; the street is the same in every town.
  */
 import { W } from '../config';
-import { TOWN_A, type DecaySpot, type Occluder, type OwnedSpot, type Post, type Rect } from './meadow';
+import { TOWN_A, type DecaySpot, type Occluder, type OwnedSpot, type Post, type Rect, type Tree } from './meadow';
+import { TOWN_C } from './meadow-c';
 
 export interface TownMap {
   background: string;                 // asset id
@@ -15,10 +16,21 @@ export interface TownMap {
   pond: { x: number; y: number };
   /** Peter's bee hive: the centre of its base. One of `solids` covers its foot. */
   hive: { x: number; y: number };
+  /** His other hives, beside it: the centre of each one's base. One of `solids` covers each. */
+  hives: { x: number; y: number }[];
+  /** Rose's easel and Mary's bench, each the centre of its base, just behind where she stands. One of `solids` covers each foot. */
+  easel: { x: number; y: number };
+  bench: { x: number; y: number };
   /** The middle of the frog's lily pad, on the pond's water. */
   frog: { x: number; y: number };
   /** The middle of the crown of the tree that bears apples: the one Sara planted, by the red cottage. */
   appleTree: { x: number; y: number };
+  /** The painted tree there is covered and a tree that changes by the day stands in its place: `treeCover` is what is laid
+   *  over with the ground just below it; `treeLight`, a corner of that above a cottage's shadow, is plain grass. */
+  /** The other painted trees, which stand bare once the town has faded (`treesBare`), back to front. */
+  trees: Tree[];
+  treeCover: Rect;
+  treeLight: Rect;
   /** Exactly three, in the order patch, grave, box: flowers 0, 1 and 2 stand on these points. */
   owned: OwnedSpot[];
   /** Eight, one per person: where they stand in the morning and the door they go in by. */
@@ -38,15 +50,21 @@ export function mirrorMap(m: TownMap, background: string): TownMap {
     solids: m.solids.map(flipRect),
     noPlant: m.noPlant.map(flipRect),
     decaySpots: m.decaySpots.map(s => ({ ...s, x: flipX(s.x), ax: flipX(s.ax) })),
-    occluders: m.occluders.map(o => ({ poly: o.poly.map(([x, y]): [number, number] => [flipX(x), y]), baseY: o.baseY })),
+    occluders: m.occluders.map(o => ({ ...o, poly: o.poly.map(([x, y]): [number, number] => [flipX(x), y]) })),
     cartSpot: flipPoint(m.cartSpot),
     cartSolid: flipRect(m.cartSolid),
     start: flipPoint(m.start),
     arrivalPath: m.arrivalPath.map(([x, y]): [number, number] => [flipX(x), y]),
     pond: flipPoint(m.pond),
     hive: flipPoint(m.hive),
+    hives: m.hives.map(flipPoint),
+    easel: flipPoint(m.easel),
+    bench: flipPoint(m.bench),
     frog: flipPoint(m.frog),
     appleTree: flipPoint(m.appleTree),
+    trees: m.trees.map(t => ({ foot: flipPoint(t.foot), covers: t.covers.map(c => ({ rect: flipRect(c.rect), from: flipPoint(c.from) })) })),
+    treeCover: flipRect(m.treeCover),
+    treeLight: flipRect(m.treeLight),
     owned: m.owned.map(o => ({ ...o, x: flipX(o.x) })),
     posts: m.posts.map(p => ({ ...p, x: flipX(p.x), door: flipPoint(p.door) })),
   };
@@ -55,14 +73,13 @@ export function mirrorMap(m: TownMap, background: string): TownMap {
 const TOWN_MAPS: TownMap[] = [
   TOWN_A,
   mirrorMap(TOWN_A, 'meadow-b'),
-  // Interim: the first town's map under its own background id; authored afresh when its picture is painted.
-  { ...TOWN_A, background: 'meadow-c' },
+  TOWN_C,
 ];
 
 /** How many towns there are; after the last comes the first again. */
 export const TOWNS = TOWN_MAPS.length;
 
-/** Town 0 is the meadow as painted, town 1 its mirror image, town 2 the first town again until it has its own picture. */
+/** Town 0 is the meadow as painted, town 1 its mirror image, town 2 the third painting with its own map. */
 export function townMap(town: number): TownMap {
   const m = TOWN_MAPS[town];
   if (!m) throw new Error(`no such town: ${town}`);

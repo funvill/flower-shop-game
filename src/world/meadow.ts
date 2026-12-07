@@ -23,7 +23,10 @@ export interface OwnedSpot { kind: 'patch' | 'grave' | 'box'; x: number; y: numb
 export interface Post { person: PersonId; x: number; y: number; door: { x: number; y: number }; }
 
 /** Drawn over her when her feet are above `baseY` (a tree's trunk base, a cottage's wall base). */
-export interface Occluder { poly: [number, number][]; baseY: number; }
+/** `tree`: it is a painted tree (Sara's apple tree, or another), which hides nobody once it stands bare. */
+export interface Occluder { poly: [number, number][]; baseY: number; tree?: 'apple' | 'other' }
+/** A painted tree that goes bare: `covers` are laid over it in turn, each filled with the ground's colour at `from`; a bare tree then stands with its foot at `foot`. */
+export interface Tree { foot: { x: number; y: number }; covers: { rect: Rect; from: { x: number; y: number } }[] }
 
 /** Where her feet box may be. The top is open up to the cottage walls and the tree trunks. */
 const WALK_BOUNDS: Rect = [30, 160, 1346, 756];
@@ -37,10 +40,21 @@ const START = { x: 940, y: 446 };
 /** Peter's bee hive (base centre), right of where he stands, between two flowers and clear of both in every town. */
 const HIVE = { x: 1322, y: 376 };
 const HIVE_SOLID: Rect = [1304, 360, 1340, 376];
+/** His other two hives, in a row with the first: he stands among them. */
+const MORE_HIVES = [{ x: 1214, y: 366 }, { x: 1158, y: 366 }];
+const MORE_HIVE_SOLIDS: Rect[] = MORE_HIVES.map(h => [h.x - 18, h.y - 16, h.x + 18, h.y]);
+
+/** Rose's easel, a step in front of her and to her right, well clear of the pond's water, and Mary's bench just behind her (base centres); the easel 46 by 65, the bench 70 by 48. */
+const EASEL = { x: 400, y: 492 }, BENCH = { x: 555, y: 240 };
+const EASEL_SOLID: Rect = [382, 482, 418, 492], BENCH_SOLID: Rect = [522, 232, 588, 240];
+/** No flower grows where the bench would hide it. The easel takes no flower's ground: the one that stands before its legs stays where it always was. */
+const FURNITURE: Rect[] = [[520, 192, 590, 240]];
+
+/** Where a fence stood in the first painting, and later a washing line: open grass now, that anyone may cross, but still no flower's ground (so the flowers stand where they always did). */
+const OLD_FENCE: Rect = [410, 375, 578, 422];
 
 const SOLIDS: Rect[] = [
   [95, 395, 328, 548],    // pond (must stay first)
-  [410, 375, 578, 422],   // the washing line (the painted fence's foot)
   [45, 420, 90, 458],     // stones left of the pond
   [96, 358, 120, 378],    // stone above the pond
   [1000, 307, 1046, 350], // rock below the yellow cottage's path
@@ -57,19 +71,21 @@ const SOLIDS: Rect[] = [
   [1262, 40, 1300, 80],   // trunk, upper tree far right
   [1330, 140, 1376, 185], // trunk, lower tree far right
   HIVE_SOLID,             // Peter's bee hive
+  ...MORE_HIVE_SOLIDS,
+  EASEL_SOLID, BENCH_SOLID,
   CART_SOLID,             // the parked cart (must stay last)
 ];
 
 const OCCLUDERS: Occluder[] = [
   // trees: crown and trunk; baseY is the trunk base
   // far left: the rear (upper) tree, then the front (lower) tree, whose crown overlaps it
-  { poly: [[0, 0], [145, 0], [145, 105], [105, 120], [0, 120]], baseY: 125 },
-  { poly: [[0, 78], [60, 72], [100, 92], [105, 120], [105, 200], [92, 214], [62, 216], [60, 255], [8, 255], [0, 240]], baseY: 252 },
-  { poly: [[445, 0], [585, 0], [585, 100], [550, 125], [545, 155], [490, 155], [485, 125], [445, 100]], baseY: 155 },
-  { poly: [[852, 0], [995, 0], [995, 100], [955, 125], [952, 158], [898, 158], [893, 125], [852, 100]], baseY: 155 },
+  { poly: [[0, 0], [145, 0], [145, 105], [105, 120], [0, 120]], baseY: 125, tree: 'other' },
+  { poly: [[0, 78], [60, 72], [100, 92], [105, 120], [105, 200], [92, 214], [62, 216], [60, 255], [8, 255], [0, 240]], baseY: 252, tree: 'other' },
+  { poly: [[445, 0], [585, 0], [585, 100], [550, 125], [545, 155], [490, 155], [485, 125], [445, 100]], baseY: 155, tree: 'apple' },
+  { poly: [[852, 0], [995, 0], [995, 100], [955, 125], [952, 158], [898, 158], [893, 125], [852, 100]], baseY: 155, tree: 'other' },
   // far right: the rear (upper) tree, then the front (lower) tree
-  { poly: [[1218, 0], [1376, 0], [1300, 40], [1300, 80], [1262, 80], [1218, 40]], baseY: 80 },
-  { poly: [[1300, 40], [1376, 0], [1376, 185], [1334, 185], [1334, 142], [1310, 136], [1294, 126], [1289, 100], [1293, 60]], baseY: 182 },
+  { poly: [[1218, 0], [1376, 0], [1300, 40], [1300, 80], [1262, 80], [1218, 40]], baseY: 80, tree: 'other' },
+  { poly: [[1300, 40], [1376, 0], [1376, 185], [1334, 185], [1334, 142], [1310, 136], [1294, 126], [1289, 100], [1293, 60]], baseY: 182, tree: 'other' },
   // cottages: roof and front wall; baseY is the wall base. The red cottage's side wing is set back.
   { poly: [[150, 20], [262, 20], [232, 140], [242, 145], [242, 207], [160, 207], [160, 137], [150, 137]], baseY: 207 },
   { poly: [[262, 0], [430, 0], [430, 148], [418, 150], [418, 224], [242, 224], [242, 145], [232, 140]], baseY: 224 },
@@ -91,7 +107,7 @@ const bbox = (poly: [number, number][]): Rect => {
 };
 
 /** Where flowers never grow: the path, everything solid, and under every tree crown and roof. */
-const NO_PLANT: Rect[] = [...PATH, ...SOLIDS, ...OCCLUDERS.map(o => bbox(o.poly))];
+const NO_PLANT: Rect[] = [...PATH, ...SOLIDS.filter(r => r !== EASEL_SOLID), OLD_FENCE, ...FURNITURE, ...OCCLUDERS.map(o => bbox(o.poly))];
 
 type Spec = [kind: DecayKind, x: number, y: number, w: number, h: number, ax?: number, ay?: number];
 const SPECS: Spec[] = [
@@ -110,8 +126,8 @@ const SPECS: Spec[] = [
   ['door', 1110, 187, 50, 60, 1110, 236],
   // roofs
   ['roof', 215, 105, 90, 60, 215, 236],     // red, side wing
-  ['roof', 630, 75, 90, 60, 625, 236],      // blue, left slope (kept inside the eave)
-  ['roof', 1193, 75, 90, 60, 1205, 236],    // yellow, right slope (kept inside the eave)
+  ['roof', 645, 46, 80, 50, 625, 236],      // blue, left slope (well inside it: clear of the eave and the gable)
+  ['roof', 1052, 48, 80, 50, 1205, 236],    // yellow, left slope (well inside it: clear of the eave and the gable)
   // the washing line (over the painted fence), pond
   ['fence', 494, 398, 170, 50],
   ['pond', 212, 470, 240, 170],
@@ -156,6 +172,17 @@ const POND = { x: 372, y: 470 };
 const FROG = { x: 236, y: 452 };
 /** The crown of the tree between the red and blue cottages. */
 const APPLE_TREE = { x: 514, y: 58 };
+/** The painted tree, crown to shadow, between the two roofs; and the part of that above the red cottage's shadow. */
+const GRASS_L = { x: 120, y: 240 }, GRASS_M = { x: 990, y: 185 }, GRASS_R = { x: 1280, y: 125 };
+/** The other painted trees, back to front: the pair far left, the one between blue and yellow, the pair far right. */
+const TREES: Tree[] = [
+  { foot: { x: 82, y: 128 }, covers: [{ rect: [0, 0, 148, 112], from: GRASS_L }, { rect: [0, 100, 132, 165], from: GRASS_L }] },
+  { foot: { x: 33, y: 254 }, covers: [{ rect: [0, 160, 108, 216], from: GRASS_L }, { rect: [0, 205, 92, 276], from: GRASS_L }] },
+  { foot: { x: 924, y: 157 }, covers: [{ rect: [850, 0, 998, 178], from: GRASS_M }, { rect: [850, 52, 871, 178], from: { x: 860, y: 190 } }] },   // the blue cottage's shadow is carried up
+  { foot: { x: 1281, y: 82 }, covers: [{ rect: [1240, 0, 1376, 104], from: GRASS_R }, { rect: [1218, 0, 1240, 14], from: GRASS_R }, { rect: [1240, 20, 1262, 104], from: { x: 1250, y: 210 } }] },
+  { foot: { x: 1352, y: 186 }, covers: [{ rect: [1286, 8, 1376, 148], from: GRASS_R }, { rect: [1308, 148, 1376, 204], from: GRASS_R }] },   // clear of the rock
+];
+const TREE_COVER: Rect = [439, 0, 585, 175], TREE_LIGHT: Rect = [439, 0, 459, 76];
 
 /**
  * The three flowers whose places belong to someone; they are flowers 0, 1 and 2, in this order.
@@ -193,5 +220,5 @@ export const TOWN_A: TownMap = {
   walkBounds: WALK_BOUNDS, plantBounds: PLANT_BOUNDS, solids: SOLIDS, noPlant: NO_PLANT,
   decaySpots: DECAY_SPOTS, occluders: OCCLUDERS,
   cartSpot: CART_SPOT, cartSolid: CART_SOLID, start: START,
-  arrivalPath: ARRIVAL_PATH, pond: POND, hive: HIVE, frog: FROG, appleTree: APPLE_TREE, owned: OWNED, posts: POSTS,
+  arrivalPath: ARRIVAL_PATH, pond: POND, hive: HIVE, hives: MORE_HIVES, easel: EASEL, bench: BENCH, frog: FROG, appleTree: APPLE_TREE, trees: TREES, treeCover: TREE_COVER, treeLight: TREE_LIGHT, owned: OWNED, posts: POSTS,
 };

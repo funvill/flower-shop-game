@@ -65,7 +65,7 @@ export function finish(s: GameState): GameState {
   return s.phase === 'lastMorning' ? { ...s, phase: 'ended' } : s;
 }
 
-/** "Move on to the next town" was pressed: the leaving shot plays. */
+/** The book has closed: the leaving shot plays ("Go to the next town" comes at its end). */
 export function leave(s: GameState): GameState {
   return s.phase === 'ended' ? { ...s, phase: 'leaving' } : s;
 }

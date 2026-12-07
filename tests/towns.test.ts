@@ -52,7 +52,11 @@ test('each field is reflected', () => {
   expect(b.posts).toEqual(a.posts.map(p => ({ ...p, x: W - p.x, door: { x: W - p.door.x, y: p.door.y } })));
   expect(b.pond).toEqual({ x: W - a.pond.x, y: a.pond.y });
 });
-test('the third town keeps the first town\'s owned places', () => { expect(townMap(2).owned).toEqual(townMap(0).owned); });
+test('the third town has its own picture, and its owned places are the same three for the same people', () => {
+  expect(townMap(2).background).toBe('meadow-c');
+  expect(townMap(2).owned.map(o => [o.kind, o.person])).toEqual(townMap(0).owned.map(o => [o.kind, o.person]));
+  expect(townMap(2).owned).not.toEqual(townMap(0).owned);
+});
 const fl = () => Array.from({ length: 30 }, (_, i) => ({ id: i, x: i, y: i, type: i % 6, pickedDay: null, pickedSlot: null }));
 test('next town only while leaving, and after the last town comes the first again, fresh', () => {
   const s = newGame(fl()); expect(nextTown(s, fl())).toBe(s);
@@ -94,7 +98,18 @@ test('in every town the frog sits on the pond, the apples hang in a tree crown, 
     expect(crown, `town ${t}`).toBe(true);
     const line = m.decaySpots.filter(s => s.kind === 'fence');
     expect(line.length).toBe(1);
-    // Nobody walks through it: a solid lies under the line from post to post.
-    expect(m.solids.some(r => r[0] <= line[0].x - line[0].w / 2 + 10 && r[2] >= line[0].x + line[0].w / 2 - 10 && r[1] < line[0].y + line[0].h / 2 && r[3] > line[0].y)).toBe(true);
+    // The fence is only covered now: anyone may walk across where it stood.
+    expect(blocked(line[0].x, line[0].y + line[0].h / 2, m)).toBe(false);
   }
+});
+
+for (let t = 0; t < TOWNS; t++) test(`town ${t}: Rose's easel and Mary's bench stand on solid ground beside them, neither blocks her post, and the easel is out of the pond`, () => {
+  const m = townMap(t), rose = m.posts.find(p => p.person === CAST.find(c => c.treasure === 'paintbox')!.id)!, mary = m.posts.find(p => p.person === CAST.find(c => c.treasure === 'booties')!.id)!;
+  for (const [thing, post] of [[m.easel, rose], [m.bench, mary]] as const) {
+    expect(m.solids.some(r => thing.x > r[0] && thing.x < r[2] && thing.y >= r[1] && thing.y <= r[3])).toBe(true);
+    expect(Math.hypot(thing.x - post.x, thing.y - post.y)).toBeLessThanOrEqual(60);
+    expect(blocked(post.x, post.y, m)).toBe(false);
+  }
+  const [px0, py0, px1, py1] = m.solids[0];                                  // the pond, with its bank
+  expect(m.easel.x + 23 < px0 || m.easel.x - 23 > px1 || m.easel.y < py0 || m.easel.y - 12 > py1).toBe(true);
 });

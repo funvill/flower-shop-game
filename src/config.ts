@@ -24,10 +24,13 @@ export const WORN_COUNT = [0, 0, 2, 5, 8];
 export const STREET_STAGE = [0, 0, 1, 2, 3];
 export const BUTTERFLIES = [6, 4, 2, 0, 0];
 export const CATS = [2, 1, 1, 0, 0];
+/** Sara's apple tree, day by day: 0 in leaf and fruit, 1 bare with its last apples, 2 dead. */
+export const APPLE_TREE = [0, 0, 1, 1, 2];
+/** The town's other trees, day by day: 0 in leaf as painted, 1 bare and dead. */
+export const TREES_BARE = [0, 0, 0, 1, 1];
 export const LIVELINESS = [1, 1, 0.8, 0.5, 0.3];
 export const AMBIENT_VOLUME = [1, 0.75, 0.5, 0.25, 0];
 export const FROG_DAYS = 1;            // a frog sits on the pond for this many days from the first; then it is gone
-export const LIT_WINDOWS = [5, 4, 3, 2, 1];   // cottage windows lit at dusk: all, most, half, two, one
 
 // ---- The arrival: the cart rolls into a town (src/render/meadow.ts) ----
 // Seconds from the start: the cart travels in until ARRIVAL_TRAVEL, parks (closed) until ARRIVAL_PARKED,
@@ -54,7 +57,7 @@ export const GO_IN_FADE = 120;        // someone going indoors fades out once th
 export const TALK_GAP_MIN = 12, TALK_GAP_MAX = 20;   // seconds before the same exchange is said again
 export const TALK_PAUSE = 1.2;        // seconds of quiet between one exchange and the next anywhere in town: only one shows at a time
 export const STROLL_RADIUS = 70;      // px from their place the strollers wander (less up and down the screen)
-export const STROLL_REST_MIN = 5, STROLL_REST_MAX = 12;   // seconds a stroller stands before setting off again
+export const STROLL_REST_MIN = 4, STROLL_REST_MAX = 9;   // seconds a stroller stands before setting off again
 // Lucy trying to fly her kite at her post (src/life/kite.ts), while she still has it. Seconds: it stays in her hand
 // KITE_REST_MIN to KITE_REST_MAX between tries, climbs for KITE_CLIMB, hangs for KITE_HANG, flutters down for KITE_FALL,
 // lies on the grass for KITE_ON_GRASS and is gathered up over KITE_GATHER.
@@ -70,12 +73,12 @@ export const VILLAGER_SPEED = 330;    // px a second: the queue walking in, shuf
 export const TURN_FIRST_BEAT = 0.4;   // the one at the front stands this long before speaking
 export const TURN_SAD_BEAT = 0.7;     // after her apology, before the one going without answers
 export const TURN_MORE_BEAT = 0.5;    // after their answer, before she says a little more to them
-export const TURN_GONE_BEAT = 0.35;   // a sale: the flower leaves the shelf this long before it is in their hand
+export const TURN_GONE_BEAT = 0.7;    // a sale: the flower's way from the shelf to their hands
 export const TURN_HEART_SECONDS = 1.5;   // the heart (or, for one going without, the sad face) rises for this long
-export const TURN_HEART_BEAT = 0.6;   // after the heart appears, before a gift rises from their hands
+export const TURN_HEART_BEAT = 0.6;   // after the heart appears, before the turn goes on
 export const TURN_AFTER_SALE = 1.6;   // a sale with no gift: from the heart to the turn going on
 export const TURN_AFTER_NONE = 0.3;   // no flower left for them: after their words, before they go
-export const TURN_AFTER_GIFT = 0.3;   // after a gift lands on the cart
+export const TURN_AFTER_GIFT = 0.3;   // after a gift lands on the heap, before the flower is handed over
 export const TURN_LEAVE_BEAT = 1.0;   // after one turns to go, before the next at the front begins
 export const GIFT_FLIGHT_SECONDS = 0.9, GIFT_FLIGHT_ARC = 90;   // a gift's arc down to its place on the cart, and its rise in px
 // Before that it is held up to be seen: GIFT_SHOW_IN seconds out of their hand to the middle, growing to GIFT_SHOW_PX across
@@ -86,8 +89,8 @@ export const NOD_SECONDS = 0.7;       // a nod instead of words
 export const OFFER_SECONDS = 0.6;     // nothing left to give: empty hands held out to her
 export const PASS_GAP = 78;           // px short of the one they pass their flower to that the giver stops
 export const PASS_SECONDS = 0.6, TURN_AFTER_PASS = 0.4;   // the flower going hand to hand, and the beat after
-// After the last one leaves: a beat, then the cottage windows light and hold before the dusk.
-export const DUSK_CLOSE_BEAT = 0.6, WINDOWS_LIGHT_UP = 0.8, WINDOWS_LIT_HOLD = 2;
+// After the last one leaves: a beat before the dusk.
+export const DUSK_CLOSE_BEAT = 0.6;
 // Waiting in the queue, at full liveliness: a hop every HOP_MIN to HOP_MAX seconds, and on its own timer
 // (OTHER_MIN to OTHER_MAX) a toe bounce or a lean of the head. Each: px, and how many seconds it lasts.
 export const HOP_MIN = 3, HOP_MAX = 6, HOP_PX = 12, HOP_SECONDS = 0.4;
@@ -112,16 +115,18 @@ export const BOOK_FIRST_SPREAD_MS = 7500;   // the first spread, open, before th
 export const BOOK_FLIP_MS = 2200;     // a page turning over
 export const BOOK_FLIP_SETTLE_MS = 100;     // after a turn, before the next spread's reading time starts
 export const BOOK_READ_MS = 6000;     // each spread of plates
-export const BOOK_EMPTY_MS = 4500;    // the empty spread the book closes on
+export const BOOK_TILT = 14;          // degrees: a pressed flower lies turned up to half this either way
 export const END_LINE_FADE_MS = 1800; // "There are no more flowers." fading in, and out, in the dark before the book
 export const END_LINE_MS = 4500;      // the line held, fully shown, before it fades and the book opens
-export const BOOK_LOOK_SEED = 21;     // the same fading, blur and tilt of each plate every time
+export const BOOK_LOOK_SEED = 21;     // the same tilt of each plate every time
 export const PRESSED_SEED = 22;       // the same slight turn of each pressed gift every time
 export const PRESSED_TILT = 24;       // degrees: a treasured thing pressed in the book lies turned up to half this either way
 
 // ---- The leaving shot (src/scenes/leaving.ts, src/world/farewell.ts) ----
 export const LEAVE_WAIT = 1.5, LEAVE_TRAVEL = 9, LEAVE_AFTER = 2;   // seconds: the eight wave, the cart rolls out, the road stays empty before the dusk
-export const WAVE_HZ = 1.2, WAVE_BOB = 5, WAVE_LEAN = 0.14;         // a wave: bobs a second, px up at the top, radians of lean either way
+export const WAVE_FPS = 4, WAVE_BOB = 4;    // a wave: its pictures a second (raised, out, in, out); were they missing, a rise on the toes of this many px
+export const CART_BUMP_EVERY = 34, CART_BUMP_PX = 3, CART_ROCK = 0.014;   // the cart rolling out: a jolt every so many px of road, how high, and radians it rocks either way
+export const DUST_EVERY = 0.14, DUST_SECONDS = 1.1, DUST_GROW = 16;       // dust behind its wheels: seconds between puffs, how long one hangs, px it spreads
 export const WAVE_SIDE_MIN = 20, WAVE_SIDE_MAX = 240, WAVE_SIDE_STEP = 8;   // px out from the road's middle tried for a waving place
 export const WAVE_FIRST = 70, WAVE_STEP = 75;   // px back along the road from the cart's spot to the first place tried, then between places
 export const WAVE_GAP = 40;           // no two of the eight wave from closer than this
@@ -152,6 +157,7 @@ export const LAYER_LEVEL = {          // each layer's loudness at level 1, under
 export const STAND_IN_LEVEL = {       // the same six made in code while their recordings are missing, in place of the levels above
   fiddle: 0.03, needles: 0.02, singing: 0.015, water: 0.04, cat: 0.03, bees: 0.05,
 };
+export const TOUCH_CROAK = 0.16, TOUCH_MEOW = 0.05;   // the frog's croak and a cat's meow when one is pressed, under the master gain
 export const BELL_MIN = 40, BELL_MAX = 70;   // seconds between one far-off bell and the next
 export const SOUND_REST = {           // seconds of quiet, at least and at most, after a phrase, a run of stitches, a drip, a meow, a croak, a "bzz bzz"
   fiddle: [2, 5], needles: [0.8, 4], singing: [3, 9], water: [0.3, 2.5], cat: [30, 80], frog: [6, 14], bees: [0.5, 2.2],

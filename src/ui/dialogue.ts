@@ -11,11 +11,35 @@ type Line = { text: string; shown: number; full: number | null; timer: number | 
 
 let line: Line | null = null;
 
+const HEAD_MARGIN = 1.06;    // a little air round the head in its square
 const HEAD_SHARE = 0.4;       // the top of a standing sprite that holds the head
 
 const box = (): HTMLElement | null => document.getElementById('say');
 const words = (): HTMLElement | null => document.getElementById('say-text');
 const nameTag = (): HTMLElement | null => document.getElementById('say-name');
+
+/**
+ * The square of a standing sprite that holds the head: centred on the head itself (the opaque pixels of the sprite's
+ * top HEAD_SHARE), as wide as the head or as tall as that band, whichever is more, so no face is cut off at a side.
+ */
+const headSquares = new WeakMap<object, { x: number; y: number; side: number }>();
+function headSquare(sprite: CanvasImageSource): { x: number; y: number; side: number } {
+  const known = headSquares.get(sprite as object);
+  if (known) return known;
+  const { w, h } = imageSize(sprite), band = Math.max(1, Math.round(h * HEAD_SHARE));
+  let sq = { x: (w - Math.min(w, band)) / 2, y: 0, side: Math.min(w, band) };
+  const c = document.createElement('canvas'); c.width = w; c.height = band;
+  const g = c.getContext('2d');
+  if (g) {
+    g.drawImage(sprite, 0, 0);
+    const a = g.getImageData(0, 0, w, band).data;
+    let x0 = w, x1 = -1;
+    for (let y = 0; y < band; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 127) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+    if (x1 >= x0) { const side = Math.max(x1 - x0 + 1, band) * HEAD_MARGIN; sq = { x: (x0 + x1 + 1) / 2 - side / 2, y: -side * (HEAD_MARGIN - 1) / 2, side }; }
+  }
+  headSquares.set(sprite as object, sq);
+  return sq;
+}
 
 /** Draws the head of a standing sprite into the box's face, or hides the face when nobody is given. */
 function showFace(sprite?: CanvasImageSource): void {
@@ -24,10 +48,10 @@ function showFace(sprite?: CanvasImageSource): void {
   c.hidden = !sprite;
   const g = sprite ? c.getContext('2d') : null;
   if (!sprite || !g) return;
-  const { w, h } = imageSize(sprite), side = Math.min(w, h * HEAD_SHARE);
+  const { w, h } = imageSize(sprite), sq = headSquare(sprite), k = c.width / sq.side;
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, c.width, c.height);
-  g.drawImage(sprite, (w - side) / 2, 0, side, side, 0, 0, c.width, c.height);
+  g.drawImage(sprite, -sq.x * k, -sq.y * k, w * k, h * k);     // the whole sprite, placed so the head's square fills the face
 }
 
 function showAll(l: Line): void {

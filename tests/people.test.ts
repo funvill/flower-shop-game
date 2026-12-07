@@ -235,3 +235,48 @@ test('a stroller whose talk partner has gone indoors goes on strolling', () => {
   expect(was).not.toBeNull();                              // she is still out
   expect(moved).toBeGreaterThan(20);
 });
+
+// A walker faces the way they go and holds it: a winding route must not flick them between side-on and face-on.
+test('in every town a walker faces the way they move, and seldom turns', () => {
+  for (let t = 0; t < TOWNS; t++) for (const seed of [1, 2, 3]) {
+    const people = createPeople(1, 0, townMap(t), seed), was = new Map<number, { x: number; y: number; dir: string }>();
+    let walked = 0, flicks = 0, wrong = 0;
+    const runs = new Map<number, { before: string; steps: number }>();   // per walker: the way faced before this one, and steps since turning
+    for (let i = 0; i < 3000; i++) {
+      people.update(1 / 30, [], FAR);
+      for (const v of people.list()) {
+        const b = was.get(v.person), dx = b ? v.x - b.x : 0, dy = b ? v.y - b.y : 0;
+        if (b && v.walking && Math.hypot(dx, dy) > 0.5) {
+          walked++;
+          const r = runs.get(v.person) ?? { before: '', steps: 99 };
+          if (v.dir !== b.dir) { if (v.dir === r.before && r.steps < 10) flicks++; runs.set(v.person, { before: b.dir, steps: 0 }); }
+          else runs.set(v.person, { ...r, steps: r.steps + 1 });
+          const along = v.dir === 'left' ? -dx : v.dir === 'right' ? dx : v.dir === 'back' ? -dy : dy;
+          if (along < -0.01) wrong++;
+        }
+        was.set(v.person, { x: v.x, y: v.y, dir: v.dir });
+      }
+    }
+    expect(walked, `town ${t} seed ${seed}`).toBeGreaterThan(100);
+    expect(wrong, `town ${t} seed ${seed}`).toBe(0);
+    expect(flicks, `town ${t} seed ${seed}`).toBe(0);   // never there and straight back within a third of a second
+  }
+});
+
+test('pressed, someone with a line today says it at once, and whoever was speaking stops; someone not out says nothing', () => {
+  for (let day = 1; day < DAYS; day++) {
+    const speakers = [...new Set(bubblesFor(day).filter(b => !b.near).map(b => b.person))].filter(id => !STROLLERS.includes(id));
+    for (const id of speakers) {
+      const p = createPeople(day, 0, townMap(0), 3);
+      p.update(0.1, [], FAR);
+      expect(p.speak(id)).toBe(true);
+      p.update(0.1, [], FAR);
+      const showing = p.list().filter(v => v.bubble);
+      expect(showing.length).toBe(1);
+      const theirs = bubblesFor(day).filter(b => b.person === id || b.to === id).map(b => b.line);
+      expect(theirs).toContain(showing[0].bubble);
+    }
+    const p = createPeople(day, 0, townMap(0), 3);
+    for (const v of CAST) if (!outToday(day).includes(v.id)) expect(p.speak(v.id)).toBe(false);
+  }
+});

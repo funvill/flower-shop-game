@@ -5,15 +5,15 @@
  * about the ground comes from the current town's map. Whoever is out today
  * stands at their post with their treasured thing, talking in speech bubbles
  * and stepping back from the grey; butterflies keep to the colour and leave
- * with the last of their kind; each picked flower flies up to the top right,
- * where the day's flowers gather, and leaves a hole where it stood.
+ * with the last of their kind; each picked flower flies to her cart,
+ * where the day's flowers stand on the shelf, and leaves a hole where it stood.
  */
 import {
-  W, H, DAYS, QUEUE, FLOWER_TYPES, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, KITE_SEED, LUCY_FLOWER,
+  W, H, DAYS, PER_DAY, QUEUE, FLOWER_TYPES, PICK_RADIUS, PATCH_RADIUS, PATCH_FADE_SECONDS, PLAYER_SPEED, PEOPLE_FADE, PEOPLE_SEED, KITE_SEED, LUCY_FLOWER,
   ARRIVAL_TOTAL, PICK_FLIGHT_SECONDS, PICK_FLIGHT_ARC, RETURN_PAUSE, RETURN_GIVE_UP, LAST_MORNING_HOLD,
 } from '../config';
 import { pick, type GameState, type Flower } from '../state/game';
-import { bloomed, canPick, colourLevel, isRunDown, isWorn, kindLeft } from '../state/rules';
+import { bloomed, canPick, catCount, colourLevel, isRunDown, isWorn, kindLeft, frogOut } from '../state/rules';
 import { giftsGiven, hush } from '../story/story';
 import type { Rect } from '../world/meadow';
 import { townMap } from '../world/towns';
@@ -25,20 +25,22 @@ import type { Patch } from '../render/fade';
 import { toGame, type Scene } from '../render/loop';
 import {
   WALK_FPS, arrivalPose, createGround, drawCart as drawMeadowCart, drawPerson as drawFigure, drawSeller as drawHer,
-  drawTreasureAt, facing, handOf, ownedProps, townLife, patchesOf, personSize, scaledTo, type Dir, type Item, type Point,
+  drawTreasureAt, facing, handOf, ownedProps, shelfPlace, townLife, patchesOf, personSize, scaledTo, type Dir, type Item, type Point,
 } from '../render/meadow';
 import { createButterflies, type Wildlife } from '../life/wildlife';
+import { createAmbient } from '../life/ambient';
 import { createPeople, type Villager } from '../life/people';
 import { greyCores } from '../world/posts';
 import { drawBubble, type Rect as Box } from '../ui/bubble';
 import { drawNameTag } from '../ui/nametag';
-import { FLOWER_NAMES } from '../content/names';
+import { hoverFlowerName } from '../content/names';
 import { pluck } from '../audio/sound';
-import { tickLayers } from '../audio/layers';
+import { tickLayers, touchCat, touchFrog } from '../audio/layers';
 import { levelsFor, beeFlowers } from '../story/sound';
 import { drawBees } from '../life/bees';
 import { createKite } from '../life/kite';
 import { CAST } from '../story/script';
+import { hasTreasure } from '../story/story';
 import { DEBUG } from '../debug';
 
 export interface Game {
@@ -58,18 +60,18 @@ type Mode =
   | { kind: 'hold'; t: number; done: () => void };
 
 const SWAY_RADIANS = 3 * Math.PI / 180;
+const FROG_HIT = 24;                                          // px round the frog that a press counts as on it
 const HIT_HALF_WIDTH = 30, HIT_ABOVE = 62, HIT_BELOW = 12;   // a flower's clickable box around its base
 const STUCK_SECONDS = 0.4, STUCK_SHARE = 0.3;
-// The day's picked flowers gather at the top right, left of the "i" button's corner: a back row, then a front row.
-const GATHERED_H = 40;                         // a gathered flower's height, smaller than one growing (FLOWER_H)
-const GATHERED_SLOTS: Point[] = [              // base centres
-  { x: 1196, y: 64 }, { x: 1230, y: 64 }, { x: 1264, y: 64 },
-  { x: 1213, y: 92 }, { x: 1247, y: 92 }, { x: 1281, y: 92 },
-];
+const KITE_PX = 52;                          // her kite in the air: a little bigger than her head
+const JAR_PX = 20, JAR_DX = 40;              // Peter's honey jar on the grass by his hive, on his side of it
+const AMBIENT_SEED = 977;                    // plus the day and the town
 const BUTTERFLY_SEED = 301;                  // plus the day
-const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, clear of the screen's edges and below the gathered flowers
+const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, clear of the screen's edges
 const PERSON_BOB = 3;
 const KITE_OWNER = CAST.find(c => c.treasure === 'kite')!.id;
+const JAR_OWNER = CAST.find(c => c.treasure === 'honey')!.id;
+const EASEL_OWNER = CAST.find(c => c.treasure === 'paintbox')!.id;
 const KITE_STRING = 'rgba(70, 55, 40, 0.75)';
 
 export function createMeadow(game: Game, events: { onReturned(): void }): Scene & {
@@ -95,7 +97,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   // leaving when the last of its kind is picked, and all of them when one flower is left (`hush`).
   const greyCircles = () => game.state.flowers.filter(f => f.pickedDay !== null).map(f => ({ x: f.x, y: f.y, r: PATCH_RADIUS }));
   const stays = (type: number) => kindLeft(game.state, type) && !hush(game.state);
-  let wildKey = '', butterflies: Wildlife = createButterflies(0, 0);
+  let wildKey = '', butterflies: Wildlife = createButterflies(0, 0), ambient = createAmbient(0, map(), false);
   let people = createPeople(0, 0, map(), 0);
   // Who each showing bubble keeps off, fixed as it appears so it does not shift about while it is read.
   const bubbleAvoid = new Map<number, { text: string; avoid: Box[] }>();
@@ -125,6 +127,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     wildKey = key;
     const types = Array.from({ length: FLOWER_TYPES }, (_, t) => t).filter(stays);
     butterflies = createButterflies(types.length, BUTTERFLY_SEED + day, BUTTERFLY_AREA, greyCircles, { types, left: stays });
+    ambient = createAmbient(AMBIENT_SEED + day + 10 * town, map(), catCount(day) > 0);   // the cat keeps the street's days
     people = createPeople(day, served, map(), PEOPLE_SEED + day);
     kite = createKite(KITE_SEED + day, kiteHand);
   };
@@ -208,16 +211,29 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     canvas.addEventListener('pointerleave', () => { hover = null; });
   };
 
+  /** Whoever of `folk` (x, y) is on: the one nearest the front. */
+  const personAt = (folk: Villager[], x: number, y: number): Villager | undefined =>
+    folk.filter(p => { const { w, h } = personSize(p.person); return p.alpha > 0.5 && Math.abs(x - p.x) <= w / 2 && y <= p.y && y >= p.y - h; }).sort((a, b) => b.y - a.y)[0];
+
   /** The name of whoever, or whatever flower, the pointer rests on: the one nearest the front; a person before a flower. */
   const hoverName = (folk: Villager[]): string | null => {
     if (!hover || mode.kind === 'arrival') return null;
     const { x, y } = hover;
-    const over = folk.filter(p => { const { w, h } = personSize(p.person); return p.alpha > 0.5 && Math.abs(x - p.x) <= w / 2 && y <= p.y && y >= p.y - h; }).sort((a, b) => b.y - a.y)[0];
+    const over = personAt(folk, x, y);
     if (over) return CAST[over.person].name;
     const s = game.state;
     const flower = s.flowers.filter(f => f.pickedDay === null && (f.id !== LUCY_FLOWER || bloomed(s.day)) && Math.abs(f.x - x) < HIT_HALF_WIDTH && y > f.y - HIT_ABOVE && y < f.y + HIT_BELOW)
       .sort((a, b) => Math.hypot(a.x - x, a.y - HIT_ABOVE / 2 - y) - Math.hypot(b.x - x, b.y - HIT_ABOVE / 2 - y))[0];
-    return flower ? FLOWER_NAMES[flower.type] : null;
+    return flower ? hoverFlowerName(flower.type, s.day) : null;
+  };
+  /** A press on someone says what they have to say today; on the frog, a croak; on the cat, a meow. Whether it landed on any of them. */
+  const touch = (x: number, y: number): boolean => {
+    const over = personAt(people.list(), x, y);
+    if (over) return people.speak(over.person);
+    const m = map();
+    if (frogOut(game.state.day) && Math.abs(x - m.frog.x) <= FROG_HIT && Math.abs(y - m.frog.y) <= FROG_HIT) { touchFrog(); return true; }
+    if (ambient.catHit(x, y)) { touchCat(); return true; }
+    return false;
   };
   const setCursor = (canvas: HTMLCanvasElement) => {
     const want = interactive() && hover && flowerAt(hover.x, hover.y) ? 'pointer' : 'default';
@@ -240,8 +256,8 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   /** One of the eight, faded and worn as the villagers fade, with their treasured thing beside them in full colour; then whatever they are behind. */
   const drawPerson = (ctx: CanvasRenderingContext2D, p: Villager, i: number, t: number, amount: number) => {
     const bob = p.walking ? (Math.floor(t * WALK_FPS + i * 0.5) % 2) * PERSON_BOB : 0;
-    const inHand = p.person === KITE_OWNER && kite.pose().aloft ? null : p.treasure;   // her kite is in the air, not her hand
-    drawFigure(ctx, game.art, ground.canvas, map(), facingKite(p), { worn: isWorn(p.person, game.state.day), amount, bob, treasure: inHand });
+    const inHand = (p.person === KITE_OWNER && kite.pose().aloft) || p.person === JAR_OWNER ? null : p.treasure;   // her kite is in the air, his jar by the hive
+    drawFigure(ctx, game.art, ground.canvas, map(), facingKite(p), { worn: isWorn(p.person, game.state.day), amount, bob, treasure: inHand, walk: p.walking ? { dir: p.dir, seconds: t + i * 0.5 } : undefined });
   };
 
   /** Lucy's kite in the air or on the grass, on its string from her hand. */
@@ -257,7 +273,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     ctx.quadraticCurveTo((hand.x + at.x) / 2, Math.max(hand.y, at.y) + 6, at.x, at.y);   // the string sags a little
     ctx.stroke();
     ctx.restore();
-    drawTreasureAt(ctx, game.art, 'kite', at, away * pose.tilt, lucy.alpha);
+    drawTreasureAt(ctx, game.art, 'kite', at, away * pose.tilt, lucy.alpha, KITE_PX);
   };
 
   /** This town's gifts so far: the same as on the street, on the meadow's smaller cart, following it as it rolls in. */
@@ -265,19 +281,23 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
 
   const drawCart = (ctx: CanvasRenderingContext2D) => drawMeadowCart(ctx, game.art, cart, cartGifts(game.state));
 
-  /** The day's flowers gathered at the top right; one just picked flies there from the ground on a slight arc, shrinking. */
-  const drawGathered = (ctx: CanvasRenderingContext2D) => {
-    game.state.basket.slice(0, GATHERED_SLOTS.length).forEach((type, i) => {
-      const img = game.art.get(`flower-${type}`), slot = GATHERED_SLOTS[i];
+  /**
+   * The day's flowers on her cart's shelf, as they will stand on the street; one just picked flies there from the
+   * ground on a slight arc, shrinking. `flying` picks which: those at rest are drawn with the cart, those in the air over everything.
+   */
+  const drawGathered = (ctx: CanvasRenderingContext2D, flying: boolean) => {
+    game.state.basket.slice(0, PER_DAY).forEach((type, i) => {
+      const img = game.art.get(`flower-${type}`), slot = shelfPlace(i, cart);
       const flight = flights.find(f => f.slot === i && f.t < PICK_FLIGHT_SECONDS);
-      let x = slot.x, y = slot.y, h = GATHERED_H;
+      if (!!flight !== flying) return;
+      let x = slot.x, y = slot.y, h = slot.h;
       if (flight) {
         const u = flight.t / PICK_FLIGHT_SECONDS, e = u * u * (3 - 2 * u), a = flight.from;   // eased in and out
         const lift = Math.hypot(slot.x - a.x, slot.y - a.y) * PICK_FLIGHT_ARC;
         const cx = (a.x + slot.x) / 2, cy = (a.y + slot.y) / 2 - lift;                 // the arc's control point, above the straight line
         x = (1 - e) * (1 - e) * a.x + 2 * (1 - e) * e * cx + e * e * slot.x;
         y = (1 - e) * (1 - e) * a.y + 2 * (1 - e) * e * cy + e * e * slot.y;
-        h = FLOWER_H + (GATHERED_H - FLOWER_H) * e;
+        h = FLOWER_H + (slot.h - FLOWER_H) * e;
       }
       const { w } = scaledTo(img, h);
       ctx.drawImage(img, x - w / 2, y - h, w, h);
@@ -382,6 +402,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     update(dt) {
       moving = false;
       butterflies.update(dt);
+      ambient.update(dt, colourLevel(game.state));
       people.update(mode.kind === 'arrival' ? 0 : dt, greyCores(game.state), pos);   // standing still, saying nothing, while the cart rolls in
       const flier = people.list().find(p => p.person === KITE_OWNER);
       kite.update(dt, mode.kind !== 'arrival' && !!flier && flier.treasure !== null && !flier.walking && flier.alpha >= 1);
@@ -408,21 +429,30 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       const t = game.time();
       const items: Item[] = [];
       const s = game.state, amount = 1 - colourLevel(s), ps = patches(s);
+      const pondSpot = map().decaySpots.find(d => d.kind === 'pond');
+      ambient.drawUnder(ctx, !pondSpot || !isRunDown({ x: pondSpot.ax, y: pondSpot.ay }, s));
+      if (s.day <= DAYS && hasTreasure(JAR_OWNER, s.day, s.served)) {
+        const m = map(), post = m.posts.find(p => p.person === JAR_OWNER)!, jar = { x: m.hive.x + (post.x < m.hive.x ? -JAR_DX : JAR_DX), y: m.hive.y + 2 };
+        items.push({ y: jar.y, draw: () => drawTreasureAt(ctx, game.art, CAST[JAR_OWNER].treasure, { x: jar.x, y: jar.y - JAR_PX / 2 }, 0, 1, JAR_PX) });
+      }
+      const cat = ambient.cat();
+      if (cat) items.push({ y: cat.y, draw: () => cat.draw(ctx, game.art) });
       for (const f of s.flowers) {
         if (f.pickedDay !== null || (f.id === LUCY_FLOWER && !bloomed(s.day))) continue;   // before it blooms, her patch shows only seeds
         items.push({ y: f.y, draw: () => drawFlower(ctx, f, t) });
       }
-      items.push(...ownedProps(ctx, game.art, map(), amount, ps), ...townLife(ctx, map(), s, amount, ps, t));
-      items.push({ y: cart.y, draw: () => drawCart(ctx) });
+      items.push(...ownedProps(ctx, game.art, map(), amount, ps, !hasTreasure(EASEL_OWNER, s.day, s.served)), ...townLife(ctx, game.art, map(), s, amount, ps, t));
+      items.push({ y: cart.y, draw: () => { drawCart(ctx); drawGathered(ctx, false); } });
       items.push({ y: pos.y, draw: () => drawSeller(ctx) });
       const faded = amount * PEOPLE_FADE, folk = people.list();
       folk.forEach((p, i) => items.push({ y: p.y, draw: () => drawPerson(ctx, p, i, t, faded) }));
       items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
       butterflies.draw(ctx, game.art);
+      ambient.drawOver(ctx);
       drawBees(ctx, map().hive, beeFlowers(s, map()), t);
       drawKite(ctx, folk);
       if (mode.kind !== 'arrival') drawBubbles(ctx, folk);
-      drawGathered(ctx);
+      drawGathered(ctx, true);
       const named = hoverName(folk);
       if (named && hover) drawNameTag(ctx, named, hover.x, hover.y);
       if (DEBUG) drawDebug(ctx);
@@ -443,6 +473,7 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     walkTo(x, y) {
       if (!interactive()) return;
       const f = flowerAt(x, y);
+      if (!f && touch(x, y)) return;                // a person, the frog or the cat answers the press: she stays where she is
       const goal = f ? besideFlower(f) : { x, y };
       target = { path: findPath(pos, goal, map()), stuck: 0, flower: f ? f.id : null };
     },

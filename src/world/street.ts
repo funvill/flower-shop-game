@@ -1,7 +1,7 @@
 /**
  * Where things stand on the street (the afternoon): the cart, the seller
  * behind it, the queue, and the disrepair that grows day by day. Positions
- * are authored against the interim background `stall.jpg`.
+ * were authored against the first background `stall.jpg`; `street` is cut to line up with it (scripts/cut-sprites.mjs).
  */
 import type { DecayKind } from './meadow';
 
@@ -15,6 +15,8 @@ export const SELLER = { x: 430, y: 470 };
  * (her sprite is about 147 wide at the cart).
  */
 export const SHELF: { x: number; y: number }[] = [0, 1, 2, 3, 4, 5].map(i => ({ x: 88 + i * 42, y: CART.y - 150 }));
+/** How tall a flower stands on the shelf: three quarters of the 130 its picture was sized for, to suit the cart. */
+export const SHELF_FLOWER_H = 98;
 /** Where the villagers' feet are while they queue. */
 export const QUEUE_Y = 585;
 
@@ -45,8 +47,8 @@ const SPECS: Spec[] = [
   ['window', 1094, 212, 50, 60, 3],
   ['window', 1185, 88, 50, 60, 3],
   ['door', 1181, 223, 96, 110, 3],
-  ['roof', 830, 62, 150, 80, 3],
-  ['roof', 1080, 38, 140, 64, 3],
+  ['roof', 852, 60, 120, 64, 3],
+  ['roof', 1108, 38, 110, 56, 3],
   ['grass', 1180, 318, 70, 50, 3],
 ];
 
@@ -54,15 +56,14 @@ const SPECS: Spec[] = [
 export const STREET_SPOTS: StreetSpot[] = SPECS.map(([kind, x, y, w, h, stage], id) => ({ id, kind, x, y, w, h, stage }));
 
 /**
- * Where each gift she is given comes to rest, in the order they are given in a town: first on the
- * cart's counter under the shelf, then in front of the cart and on the road to her right. A town gives sixteen.
- * A gift is drawn about 44 px across, centred on its place; none covers her or a shelf flower.
+ * Where each gift she is given comes to rest, in the order they are given in a town: one heap on the road beside
+ * the cart, between its wheel and the head of the queue. The first six lie along the ground and each row after is
+ * shorter and rests on the one below, so the heap grows upwards. A town gives sixteen. A gift is drawn about 44 px
+ * across, centred on its place; the heap stays below her feet and clear of the shelf.
  */
-export const GIFT_SPOTS: { x: number; y: number }[] = [
-  ...[0, 1, 2, 3, 4, 5].map(i => ({ x: 70 + i * 50, y: 422 })),
-  ...[0, 1, 2, 3, 4].map(i => ({ x: 95 + i * 50, y: 472 })),
-  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ x: 70 + i * 50, y: 522 })),
-];
+const PILE = { x: 488, y: 572, dx: 32, dy: 24, rows: [6, 5, 3, 2] };
+export const GIFT_SPOTS: { x: number; y: number }[] = PILE.rows.flatMap((n, r) =>
+  Array.from({ length: n }, (_, i) => ({ x: PILE.x + (i - (n - 1) / 2) * PILE.dx, y: PILE.y - r * PILE.dy })));
 
 /**
  * The cottage windows in the street picture: STREET_SPOTS' windows (the size of their boards, a little

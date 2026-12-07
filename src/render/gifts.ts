@@ -5,15 +5,16 @@
  * centre at `at`, and its gifts follow it.
  */
 import { CART, GIFT_SPOTS } from '../world/street';
-import type { Art } from '../art/loader';
+import { imageSize, type Art } from '../art/loader';
 
 type Point = { x: number; y: number };
 
-/** How wide a gift is drawn on the street's cart, and in a hand. */
+/** The square a gift is drawn inside on the street's cart, and in a hand: as large as fits, its own shape kept. */
 export const GIFT_PX = 44;
 
 export function drawGift(ctx: CanvasRenderingContext2D, art: Art, gift: string, x: number, y: number, px = GIFT_PX): void {
-  ctx.drawImage(art.get(`gift-${gift}`), x - px / 2, y - px / 2, px, px);
+  const img = art.get(`gift-${gift}`), s = imageSize(img), k = px / Math.max(s.w, s.h, 1), w = s.w * k, h = s.h * k;
+  ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
 }
 
 const placed = (p: Point, at: Point, scale: number): Point => ({ x: at.x + (p.x - CART.x) * scale, y: at.y + (p.y - CART.y) * scale });

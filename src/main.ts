@@ -15,7 +15,7 @@ import { placeFlowers } from './world/placement';
 import { townMap, TOWNS } from './world/towns';
 import { createMeadow, type Game } from './scenes/meadow';
 import { createStreet } from './scenes/street';
-import { createDark, playEnding } from './scenes/ending';
+import { askNextTown, createDark, playEnding } from './scenes/ending';
 import { clearBook } from './ui/book';
 import { createLeaving } from './scenes/leaving';
 import { dusk, darkNow, liftDusk, setFades } from './ui/overlays';
@@ -153,20 +153,21 @@ async function start(canvas: HTMLCanvasElement) {
     await ending();
   };
 
-  // The book, and "Move on to the next town"; then the leaving shot.
+  // The book; then the leaving shot.
   const ending = async () => {
     await playEnding(game);
     game.set(leave(state));                  // saved: a reload plays the leaving shot again from the start
     await leavingShot();
   };
 
-  // Out of the dark onto the grey town, the eight waving the cart off down the road; into the dark again, and on.
+  // Out of the dark onto the grey town, the eight waving the cart off down the road; "Go to the next town"; into the dark, and on.
   const leavingShot = async () => {
     scene = leaving;
     const gone = new Promise<void>(done => leaving.play(done));
     await dusk(false);
     leaving.roll();                          // the cart waits, closed, until the town is fully in view
     await gone;
+    await askNextTown();                     // the road is empty, the eight still standing by it: on when she chooses
     await dusk(true);
     await moveOn();
   };

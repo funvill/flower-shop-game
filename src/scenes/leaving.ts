@@ -7,9 +7,8 @@
  * The grey keeps nobody indoors here: this is the one time all eight are out
  * in a grey town. No words, and nothing to do.
  */
-import { DAYS, QUEUE, PEOPLE_FADE, LEAVE_WAIT, LEAVE_TRAVEL, LEAVE_AFTER, WAVE_HZ, WAVE_BOB, WAVE_LEAN } from '../config';
+import { PEOPLE_FADE, LEAVE_WAIT, LEAVE_TRAVEL, LEAVE_AFTER, WAVE_FPS, WAVE_BOB, CART_BUMP_EVERY, CART_BUMP_PX, CART_ROCK, DUST_EVERY, DUST_SECONDS, DUST_GROW } from '../config';
 import { colourLevel, isWorn } from '../state/rules';
-import { giftsGiven } from '../story/story';
 import type { PersonId } from '../story/script';
 import { townMap } from '../world/towns';
 import { besideCart, wavingPlaces } from '../world/farewell';
@@ -24,6 +23,8 @@ import { levelsFor } from '../story/sound';
 
 /** One of the eight, at their waving place. */
 interface Waver { person: PersonId; x: number; y: number }
+const WAVE_LOOP = [1, 2, 3, 2];                       // the hand raised, out, in, out
+const DUST_SPREAD = 60;                               // px across the road a puff may start, about the cart's wheels
 
 type Mode =
   | { kind: 'leave'; t: number; rolling: boolean; done: () => void }
@@ -42,6 +43,8 @@ export function createLeaving(game: Game): Scene & {
   const her: Point = { ...map().start };
   let dir: Dir = 'front', moving = false, walking = 0, clock = 0;
   let wavers: Waver[] = [];
+  let rolled = 0, sinceDust = 0;                       // px of road behind the cart; seconds since its last puff of dust
+  let dust: { x: number; y: number; t: number }[] = [];
   let cursorSet = false;
 
   /** Everyone at their place by the road. */
@@ -62,15 +65,36 @@ export function createLeaving(game: Game): Scene & {
     const town = map(), route = arrivalRoute(town), beside = besideCart(town);
     const u = Math.min(1, Math.max(0, (m.t - LEAVE_WAIT) / LEAVE_TRAVEL)), eased = Math.pow(u, 1.8);   // slow to start, then away
     const { at } = along(route.points, (1 - eased) * route.length);
+    rolled = eased * route.length;
+    if (u > 0 && u < 1 && (sinceDust += dt) >= DUST_EVERY) { sinceDust = 0; dust.push({ x: cart.x + (Math.random() - 0.5) * DUST_SPREAD, y: cart.y - 2, t: 0 }); }
+    for (const d of dust) d.t += dt;
+    dust = dust.filter(d => d.t < DUST_SECONDS);
     cart = { x: at.x, y: at.y, id: m.t < LEAVE_WAIT ? 'cart-closed' : 'cart-travel' };
     if (u > 0 && u < 1) moveHer({ x: at.x + beside.dx, y: at.y + beside.dy }, dt);
     if (m.t >= LEAVE_WAIT + LEAVE_TRAVEL + LEAVE_AFTER) { const done = m.done; mode = { kind: 'still' }; done(); }
   };
 
-  /** How far into a wave someone is: lifted px and lean radians. */
+  /** How far into a wave someone is: which of the two waving pictures, and (while those are not made) a rise on the toes. Each keeps their own time. */
   const wave = (w: Waver) => {
-    const s = Math.sin(clock * 2 * Math.PI * WAVE_HZ + w.person * 1.3);
-    return { bob: Math.max(0, s) * WAVE_BOB, lean: s * WAVE_LEAN };
+    const at = clock + w.person * 0.37, frame = WAVE_LOOP[Math.floor(at * WAVE_FPS) % WAVE_LOOP.length], set = isWorn(w.person, game.state.day) ? 'worn-' : '';
+    const pose = `villager-${set}wave-${w.person}-${frame}`, made = !game.art.isPlaceholder(pose);
+    return { bob: made ? 0 : Math.max(0, Math.sin(at * 7)) * WAVE_BOB, pose, stand: `villager-${set}wave-${w.person}-0` };
+  };
+
+  /** The cart as it rolls: a small jolt every little way and a slight rock, both from the road gone by, so they slow and quicken with it. */
+  const drawRolling = (ctx: CanvasRenderingContext2D, gifts: string[]) => {
+    const phase = rolled / CART_BUMP_EVERY * Math.PI, jolt = rolled > 0 ? Math.abs(Math.sin(phase)) * CART_BUMP_PX : 0, rock = rolled > 0 ? Math.sin(phase * 0.5) * CART_ROCK : 0;
+    ctx.save();
+    ctx.translate(cart.x, cart.y - jolt); ctx.rotate(rock); ctx.translate(-cart.x, -cart.y);
+    drawCart(ctx, game.art, cart, gifts);
+    ctx.restore();
+  };
+  const drawDust = (ctx: CanvasRenderingContext2D) => {
+    for (const d of dust) {
+      const u = d.t / DUST_SECONDS;
+      ctx.fillStyle = `rgba(214, 206, 190, ${(0.5 * (1 - u)).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(d.x, d.y - u * 6, 6 + u * DUST_GROW, 3 + u * DUST_GROW * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    }
   };
 
   return {
@@ -89,15 +113,16 @@ export function createLeaving(game: Game): Scene & {
       const s = game.state, m = map(), amount = 1 - colourLevel(s), ps = patches();
       ground.compose(s, m, amount, ps);
       ctx.drawImage(ground.canvas, 0, 0);
-      const items: Item[] = [...ownedProps(ctx, game.art, m, amount, ps), ...townLife(ctx, m, s, amount, ps, clock)];
-      // The cart carries every gift of the town just played.
-      const gifts = giftsGiven(DAYS, QUEUE);
-      items.push({ y: cart.y, draw: () => drawCart(ctx, game.art, cart, gifts) });
+      const items: Item[] = [...ownedProps(ctx, game.art, m, amount, ps, true), ...townLife(ctx, game.art, m, s, amount, ps, clock)];
+      // Every gift of the town is packed away inside the cart: none lies loose on it as it goes.
+      const gifts: string[] = [];
+      items.push({ y: cart.y - 1, draw: () => drawDust(ctx) });
+      items.push({ y: cart.y, draw: () => drawRolling(ctx, gifts) });
       items.push({ y: her.y, draw: () => drawSeller(ctx, game.art, ground.canvas, m, her, dir, moving, walking) });
       for (const w of wavers) {
-        const { bob, lean } = wave(w);
-        const figure = { person: w.person, x: w.x, y: w.y, flip: cart.x < w.x, alpha: 1 };   // facing the cart
-        items.push({ y: w.y, draw: () => drawPerson(ctx, game.art, ground.canvas, m, figure, { worn: isWorn(w.person, s.day), amount: amount * PEOPLE_FADE, bob, lean }) });
+        const { bob, pose, stand } = wave(w);
+        const figure = { person: w.person, x: w.x, y: w.y, flip: false, alpha: 1 };   // facing us, as the waving pictures do
+        items.push({ y: w.y, draw: () => drawPerson(ctx, game.art, ground.canvas, m, figure, { worn: isWorn(w.person, s.day), amount: amount * PEOPLE_FADE, bob, pose, poseStand: stand }) });
       }
       items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
     },
@@ -110,7 +135,7 @@ export function createLeaving(game: Game): Scene & {
       ground.reset();
       cart = { ...m.cartSpot, id: 'cart-closed' };
       her.x = m.start.x; her.y = m.start.y; dir = 'front'; walking = 0;
-      wavers = standing();
+      wavers = standing(); rolled = 0; sinceDust = 0; dust = [];
       mode = { kind: 'leave', t: 0, rolling: false, done };
     },
 

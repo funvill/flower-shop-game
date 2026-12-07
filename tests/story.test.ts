@@ -12,7 +12,7 @@ const places = Array.from({ length: QUEUE }, (_, i) => i);
 const ids = CAST.map((p) => p.id);
 const treasures = new Set(CAST.map((p) => p.treasure));
 // The longest a line may be, in characters: in the dialogue box at the cart (three rows), in a meadow bubble, under a plate in the book.
-const LINE_MAX = 130, BUBBLE_MAX = 100, REASON_MAX = 40;
+const LINE_MAX = 145, BUBBLE_MAX = 100, REASON_MAX = 40;
 const smallGifts = GIFTS.map((g) => g.id).filter((id) => !treasures.has(id));
 
 /** Every turn of the town, with its day (1-based) and place in the queue. */

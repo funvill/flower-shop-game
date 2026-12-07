@@ -42,3 +42,22 @@ test('when the last flower of a kind is picked its butterflies rise and leave; t
   for (let i = 0; i < 200; i++) b.update(0.1);             // 20 s
   expect(byColour().sort()).toEqual(BUTTERFLY_TINTS.filter((_, t) => t !== 2).sort());
 });
+
+// The meadow's wandering cat: never on anything solid, and it really does move about.
+import { createAmbient } from '../src/life/ambient';
+import { townMap, TOWNS } from '../src/world/towns';
+import { blocked } from '../src/world/movement';
+test('the meadow cat wanders on ground it can stand on, in every town, and there is none when it is not about', () => {
+  expect(createAmbient(1, townMap(0), false).catAt()).toBeNull();
+  for (let t = 0; t < TOWNS; t++) {
+    const m = townMap(t), a = createAmbient(5 + t, m, true), start = a.catAt()!;
+    let far = 0;
+    for (let i = 0; i < 3600; i++) {
+      a.update(1 / 30, 1);
+      const at = a.catAt()!;
+      expect(blocked(at.x, at.y, m), `town ${t} at ${at.x},${at.y}`).toBe(false);
+      far = Math.max(far, Math.hypot(at.x - start.x, at.y - start.y));
+    }
+    expect(far, `town ${t}`).toBeGreaterThan(60);
+  }
+});

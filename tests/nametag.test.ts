@@ -18,3 +18,15 @@ test('names are shown with a capital, and carry no number', () => {
   expect(tagText('white daisy')).toBe('White daisy');
   for (const n of [...FLOWER_NAMES, ...CAST.map(p => p.name)]) { expect(tagText(n)).toMatch(/^[A-Z]/); expect(n).not.toMatch(/\d/); }
 });
+
+import { hoverFlowerName } from '../src/content/names';
+import { SCRIPT } from '../src/story/script';
+import { LUCY_TYPE } from '../src/config';
+
+test("Lucy's flower is shown with the name she gave it from the morning after she tells the seller", () => {
+  const told = SCRIPT.findIndex(d => d.queue.some(t => t.person === 0 && t.more?.reply.startsWith('Sunny.'))) + 1;
+  expect(told).toBe(4);
+  for (let day = 1; day <= told; day++) expect(hoverFlowerName(LUCY_TYPE, day)).toBe("Lucy's sunflower");
+  expect(hoverFlowerName(LUCY_TYPE, told + 1)).toBe('Lucy\'s sunflower "Sunny"');
+  expect(hoverFlowerName(0, told + 1)).toBe('white daisy');
+});
