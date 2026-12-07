@@ -86,7 +86,7 @@ No source code changes are needed: the game picks up any art listed in `public/a
 
 ## Waiting on art
 
-These still show as placeholders or interims. The prompts for all of them are under "To generate" in `assets/generated/prompts.md`, where the owner ranks them: there are twelve images (the hive is in the props image) and about six a week of quota, so two weeks at the least.
+These still show as placeholders or interims. Everything needed to make them is in `assets/pack/` (start at its `README.md`): fourteen folders, twenty pictures, each with paste-ready prompts for Gemini or ChatGPT, the source pictures to attach and a checklist. A picture that comes back goes into `assets/generated/` under the name `assets/pack/returned/README.md` gives it, in any size or format, and `npm run cut` puts it in the game. The file names below are the first plan's; where they differ from the pack, the pack is right.
 
 Placeholders (a labelled shape of the right size, drawn in code):
 

@@ -1,0 +1,39 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-style-board.jpg
+  2. (the gifts-1 picture you accepted)
+------------------------------------------------------------------------
+
+The attached images show the art style to match. The second attached image is the first half of this
+same set: the four new objects must look like they belong on the same sheet, drawn the same size,
+with the same outline, the same level of detail and the same shading.
+
+Draw a sprite sheet of exactly four more small homely gifts in one evenly spaced horizontal row,
+left to right:
+
+1) A small painting in a plain wooden frame: a little watercolour of a flower cart with a striped
+awning standing in a green meadow, in soft greens, creams and a touch of rose.
+
+2) A paper flower made by children: folded and cut from pale blue paper with a yellow paper centre
+and a green paper stem, a little lopsided.
+
+3) A short, fat, honey-coloured beeswax candle with a cotton wick, unlit, its surface showing a
+faint honeycomb pattern.
+
+4) A little twist of brown paper, screwed closed at the top, with a few dark seeds spilling out
+beside it.
+
+Each object is on its own, drawn large, fills most of a square, and is rich enough in detail to be
+looked at closely (the game shows each one large for a moment when it is given). Homely, hand-made,
+a little imperfect. No people, no hands, no readable writing.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge, with no
+ground, no floor line, no shadows and no vignette. Leave a clear band of plain magenta between
+neighbours and around the outside. Nothing in the drawing itself may be magenta, hot pink or pinkish
+purple.
+
+Style: cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG look, warm pastel
+palette, dark brown pixel outlines, crisp hard-edged chunky pixels, flat cel shading with two or
+three tones per colour, no anti-aliasing, no gradients, no glow, no text, no watermark, no border.
+Match the attached reference image(s) exactly in pixel size, outline weight, shading and palette, so
+the new picture looks drawn by the same artist on the same day. Image shape: wide landscape, 16:9 if
+the tool offers it (3:2 is fine).

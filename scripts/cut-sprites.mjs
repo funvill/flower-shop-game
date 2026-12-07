@@ -17,38 +17,51 @@ const AUDIO = join(ROOT, 'public', 'audio');
 
 const range = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
 
-/** Backgrounds: source file -> id. Copied as they are. */
+/**
+ * Backgrounds: source name -> id. A picture comes back from an image tool in whatever size and format it likes
+ * (`assets/pack/` asks for these by name), so a source is found as `<name>.png`, `.jpg`, `.jpeg` or `.webp`, and a
+ * background is fitted to the game's 1376x768. A later row for the same id wins: the repainted meadow over the first.
+ */
 const BACKGROUNDS = [
-  ['meadow.jpg', 'meadow'],
-  ['stall.jpg', 'stall'],
-  ['street.jpg', 'street'],
-  ['meadow-c.jpg', 'meadow-c'],
+  ['meadow', 'meadow'],
+  ['meadow-repainted', 'meadow'],
+  ['stall', 'stall'],
+  ['street', 'street'],
+  ['meadow-c', 'meadow-c'],
 ];
+const BG_W = 1376, BG_H = 768;
 
 /**
- * Sprite sheets: source file -> the ids it yields, left to right. A sheet on
- * magenta is keyed and split into one row. A sheet that is not magenta-keyed
- * says `{ grid: [cols, rows], inset }`: it is sliced into equal cells, read
- * left to right then top to bottom, each trimmed by `inset` source pixels on
- * every side, with no keying and no rim peel.
+ * Sprite sheets: source name -> the ids it yields, left to right. A sheet on
+ * magenta (or already transparent) is keyed and split into one row. A sheet
+ * that is not keyed says `{ grid: [cols, rows], inset }`: it is sliced into
+ * equal cells, read left to right then top to bottom, each trimmed by `inset`
+ * source pixels on every side, with no keying and no rim peel. A later row
+ * for the same id wins: `anne` over the fifth figure of both villager sheets.
  */
 const SHEETS = [
-  ['villagers.jpg', range('villager-', 8)],
-  ['player.jpg', ['seller-front', 'seller-back', 'seller-left', 'seller-right']],
-  ['flowers.jpg', range('flower-', 6)],
-  ['decay.jpg', ['decay-window', 'decay-door', 'decay-roof', 'decay-fence', 'decay-pond', 'decay-path', 'decay-grass']],
-  ['cart.jpg', ['cart-travel', 'cart-closed', 'cart-open']],
-  ['villagers-worn.jpg', range('villager-worn-', 8)],
-  ['critters.jpg', ['butterfly-0', 'butterfly-1', 'cat-walk-0', 'cat-walk-1', 'cat-sit']],
-  ['seller-empty.jpg', ['front', 'back', 'left', 'right']
-    .flatMap(d => [`seller-empty-${d}`, `seller-walk-${d}-0`, `seller-walk-${d}-1`])],
-  ['plates.jpg', range('plate-', 6), { grid: [3, 2], inset: 12 }],
-  ['seller-concerned.jpg', ['seller-concerned-front']],
-  ['treasures.jpg', ['kite', 'paintbox', 'fiddle', 'honey', 'book', 'watch', 'booties', 'ribbon'].map(g => `gift-${g}`)],
-  ['gifts.jpg', ['invitation', 'sugar-rose', 'apple', 'mittens', 'painting', 'paper-flower', 'candle', 'seeds']
-    .map(g => `gift-${g}`)],
-  ['props.jpg', ['prop-grave', 'prop-box', 'prop-patch-0', 'prop-patch-1', 'prop-hive']],
+  ['villagers', range('villager-', 8)],
+  ['player', ['seller-front', 'seller-back', 'seller-left', 'seller-right']],
+  ['flowers', range('flower-', 6)],
+  ['sunflower', ['flower-6']],
+  ['decay', ['decay-window', 'decay-door', 'decay-roof', 'decay-pond', 'decay-path', 'decay-grass']],
+  ['cart', ['cart-travel', 'cart-closed', 'cart-open']],
+  ['villagers-worn', range('villager-worn-', 8)],
+  ['anne', ['villager-4', 'villager-worn-4']],
+  ['critters', ['butterfly-0', 'butterfly-1', 'cat-walk-0', 'cat-walk-1', 'cat-sit']],
+  ['seller-set-front', ['seller-empty-front', 'seller-walk-front-0', 'seller-walk-front-1', 'seller-concerned-front']],
+  ...['back', 'left', 'right'].map(d => [`seller-set-${d}`, [`seller-empty-${d}`, `seller-walk-${d}-0`, `seller-walk-${d}-1`]]),
+  ['plates', range('plate-', 6), { grid: [3, 2], inset: 12 }],
+  ['plate-sunflower', ['plate-6'], { grid: [1, 1], inset: 12 }],
+  ['treasures-1', ['kite', 'paintbox', 'fiddle', 'honey'].map(g => `gift-${g}`)],
+  ['treasures-2', ['book', 'watch', 'booties', 'ribbon'].map(g => `gift-${g}`)],
+  ['gifts-1', ['invitation', 'sugar-rose', 'apple', 'mittens'].map(g => `gift-${g}`)],
+  ['gifts-2', ['painting', 'paper-flower', 'candle', 'seeds'].map(g => `gift-${g}`)],
+  ['props', ['prop-grave', 'prop-box', 'prop-patch-0', 'prop-patch-1', 'prop-hive']],
 ];
+
+/** The file a source name was saved as, or null if it is not made yet. */
+const found = name => ['.png', '.jpg', '.jpeg', '.webp'].map(ext => join(SRC, name + ext)).find(existsSync) ?? null;
 
 /** Slice a sheet into `cols` x `rows` equal cells, each less `inset` pixels on every side. Cell edges round down, so the cells cover the sheet with no pixel lost. */
 function grid(width, height, [cols, rows], inset = 0) {
@@ -156,15 +169,17 @@ function cut(data, width, height, n) {
 await mkdir(ART, { recursive: true });
 
 for (const [file, id] of BACKGROUNDS) {
-  const src = join(SRC, file);
-  if (!existsSync(src)) { console.log(`skip ${file}: not made yet`); continue; }
-  await copyFile(src, join(ART, `${id}.jpg`));
+  const src = found(file);
+  if (!src) { console.log(`skip ${file}: not made yet`); continue; }
+  const { width, height, format } = await sharp(src).metadata();
+  if (width === BG_W && height === BG_H && format === 'jpeg') await copyFile(src, join(ART, `${id}.jpg`));
+  else await sharp(src).resize(BG_W, BG_H, { fit: 'cover' }).jpeg({ quality: 92 }).toFile(join(ART, `${id}.jpg`));
   console.log(`${file} -> ${id}.jpg`);
 }
 
 for (const [file, ids, options] of SHEETS) {
-  const src = join(SRC, file);
-  if (!existsSync(src)) { console.log(`skip ${file}: not made yet`); continue; }
+  const src = found(file);
+  if (!src) { console.log(`skip ${file}: not made yet`); continue; }
   if (options?.grid) {
     const [cols, rows] = options.grid;
     if (ids.length !== cols * rows) throw new Error(`${file}: a ${cols} x ${rows} grid has ${cols * rows} cells but ${ids.length} ids are named`);

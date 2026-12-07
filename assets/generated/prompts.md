@@ -80,6 +80,20 @@ frame edge to edge.
 
 ## To generate
 
+**Use `assets/pack/` to make these (2026-12-06).** The owner makes the
+art in Gemini and then ChatGPT by hand, so the list below was rewritten
+as a pack: fourteen folders in the order to make them, each with
+paste-ready prompts (no `agy.exe` wrapper), the source pictures to attach
+and a checklist to judge the result. `assets/pack/README.md` is the way
+in. Where the pack and the entries below differ, the pack is right: it
+splits the treasures, the gifts and the seller over more sheets, drops
+the broken fence, asks for a seventh plate and for Anne without her
+book, and repaints the meadow only to take the fence out. Pictures come
+back under the names in `assets/pack/returned/README.md`, in any size or
+format; `scripts/cut-sprites.mjs` knows those names. The entries below
+are kept as the record of what was first planned.
+
+
 Twelve images to make.
 
 Images the game already expects but that do not exist yet. Until each one

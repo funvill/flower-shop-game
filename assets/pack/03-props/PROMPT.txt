@@ -1,0 +1,43 @@
+ATTACH THESE, IN THIS ORDER, THEN PASTE EVERYTHING BELOW THE LINE:
+  1. 1-meadow.jpg
+  2. 2-style-board.jpg
+------------------------------------------------------------------------
+
+Attached image 1 is the village meadow these props will be placed on: match its high top-down three-
+quarter viewpoint, its pixel size and its colours. Attached image 2 shows the art style.
+
+Draw a sprite sheet of exactly five small village props, each drawn large and simple so it still
+reads when shrunk, in one evenly spaced horizontal row, left to right:
+
+1) A small, plain, rounded headstone of pale grey stone, upright, a little taller than it is wide, a
+little moss at its foot, with the single word SARA carved on it in plain capital letters and no
+other lettering, date, cross or symbol.
+
+2) A long, low wooden window planter box filled with dark soil, with nothing growing in it, about
+three times as wide as it is tall.
+
+3) A small oblong garden bed of freshly turned dark earth in neat little rows, a few pale seeds
+visible on the soil, with a child's small wooden stick marker stuck in at one end, about twice as
+wide as it is tall.
+
+4) The same garden bed again, exactly the same size and shape, but plain bare turned earth: no
+seeds, no marker.
+
+5) A small old-fashioned wooden box beehive standing on four short legs, with a little pitched roof
+and a dark slot entrance at the bottom front, painted a soft cream-yellow, seen from the front, a
+little taller than wide.
+
+No flowers, no plants, no bees, no people, no grass around them, and no writing except the word SARA
+on the headstone.
+
+Background: one flat solid pure magenta (#FF00FF) filling the whole image edge to edge, with no
+ground, no floor line, no shadows and no vignette. Leave a clear band of plain magenta between
+neighbours and around the outside. Nothing in the drawing itself may be magenta, hot pink or pinkish
+purple.
+
+Style: cozy 16-bit farming-sim video game pixel art, SNES-era top-down RPG look, warm pastel
+palette, dark brown pixel outlines, crisp hard-edged chunky pixels, flat cel shading with two or
+three tones per colour, no anti-aliasing, no gradients, no glow, no text, no watermark, no border.
+Match the attached reference image(s) exactly in pixel size, outline weight, shading and palette, so
+the new picture looks drawn by the same artist on the same day. Image shape: wide landscape, 16:9 if
+the tool offers it (3:2 is fine).
