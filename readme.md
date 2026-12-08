@@ -102,7 +102,7 @@ All art is generated with the Antigravity (Gemini) CLI; `assets/generated/prompt
 1. Run the image's prompt from `assets/generated/prompts.md`.
 2. Save the JPG in `assets/generated/` under the file name given there.
 3. If it is a new sheet, add it to the table in `scripts/cut-sprites.mjs`. A sheet that is not on magenta (the botanical plates) says `{ grid: [cols, rows], inset }` there and is sliced into equal cells instead.
-4. Run `npm run cut`. It keys out the magenta and cuts each row into transparent PNGs in `public/art/` (or slices a grid sheet into cells), copies the backgrounds, and writes `public/available.json`, the list of art and sound the game loads.
+4. Run `npm run cut`. It keys out the magenta and cuts each row into transparent WebPs in `public/art/` (or slices a grid sheet into cells), fits the backgrounds, and writes `public/available.json`, the list of art and sound the game loads.
 5. Look at it in the game and have the owner approve the look before keeping it.
 
 No source code changes are needed: the game picks up any art listed in `public/available.json`.

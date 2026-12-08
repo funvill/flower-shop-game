@@ -2,6 +2,15 @@
 
 What changed in each version of The Flower Shop that went to the website. Every push to the website raises the minor version (0.5.0, then 0.6.0, and so on) and adds a section here; see `readme.md` "Publish".
 
+## 0.6.0 (2026-12-07)
+
+Faster, smaller and lighter on the computer. The game itself is unchanged.
+
+- Picking a flower no longer makes the game stutter. While the grey creeps out from a picked flower, only the ground round it is redrawn, not the whole meadow, and the grey copy of the ground is made in a quiet moment before the first flower is picked.
+- Every picture is now WebP: the art is 11 MB instead of 14 MB. The sprites are exactly the same pixels; the backgrounds and the book's pages are compressed a little more, with no change that can be seen.
+- A new game starts on half as much: about 2.3 MB of pictures instead of 5.4 MB, so the loading page goes in about half the time. The eight's walking pictures follow at once (until then anyone who sets off walks standing), and the rest load while the welcome is read.
+- On a 120 or 144 Hz screen the game is drawn on every second frame, not two or more times as often for the same picture.
+
 ## 0.5.1 (2026-12-07)
 
 - John's pocket watch and Sally's ribbon are no longer shown in the meadow, as Peter's honey and Anne's book are not.

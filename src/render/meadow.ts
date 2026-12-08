@@ -5,7 +5,7 @@
  * stood; the grave and the window box; the cart with its gifts; her; and the
  * eight, each with whatever stands in front of them redrawn over them.
  */
-import { W, H, LUCY_FLOWER, ARRIVAL_TRAVEL, ARRIVAL_PARKED, ARRIVAL_UNFOLD, ARRIVAL_TOTAL } from '../config';
+import { W, H, KEEP_FAR, KEEP_NEAR, LUCY_FLOWER, ARRIVAL_TRAVEL, ARRIVAL_PARKED, ARRIVAL_UNFOLD, ARRIVAL_TOTAL } from '../config';
 import type { GameState, Flower } from '../state/game';
 import { appleTreeStage, bloomed, frogOut, isRunDown, runDownNights, treeStage } from '../state/rules';
 import type { TownMap } from '../world/towns';
@@ -15,7 +15,7 @@ import { imageSize, type Art } from '../art/loader';
 import { decayId, HOLES, POND_STAGES, type RoofKind } from '../art/manifest';
 import { CART, SHELF, SHELF_FLOWER_H } from '../world/street';
 import { assetDef } from '../art/manifest';
-import { drawFaded, drawSpriteFaded, fadedPixel, greyAt, type Keep, type Patch } from './fade';
+import { drawFaded, drawSpriteFaded, fadePixels, greyAt, GRID, maskCache, patchReach, type Keep, type Patch } from './fade';
 import { drawFrog } from '../life/frog';
 import { drawCartGifts, drawGift } from './gifts';
 import { rng } from '../rng';
@@ -229,6 +229,31 @@ function drawHole(ctx: CanvasRenderingContext2D, art: Art, f: Flower, fade: numb
   ctx.restore();
 }
 
+/** Runs `job` when the page is idle (or soon, where it cannot tell). */
+const idle = (job: () => unknown) => ('requestIdleCallback' in window ? requestIdleCallback(() => job(), { timeout: 2000 }) : setTimeout(job, 300));
+
+/**
+ * The part of the ground that changes as `changed` (patches) creep: as far as each reaches, or its flower's keep, and
+ * whatever stands on the ground there, since each is drawn as grey as the ground at its foot. Everything else drawn
+ * there again comes out as it was, so only this is drawn.
+ */
+function creepRegion(changed: Patch[], s: GameState, m: TownMap): Rect {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x: number, y: number, w: number, h: number) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h); };
+  const reach = (p: Patch) => Math.max(patchReach(p.strength).r, KEEP_FAR.radius, KEEP_NEAR.radius) + 2 * GRID;
+  const near = (x: number, y: number) => changed.some(p => Math.hypot(p.x - x, p.y - y) < reach(p));
+  for (const p of changed) { const r = reach(p); add(p.x - r, p.y - r, 2 * r, 2 * r); }
+  // Generous bounds of each (drawAppleTree, drawBareTrees, drawDecay, the patch prop, drawHole), shadows included.
+  const tree = { x: m.appleTree.x, y: m.appleTree.y + TREE_FOOT };
+  if (near(m.appleTree.x, m.appleTree.y)) add(tree.x - 80, tree.y - 170, 160, 190);
+  for (const t of m.trees) if (near(t.foot.x, t.foot.y)) add(t.foot.x - 90, t.foot.y - 180, 180, 200);
+  for (const spot of m.decaySpots) if (near(spot.x, spot.y)) add(spot.x - spot.w * 0.6 - 2, spot.y - spot.h * 0.6 - 2, spot.w * 1.2 + 4, spot.h * 1.2 + 4);
+  for (const o of m.owned) if (o.kind === 'patch' && near(o.x, o.y + 6)) add(o.x - 40, o.y - 50, 80, 64);
+  for (const f of s.flowers) if (f.pickedDay !== null && near(f.x, f.y)) add(f.x - 30, f.y - 24, 60, 44);
+  const x = Math.max(0, Math.floor(x0)), y = Math.max(0, Math.floor(y0));
+  return { x, y, w: Math.min(W, Math.ceil(x1)) - x, h: Math.min(H, Math.ceil(y1)) - y };
+}
+
 /**
  * The ground layer, on its own canvas: the background, every visible decay
  * overlay, Lucy's patch and a hole where each picked flower stood. `compose`
@@ -261,13 +286,17 @@ export function createGround(art: Art): {
       if (grey) return grey;
       grey = document.createElement('canvas');
       grey.width = W; grey.height = H;
-      const g = grey.getContext('2d')!, d = c.getImageData(0, 0, W, H), px = d.data;
-      for (let i = 0; i < px.length; i += 4) [px[i], px[i + 1], px[i + 2]] = fadedPixel(px[i], px[i + 1], px[i + 2]);
+      const g = grey.getContext('2d')!, d = c.getImageData(0, 0, W, H);
+      fadePixels(d.data);
       g.putImageData(d, 0, 0);
       return grey;
     };
+    // Made while nothing else is happening, so the first flower picked does not stall on it.
+    idle(faded);
     return (covered = { key: k, colour, faded });
   };
+  const cache = maskCache();
+  let base = '', strengths = new Map<string, number>();
   return {
     canvas,
     compose(s, m, amount, ps) {
@@ -277,8 +306,15 @@ export function createGround(art: Art): {
       const next = `${s.town}|${m.background}|${s.day}|${amount}|${ps.map(p => `${p.x},${p.y},${p.strength.toFixed(3)}`).join(';')}|${keeps.length}`;
       if (next === key) return;
       key = next;
+      // While only patches creep (strength, nothing else, changed), only the ground round them is drawn again.
+      const nextBase = `${s.town}|${m.background}|${s.day}|${amount}|${ps.map(p => `${p.x},${p.y}`).join(';')}|${keeps.length}`;
+      const changed = nextBase === base ? ps.filter(p => strengths.get(`${p.x},${p.y}`) !== p.strength) : null;
+      const region = changed?.length ? creepRegion(changed, s, m) : undefined;
+      base = nextBase; strengths = new Map(ps.map(p => [`${p.x},${p.y}`, p.strength]));
+      gctx.save();
+      if (region) { gctx.beginPath(); gctx.rect(region.x, region.y, region.w, region.h); gctx.clip(); }
       const ground = coveredGround(m, true, treeStage(s.day) > 0);
-      drawFaded(gctx, ground.colour, ground.faded, amount, ps, keeps);
+      drawFaded(gctx, ground.colour, ground.faded, amount, ps, keeps, { region, cache });
       drawAppleTree(gctx, art, m, s.day, fadeAt(m.appleTree.x, m.appleTree.y));
       if (treeStage(s.day) > 0) drawBareTrees(gctx, art, m, treeStage(s.day), fadeAt);
       bare.set(canvas, { apple: appleTreeStage(s.day) > 0, other: treeStage(s.day) > 0 });
@@ -301,8 +337,9 @@ export function createGround(art: Art): {
       // Nor does Lucy's bed: the bare tilled earth already shows her flower is gone.
       const inPatch = (f: Flower) => !!patch && f.id === LUCY_FLOWER;
       for (const f of s.flowers) if (f.pickedDay !== null && !inBox(f) && !inPatch(f)) drawHole(gctx, art, f, fadeAt(f.x, f.y));
+      gctx.restore();
     },
-    reset() { key = ''; },
+    reset() { key = ''; base = ''; },
   };
 }
 

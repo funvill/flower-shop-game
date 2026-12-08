@@ -7,7 +7,7 @@
  * Browser only; the choice of image is `resolve` in manifest.ts.
  */
 import { ASSETS, assetDef, resolve, type AssetDef } from './manifest';
-import { fadedPixel } from '../render/fade';
+import { fadePixels } from '../render/fade';
 
 export interface Art {
   get(id: string): CanvasImageSource; faded(id: string): CanvasImageSource; isPlaceholder(id: string): boolean;
@@ -20,11 +20,14 @@ export interface Art {
 }
 
 /**
- * The pictures the first morning shows (the meadow, its people standing and walking, its flowers, the cart and her,
- * the trees, the creatures and the treasured things they hold): fetched first, so the game can start on them, a quarter of the bytes of the whole.
- * The rest (the street, the worn, the gifts, the decay, the book) follow while the welcome is read.
+ * The pictures a new game's first morning shows (the first town's meadow, its people standing, its flowers, the cart
+ * and her, the trees, the creatures and the treasured things seen there): fetched first, so the game can start on
+ * them, a fifth of the bytes of the whole. A game picked up later waits for every picture (main.ts).
+ * Then SOON, the eight's walks (until they are in, one of the eight who sets off walks standing, with a little bob),
+ * and then the rest (the street, the worn, the gifts, the decay, the book) while the welcome is read.
  */
-const FIRST = /^(meadow|villager-\d+$|villager-walk-|villager-fiddle-|villager-knit-|flower-\d+$|cart-|seller-|butterfly-|cat-|tree-|prop-|frog|hole-|gift-(kite|paintbox|fiddle|honey|book|watch|booties|ribbon)$)/;
+const FIRST = /^(meadow$|villager-\d+$|villager-fiddle-|villager-knit-|flower-\d+$|cart-|seller-|butterfly-|cat-|tree-|prop-|frog|hole-|gift-(kite|paintbox|fiddle|booties)$)/;
+const SOON = /^villager-walk-/;
 
 type Img = HTMLImageElement | HTMLCanvasElement;
 
@@ -40,7 +43,7 @@ const WORN_INTERIM_FADE = 0.35;
 
 /** The version on every file's address, so after an update a browser never mixes in a picture it kept from before. */
 export const FRESH = `?v=${__APP_VERSION__}`;
-const fileOf = (def: AssetDef) => `art/${def.id}.${def.kind === 'background' ? 'jpg' : 'png'}${FRESH}`;
+const fileOf = (def: AssetDef) => `art/${def.id}.webp${FRESH}`;
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -125,7 +128,7 @@ function fadedCopy(src: Img): HTMLCanvasElement {
   const [c, g] = canvas(src.width, src.height);
   g.drawImage(src, 0, 0);
   const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
-  for (let i = 0; i < d.length; i += 4) [d[i], d[i + 1], d[i + 2]] = fadedPixel(d[i], d[i + 1], d[i + 2]);
+  fadePixels(d);
   g.putImageData(id, 0, 0);
   return c;
 }
@@ -241,7 +244,9 @@ export async function loadArt(): Promise<Art> {
   };
   let images = build();
   const tints = new Map<string, HTMLCanvasElement>();
-  const complete = fetchAll(ASSETS.filter(a => !FIRST.test(a.id))).then(() => { images = build(); tints.clear(); });
+  const rebuild = () => { images = build(); tints.clear(); };
+  const complete = fetchAll(ASSETS.filter(a => SOON.test(a.id))).then(rebuild)
+    .then(() => fetchAll(ASSETS.filter(a => !FIRST.test(a.id) && !SOON.test(a.id)))).then(rebuild);
 
   // In development, every picture asked for is noted (`__artUsed`), so the dev capture can list the pictures never drawn.
   const used = import.meta.env.DEV ? ((globalThis as { __artUsed?: Set<string> }).__artUsed = new Set<string>()) : null;

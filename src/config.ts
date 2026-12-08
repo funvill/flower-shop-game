@@ -9,6 +9,7 @@
 
 // ---- The game's shape ----
 export const W = 1376, H = 768;
+export const MAX_FPS = 60;        // drawn at most about this often, on whole frames of the screen: a 120 or 144 Hz screen draws every second frame (0: every frame)
 export const DAYS = 5, PER_DAY = 6, QUEUE = 8, TOTAL = DAYS * PER_DAY;
 export const FLOWER_KINDS = 37;   // kinds of flower (src/content/names.ts): no two in a town's meadow are alike
 export const LUCY_FLOWER = 0;      // the flower in Lucy's patch: picked only on the last day, or once every other is gone

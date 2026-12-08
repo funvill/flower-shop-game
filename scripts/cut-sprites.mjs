@@ -1,12 +1,12 @@
-// Cuts the generated sprite sheets in assets/generated/ into transparent PNGs in
-// public/art/, copies the backgrounds there unchanged, and writes
+// Cuts the generated sprite sheets in assets/generated/ into transparent WebPs in
+// public/art/, fits the backgrounds there as WebPs, and writes
 // public/available.json: every art id and audio file the game can ask for.
 // A port of sprites() in the throwaway prototype (spike/index.html, deleted;
 // it is in git history), with three fixes noted below.
 // Run with `npm run cut` (through vite-node, so it can read the TypeScript manifest). A sheet not made yet is skipped.
 import sharp from 'sharp';
 import { ASSETS } from '../src/art/manifest.ts';
-import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, parse } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,8 +37,19 @@ const BG_W = 1376, BG_H = 768;
 /** Below this a transparent sheet's pixel is cleared; at or above it, made solid. */
 const HEAD_SHARE = 0.2;   // of a walk frame's height, from the top: the part that is head
 const ALPHA_CUT = 128;
-/** Every cut sprite is saved with a palette: a fraction of the bytes for pixel art, and near enough for the plates. */
+/** Every cut sprite is first reduced to a palette: a fraction of the bytes for pixel art, and near enough for the plates. */
 const PNG = { palette: true, colours: 256, effort: 8 };
+/**
+ * Every picture is saved as WebP, about half the bytes of the PNGs and JPEGs it replaced. A sprite (pixel art, hard
+ * edged, drawn magnified) is lossless: the very pixels of its palette PNG. The paintings (the backgrounds, and the
+ * plates and pressed things on the book's paper) are lossy, at a quality whose change cannot be seen even magnified.
+ * To try the sprites lossy as well, give SPRITE_WEBP a `quality` in place of `lossless`.
+ */
+const SPRITE_WEBP = { lossless: true, effort: 6 };
+const PAINTED_WEBP = { quality: 88, effort: 6 };
+const BG_WEBP = { quality: 85, effort: 6 };
+/** A sprite saved: its palette PNG, then that as WebP. */
+const spriteWebp = async img => sharp(await img.png(PNG).toBuffer()).webp(SPRITE_WEBP);
 /** A plate is saved no taller than this (the book shows it far smaller). */
 const PLATE_MAX_H = 446;
 /**
@@ -475,13 +486,13 @@ await mkdir(ART, { recursive: true });
 for (const [file, id, fit] of BACKGROUNDS) {
   const src = found(file);
   if (!src) { console.log(`skip ${file}: not made yet`); continue; }
-  const { width, height, format } = await sharp(src).metadata();
+  const { width, height } = await sharp(src).metadata();
   if (fit) {
     await save(sharp(src).resize(Math.round(BG_W * fit.zoom), Math.round(BG_H * fit.zoom), { fit: 'cover' })
-      .extract({ left: fit.left, top: fit.top, width: BG_W, height: BG_H }).jpeg({ quality: 92 }), join(ART, `${id}.jpg`));
-  } else if (width === BG_W && height === BG_H && format === 'jpeg') await copyFile(src, join(ART, `${id}.jpg`));
-  else await save(sharp(src).resize(BG_W, BG_H, { fit: 'cover' }).jpeg({ quality: 92 }), join(ART, `${id}.jpg`));
-  console.log(`${file} -> ${id}.jpg`);
+      .extract({ left: fit.left, top: fit.top, width: BG_W, height: BG_H }).webp(BG_WEBP), join(ART, `${id}.webp`));
+  } else if (width === BG_W && height === BG_H) await save(sharp(src).webp(BG_WEBP), join(ART, `${id}.webp`));
+  else await save(sharp(src).resize(BG_W, BG_H, { fit: 'cover' }).webp(BG_WEBP), join(ART, `${id}.webp`));
+  console.log(`${file} -> ${id}.webp`);
 }
 
 for (const [file, sheetIds, options] of SHEETS) {
@@ -499,7 +510,8 @@ for (const [file, sheetIds, options] of SHEETS) {
     for (let i = 0; i < ids.length; i++) {
       let cell = sharp(src).extract(cells[i]);
       if (options.paper) cell = sharp(await centredPlate(await onPaper(await cell.png().toBuffer())));
-      await save(cell.resize({ height: PLATE_MAX_H, withoutEnlargement: true }).png(PNG), join(ART, `${ids[i]}.png`));
+      cell = cell.resize({ height: PLATE_MAX_H, withoutEnlargement: true });
+      await save(options.paper ? cell.webp(PAINTED_WEBP) : await spriteWebp(cell), join(ART, `${ids[i]}.webp`));
     }
     console.log(`${file} -> ${ids.map((id, i) => `${id} ${cells[i].width}x${cells[i].height}`).join(', ')}`);
     continue;
@@ -531,13 +543,13 @@ for (const [file, sheetIds, options] of SHEETS) {
       img = sharp(await img.resize(Math.max(1, Math.round(p.width * k)), Math.max(1, Math.round(p.height * k)), { kernel: 'lanczos3' }).png().toBuffer());
       parts[i] = { ...p, width: Math.max(1, Math.round(p.width * k)), height: Math.max(1, Math.round(p.height * k)) };
     }
-    await save(img.png(PNG), join(ART, `${ids[i]}.png`));
+    await save(await spriteWebp(img), join(ART, `${ids[i]}.webp`));
   }
   console.log(`${file} -> ${parts.map((p, i) => `${ids[i]} ${p.width}x${p.height}`).filter((_, i) => ids[i] !== null).join(', ')}`);
 }
 
 const list = async dir => (existsSync(dir) ? (await readdir(dir)).filter(f => !f.startsWith('.')).sort() : []);
-const art = (await list(ART)).filter(f => /\.(png|jpg)$/.test(f)).map(f => parse(f).name);
+const art = (await list(ART)).filter(f => f.endsWith('.webp')).map(f => parse(f).name);
 const audio = await list(AUDIO);
 await writeFile(join(ROOT, 'public', 'available.json'), JSON.stringify({ art, audio }, null, 2) + '\n');
 console.log(`public/available.json: ${art.length} art, ${audio.length} audio`);

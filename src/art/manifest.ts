@@ -1,13 +1,13 @@
 /**
  * Every image the game can draw. An image arrives later simply by dropping
- * `public/art/<id>.png` (or `.jpg` for a background) in place and running
+ * `public/art/<id>.webp` in place and running
  * `npm run cut`; until then the game uses its interim, or a labelled placeholder.
  */
 import { GIFTS } from '../story/script';
 import { FLOWER_NAMES } from '../content/names';
 
 export interface AssetDef {
-  id: string;            // also the file name: public/art/<id>.png, or .jpg for backgrounds
+  id: string;            // also the file name: public/art/<id>.webp
   kind: 'background' | 'sprite';
   w: number; h: number;  // size it is drawn at, in game pixels
   label: string;         // short words shown on a placeholder

@@ -3,7 +3,7 @@
  * letterboxes its stage at 16:9, and this keeps the overlays' font size in
  * step with the stage's width so text scales with the picture.
  */
-import { W, H } from '../config';
+import { W, H, MAX_FPS } from '../config';
 
 export interface Scene {
   enter(): void;
@@ -14,6 +14,18 @@ export interface Scene {
 }
 
 const MAX_DT = 0.1;
+
+/**
+ * How many of the screen's frames go by for each one drawn, so the game is drawn no more than `maxFps` times a second
+ * (0: every frame) and always evenly: every frame on a screen up to about twice `maxFps` (60, 75, 90 Hz), every
+ * second frame on 120 and 144 Hz, every fourth on 240. Never a time threshold, which would judder on 90 or 144 Hz.
+ */
+export function framesPerDraw(hz: number, maxFps: number): number {
+  if (maxFps <= 0 || !(hz > 0)) return 1;
+  return Math.max(1, Math.floor(hz / maxFps + 0.05));   // a 119.8 Hz screen is a 120 Hz one
+}
+/** Frames further apart than this are a pause or a stall, not the screen's rate. */
+const RATE_GAP_MS = 50;
 
 let timeScale = 1;
 /** DEVELOPMENT ONLY (`?speed=N`): how many times as fast the scenes run. */
@@ -32,8 +44,13 @@ export function startLoop(canvas: HTMLCanvasElement, current: () => Scene, pause
   }
 
   let scene: Scene | null = null, last: number | null = null, reported = false;
+  let prev: number | null = null, gap = 0, count = 0;   // the screen's own frames: the last one's time, their average spacing, how many
   const frame = (now: number) => {
     requestAnimationFrame(frame);            // first, so one exception cannot stop the game
+    const g = prev === null ? 0 : now - prev;
+    prev = now;
+    if (g > 0 && g < RATE_GAP_MS) gap = gap ? gap * 0.9 + g * 0.1 : g;
+    if (count++ % framesPerDraw(gap ? 1000 / gap : 0, MAX_FPS)) return;   // a fast screen: the next drawn frame moves on as far
     const dt = (last === null ? 0 : Math.min(MAX_DT, Math.max(0, (now - last) / 1000))) * timeScale;
     last = now;
     try {

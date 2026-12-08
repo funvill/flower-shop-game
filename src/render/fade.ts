@@ -15,6 +15,17 @@ export function fadedPixel(r: number, g: number, b: number): [number, number, nu
   return [v, v, v];
 }
 
+/** `channel` for every whole luminance, so a picture is greyed with a table look-up a pixel. */
+const CHANNEL = Uint8Array.from({ length: 256 }, (_, l) => channel(l));
+
+/** Greys RGBA pixels in place, as `fadedPixel` does each (the luminance rounded to a whole number first). */
+export function fadePixels(px: Uint8ClampedArray): void {
+  for (let i = 0; i < px.length; i += 4) {
+    const v = CHANNEL[(px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114 + 500) / 1000 | 0];
+    px[i] = v; px[i + 1] = v; px[i + 2] = v;
+  }
+}
+
 /** `hex` (#rrggbb) gone `k` (0 to 1) of the way to its faded grey, as a CSS colour: for whatever is drawn in code. */
 export function fadedColour(hex: string, k: number): string {
   const n = parseInt(hex.slice(1), 16), rgb = [n >> 16 & 255, n >> 8 & 255, n & 255], grey = fadedPixel(rgb[0], rgb[1], rgb[2]), u = Math.min(1, Math.max(0, k));
@@ -65,8 +76,24 @@ export function greyAt(x: number, y: number, amount: number, patches: Patch[], k
 }
 
 /** The mask is worked out on a grid this many px apart and drawn smoothly up to full size: patches and keeps are soft. */
-const GRID = 8;
-let mask: CanvasRenderingContext2D | null = null, grid: CanvasRenderingContext2D | null = null, cells: ImageData | null = null;
+export const GRID = 8;
+let mask: CanvasRenderingContext2D | null = null;
+
+/** A part of the screen, in game pixels. */
+export interface Rect { x: number; y: number; w: number; h: number }
+
+/**
+ * The grid of the last mask drawn with it, kept by whoever draws the same picture again and again (the meadow's
+ * ground), so a redraw of one part (`region`) works out only the cells there and keeps the rest.
+ */
+export interface MaskCache { grid: CanvasRenderingContext2D; cells: ImageData; full: boolean }
+export function maskCache(): MaskCache {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(W / GRID) + 1; c.height = Math.ceil(H / GRID) + 1;
+  const grid = c.getContext('2d')!;
+  return { grid, cells: grid.createImageData(c.width, c.height), full: false };
+}
+let shared: MaskCache | null = null;
 
 /** The reused offscreen canvas the faded layer is masked on. */
 function maskCtx(): CanvasRenderingContext2D {
@@ -87,40 +114,54 @@ function maskCtx(): CanvasRenderingContext2D {
 export type Faded = CanvasImageSource | (() => CanvasImageSource);
 const made = (f: Faded): CanvasImageSource => (typeof f === 'function' ? f() : f);
 
-export function drawFaded(ctx: CanvasRenderingContext2D, colour: CanvasImageSource, faded: Faded, amount: number, patches: Patch[], keeps: Keep[] = []): void {
-  ctx.drawImage(colour, 0, 0, W, H);
+/**
+ * `region`: only that part is drawn (the rest of `ctx` is left as it was), and with `cache` only its grid cells are
+ * worked out again: the meadow redraws just round a creeping patch, not the whole screen, every frame.
+ */
+export function drawFaded(ctx: CanvasRenderingContext2D, colour: CanvasImageSource, faded: Faded, amount: number, patches: Patch[], keeps: Keep[] = [],
+  opts: { region?: Rect; cache?: MaskCache } = {}): void {
+  const r = opts.region ?? { x: 0, y: 0, w: W, h: H };
+  const part = (img: CanvasImageSource, to: CanvasRenderingContext2D) => {   // `img`, drawn over the whole screen, only in `r`
+    const iw = img instanceof HTMLImageElement ? img.naturalWidth : (img as HTMLCanvasElement).width;
+    const ih = img instanceof HTMLImageElement ? img.naturalHeight : (img as HTMLCanvasElement).height;
+    to.drawImage(img, r.x * iw / W, r.y * ih / H, r.w * iw / W, r.h * ih / H, r.x, r.y, r.w, r.h);
+  };
+  part(colour, ctx);
   if (amount <= 0 && patches.every(p => p.strength <= 0)) return;   // keeps only ever take grey away
 
   const m = maskCtx();
+  m.save();
+  m.beginPath(); m.rect(r.x, r.y, r.w, r.h); m.clip();
   m.globalCompositeOperation = 'source-over';
   m.globalAlpha = 1;
-  m.clearRect(0, 0, W, H);
+  m.clearRect(r.x, r.y, r.w, r.h);
   if (!patches.some(p => p.strength > 0) && !keeps.length) {
     m.fillStyle = `rgba(255,255,255,${Math.min(1, amount)})`;   // the same grey everywhere
-    m.fillRect(0, 0, W, H);
+    m.fillRect(r.x, r.y, r.w, r.h);
   } else {
-    if (!grid) {
-      const c = document.createElement('canvas');
-      c.width = Math.ceil(W / GRID) + 1; c.height = Math.ceil(H / GRID) + 1;
-      grid = c.getContext('2d')!;
-      cells = grid.createImageData(c.width, c.height);
-    }
-    const px = cells!.data, cw = cells!.width;
-    for (let j = 0; j < cells!.height; j++) {
-      for (let i = 0; i < cw; i++) {
+    const cache = opts.cache ?? (shared ??= maskCache());
+    // Only a cache that has been filled whole, by this same caller, can be filled in part.
+    const whole = !opts.region || !opts.cache || !cache.full;
+    const { cells, grid } = cache, px = cells.data, cw = cells.width, ch = cells.height;
+    // The cells whose smoothing reaches into `r` (each is drawn GRID wide, centred on its point).
+    const i0 = whole ? 0 : Math.max(0, Math.floor(r.x / GRID) - 1), i1 = whole ? cw - 1 : Math.min(cw - 1, Math.ceil((r.x + r.w) / GRID) + 1);
+    const j0 = whole ? 0 : Math.max(0, Math.floor(r.y / GRID) - 1), j1 = whole ? ch - 1 : Math.min(ch - 1, Math.ceil((r.y + r.h) / GRID) + 1);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
         const o = (j * cw + i) * 4;
         px[o] = px[o + 1] = px[o + 2] = 255;
         px[o + 3] = Math.round(255 * greyAt(i * GRID, j * GRID, amount, patches, keeps));
       }
     }
-    grid.putImageData(cells!, 0, 0);
+    grid.putImageData(cells, 0, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1);
+    cache.full = cache.full || whole;
     m.imageSmoothingEnabled = true;
-    m.drawImage(grid.canvas, 0, 0, cw, cells!.height, -GRID / 2, -GRID / 2, cw * GRID, cells!.height * GRID);
+    m.drawImage(grid.canvas, 0, 0, cw, ch, -GRID / 2, -GRID / 2, cw * GRID, ch * GRID);
   }
   m.globalCompositeOperation = 'source-in';
-  m.drawImage(made(faded), 0, 0, W, H);
-  m.globalCompositeOperation = 'source-over';
-  ctx.drawImage(m.canvas, 0, 0);
+  part(made(faded), m);
+  m.restore();
+  ctx.drawImage(m.canvas, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
 }
 
 /** Draws a sprite at (x, y, w, h): the colour sprite, then its faded copy at alpha `amount`. */

@@ -101,8 +101,8 @@ async function start(canvas: HTMLCanvasElement) {
     }
   }
   const fresh = restored === null;
-  if (!fresh) await art.complete;              // a game picked up later may open anywhere: every picture first
-  doneLoading();                               // a fresh one opens on the first morning, whose pictures are in
+  if (!fresh || freshTown !== 0) await art.complete;   // a game picked up later may open anywhere: every picture first
+  doneLoading();                               // a fresh one opens on the first town's first morning, whose pictures are in
   let state: GameState = restored ?? newGame(flowersFor(freshTown), freshTown);
 
   let scene: Scene;

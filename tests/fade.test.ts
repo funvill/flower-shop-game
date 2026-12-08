@@ -1,4 +1,4 @@
-import { fadedPixel, greyAt, keepAt, patchReach } from '../src/render/fade';
+import { fadedPixel, fadePixels, greyAt, keepAt, patchReach } from '../src/render/fade';
 import { KEEP_FAR, KEEP_NEAR, PATCH_RADIUS } from '../src/config';
 test('white stays light but dimmed', () => { expect(fadedPixel(255, 255, 255)).toEqual([186, 186, 186]); });
 test('mid grey is only dimmed', () => { expect(fadedPixel(128, 128, 128)).toEqual([102, 102, 102]); });
@@ -30,3 +30,15 @@ test('standing flowers slow the grey but do not stop it, and keep it off their o
   expect(greyAt(flower.x, 100, 0, [picked], [flower])).toBe(0);
 });
 test('grey stays between none and all', () => { expect(greyAt(0, 0, 0.9, [{ x: 0, y: 0, strength: 1 }, { x: 5, y: 0, strength: 1 }])).toBe(1); expect(greyAt(0, 0, 0.1, [], [{ x: 0, y: 0 }, { x: 5, y: 0 }])).toBe(0); });
+
+test('greying pixels in bulk matches greying them one by one, to within one level', () => {
+  const px = new Uint8ClampedArray(4 * 512);
+  for (let i = 0; i < px.length; i++) px[i] = (i * 97 + 13) % 256;
+  const before = px.slice();
+  fadePixels(px);
+  for (let i = 0; i < px.length; i += 4) {
+    const [v] = fadedPixel(before[i], before[i + 1], before[i + 2]);
+    for (let c = 0; c < 3; c++) expect(Math.abs(px[i + c] - v)).toBeLessThanOrEqual(1);
+    expect(px[i + 3]).toBe(before[i + 3]);
+  }
+});
