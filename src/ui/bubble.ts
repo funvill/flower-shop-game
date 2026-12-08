@@ -7,7 +7,7 @@
  */
 import { W, BUBBLE_WRAP } from '../config';
 
-const FONT = '15px Georgia, serif', LINE_H = 18;
+const FONT = '18px Georgia, serif', LINE_H = 22;
 const PAD_X = 9, PAD_Y = 6, RADIUS = 8, TAIL_H = 9, TAIL_W = 9, OUTLINE = 2;
 const TAIL_LEAN = 30;   // px the tail's tip may lean sideways towards a speaker the bubble has been moved away from
 const MARGIN = 6, ABOVE_HEAD = 4;

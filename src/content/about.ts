@@ -9,6 +9,7 @@ export const ABOUT: { title: string; body: string[]; link: { text: string; href:
   ],
   link: { text: 'About the project on abluestar.com', href: 'https://blog.abluestar.com/projects/flower-shop-game/' },
   credits: [
+    'Created by Steven Smethurst.',
     'Art generated with Gemini.',
     'Built with Claude.',
   ],

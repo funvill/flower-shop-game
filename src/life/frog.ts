@@ -21,7 +21,7 @@ export function drawFrog(ctx: CanvasRenderingContext2D, art: Art, at: Point, t: 
   if (!art.isPlaceholder('frog')) {
     // Its picture, pad and all: as it croaks it swells a little, standing on the pad's lower edge.
     const { w, h } = assetDef('frog'), tall = h + Math.round(croak * 2), foot = y + h * PAD_BELOW;
-    drawSpriteFaded(ctx, art.get('frog'), art.faded('frog'), fade, x - w / 2, foot - tall, w, tall);
+    drawSpriteFaded(ctx, art.get('frog'), () => art.faded('frog'), fade, x - w / 2, foot - tall, w, tall);
     return;
   }
   const blink = t % BLINK_EVERY < BLINK_SECONDS;

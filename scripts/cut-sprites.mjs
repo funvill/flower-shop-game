@@ -7,7 +7,7 @@
 import sharp from 'sharp';
 import { ASSETS } from '../src/art/manifest.ts';
 import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, parse } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -74,9 +74,17 @@ function fitScale(ids, parts) {
 const FAMILIES = ['garden', 'meadow', 'cottage', 'spring', 'late-summer'];
 const family = (prefix, k) => Array.from({ length: 6 }, (_, i) => `${prefix}${7 + 6 * k + i}`);
 
+/**
+ * The eight, by the name their sheets are saved under. John is drawn from the black set (`john-black*.png`, pack
+ * 0.4.1). Which of a sheet's figures are kept is the manifest's to say (src/art/manifest.ts): the worn are seen only
+ * at the cart and waving, so most worn walks and every worn holding are cut and left unsaved.
+ */
+const EIGHT = ['lucy', 'rose', 'tom', 'peter', 'anne', 'john-black', 'mary', 'sally'];
+
 const SHEETS = [
   ['villagers', range('villager-', 8)],
   ['villagers-healthy', range('villager-', 8)],   // the crisp row, over the first
+  ['tom-standing', ['villager-2'], { maxH: 280 }],   // Tom eager, not scowling (art pack 0.5.0), as tall as the crisp row's
   ['flowers', range('flower-', 6)],
   ['flowers-six', range('flower-', 6)],          // the crisp six, over the first
   ['sunflower', ['flower-6']],
@@ -92,14 +100,16 @@ const SHEETS = [
   ['meadow-tree-states', ['tree-meadow-0', 'tree-meadow-1', 'tree-meadow-2']],
   ['cart-travel-four-directions', ['down', 'left', 'right', 'up'].flatMap(d => [0, 1].map(f => `cart-roll-${d}-${f}`)), { rows: 4 }],
   ['decay', ['decay-window', 'decay-door', 'decay-roof', 'decay-pond', 'decay-path', 'decay-grass']],
-  // Damage that suits any roof and any stretch of path: holes and cracks alone, six of each, three to a row.
-  ['roof-damage', [null, null, 'decay-roof-2', null, null, 'decay-roof-5'], { rows: 2 }],   // only the two that read as slipped tiles
   // assets/pack (Review of 0.4.1): more of the run-down town, the holes, Tom fiddling, Mary knitting.
   ['boarded-windows', range('decay-window-', 7).slice(1), { rows: 2 }],
   ['boarded-doors', range('decay-door-', 4).slice(1)],
   ['roof-more', range('decay-roof-', 10).slice(6), { rows: 2 }],
+  // Patches for the red and the gold roofs, then the street's red and slate, three a roof (art pack 0.5.0).
+  ['roof-warm', range('decay-roof-', 16).slice(10), { rows: 2 }],
+  ['roof-street', range('decay-roof-', 22).slice(16), { rows: 2 }],
+  ['pond-states', ['decay-pond-1', 'decay-pond-2', 'decay-pond']],   // the pond going: low, a muddy puddle, dry
   ['weeds-more', range('decay-grass-', 13).slice(7), { rows: 2 }],
-  ['litter', range('decay-litter-', 8), { rows: 2 }],
+  ['litter', range('decay-litter-', 8), { rows: 2 }],   // the crate has a brown floor now (art pack 0.5.0), so needs no dark key
   ['holes', range('hole-', 8), { rows: 2 }],
   ['tom-fiddle', [...range('villager-fiddle-2-', 4), ...range('villager-worn-fiddle-2-', 4)], { rows: 2 }],
   ['mary-knitting', [...range('villager-knit-6-', 2), null, ...range('villager-worn-knit-6-', 2), 'villager-worn-sit-6'], { rows: 2 }],
@@ -117,21 +127,26 @@ const SHEETS = [
   // The second cat, black and white.
   ['cat-tuxedo', ['cat-b-sit', 'cat-b-walk-0', 'cat-b-walk-1']],
   // Each of the eight holding what they bring to the cart: their treasured thing, their small gift; then the same, worn.
-  ...['lucy', 'rose', 'tom', 'peter', 'anne', 'john', 'mary', 'sally'].map((name, i) =>
+  // (Art pack 0.5.0 redrew Tom, Peter, John, Anne, Mary and Sally, each with their own gift in their hands.)
+  ...EIGHT.map((name, i) =>
     [`${name}-holding`, [`villager-hold-${i}-treasure`, `villager-hold-${i}-gift`, `villager-worn-hold-${i}-treasure`, `villager-worn-hold-${i}-gift`], { rows: 2 }]),
-  // Rose's easel and Mary's bench; the washing line beside them waits for its bare twin (readme, "Waiting on art").
+  // Rose's easel and Mary's bench; the washing line beside them waits for its bare twin (readme, "Art").
   ['easel-bench-washing-line', ['prop-easel', 'prop-bench', null]],
   ['easel-bench-washing-line-empty', ['prop-easel-blank', null, null]],   // her canvas blank and her shelf bare, once the paints are given away
   ['cart', ['cart-travel', 'cart-closed', 'cart-open']],
+  // The worn row (art pack 0.5.0) has today's Anne and John, tired and not smiling, so it is not overridden below.
   ['villagers-worn', range('villager-worn-', 8)],
-  // Anne's own pair: her healthy picture is the one in the crisp row; this sheet gives her worn one.
-  ['anne', [null, 'villager-worn-4']],
+  // John's black set: his healthy standing picture, over his figure in the crisp row.
+  ['john-black', ['villager-5', null]],
   ['critters', ['butterfly-0', 'butterfly-1', 'cat-walk-0', 'cat-walk-1', 'cat-sit']],
+  ['cat-ginger', ['cat-sit', 'cat-walk-0', 'cat-walk-1']],   // the ginger cat again, crisp (art pack 0.5.0)
   ['seller-set-front', ['seller-empty-front', 'seller-walk-front-0', 'seller-walk-front-1', 'seller-concerned-front']],
   ...['back', 'left', 'right'].map(d => [`seller-set-${d}`, [`seller-empty-${d}`, `seller-walk-${d}-0`, `seller-walk-${d}-1`]]),
   // The book's frames are upright, so each plate is cut upright round its flower: more is trimmed at the sides (`insetX`).
   ['plates', range('plate-', 6), { grid: [3, 2], inset: 12, insetX: 100, lift: 24, paper: true }],   // the lower row is painted high: the iris touches its cell's top
-  ['plate-sunflower', ['plate-6'], { grid: [1, 1], inset: 12, insetX: 373, paper: true }],
+  ['plate-sunflower', ['plate-6'], { grid: [1, 1], paper: true }],   // the whole plant, roots and all (art pack 0.5.0)
+  // The treasured things engraved like the plates, pressed beside their flowers in the book (art pack 0.5.0).
+  ['pressed-treasures', ['kite', 'paintbox', 'fiddle', 'honey', 'book', 'watch', 'booties', 'ribbon'].map(g => `pressed-${g}`), { grid: [4, 2], paper: true }],
   ['treasures-1', ['kite', 'paintbox', 'fiddle', 'honey'].map(g => `gift-${g}`)],
   ['treasures-2', ['book', 'watch', 'booties', 'ribbon'].map(g => `gift-${g}`)],
   ['gifts-1', ['invitation', 'sugar-rose', 'apple', 'mittens'].map(g => `gift-${g}`)],
@@ -139,27 +154,34 @@ const SHEETS = [
   // Lucy's seeds again, closed (assets/pack 06): over the torn twist in gifts-2.
   ['seeds-closed', ['gift-seeds']],
   // The seller's walk (assets/pack 05): standing, left foot, right foot, a row a direction; over the two near-alike
-  // steps in seller-set-*. Her standing picture stays the one from her set.
-  ['seller-walk', ['front', 'left', 'right', 'back'].flatMap(d => [null, `seller-walk-${d}-0`, `seller-walk-${d}-1`]), { rows: 4, head: true }],
+  // steps in seller-set-*. Standing side-on she is this sheet's too (her set's side pictures give her a long braid, and
+  // everywhere else she has a bob); facing us or away she stays the one from her set.
+  ['seller-walk', ['front', 'left', 'right', 'back'].flatMap(d => [d === 'left' || d === 'right' ? `seller-empty-${d}` : null, `seller-walk-${d}-0`, `seller-walk-${d}-1`]), { rows: 4, head: true }],
+  ['seller-back', ['seller-empty-back']],   // standing with her back to us, her bob and not a braid (art pack 0.5.0)
   ['props', ['prop-grave', 'prop-box', 'prop-patch-0', 'prop-patch-1', 'prop-hive']],
   // Each villager's walk sheet: four rows (towards us, left, right, away), three figures a row (standing, and a step
   // on each foot). `rows` splits the sheet into that many bands first; each band is then cut like any one-row sheet.
-  ...['lucy', 'rose', 'tom', 'peter', 'anne', 'john', 'mary', 'sally'].map((name, i) =>
+  ...EIGHT.map((name, i) =>
     [`${name}-walk`, ['front', 'left', 'right', 'back'].flatMap(d => [0, 1, 2].map(f => `villager-walk-${i}-${d}-${f}`)), { rows: 4, head: true }]),
-  ...['lucy', 'rose', 'tom', 'peter', 'anne', 'john', 'mary', 'sally'].map((name, i) =>
+  ...EIGHT.map((name, i) =>
     [`${name}-walk-worn`, ['front', 'left', 'right', 'back'].flatMap(d => [0, 1, 2].map(f => `villager-worn-walk-${i}-${d}-${f}`)), { rows: 4, head: true }]),
   // Each of the eight waving goodbye: four frames healthy, then the same four worn.
-  ...['lucy', 'rose', 'tom', 'peter', 'anne', 'john', 'mary', 'sally'].map((name, i) =>
-    [`${name}-wave`, ['', 'worn-'].flatMap(k => [0, 1, 2, 3].map(f => `villager-${k}wave-${i}-${f}`)), { rows: 2, wave: true }]),
+  ...EIGHT.map((name, i) =>
+    [`${name}-wave`, ['', 'worn-'].flatMap(k => [0, 1, 2, 3].map(f => `villager-${k}wave-${i}-${f}`)),
+      { rows: 2, wave: true }]),
   // Each of the eight with empty hands cupped before them, for a flower: healthy, then worn.
-  ...['lucy', 'rose', 'tom', 'peter', 'anne', 'john', 'mary', 'sally'].map((name, i) => [`${name}-empty-hold`, [`villager-receive-${i}`, `villager-worn-receive-${i}`]]),
-  // The same walk, worn, carrying their treasured thing up the queue.
-  ...['lucy', 'rose', 'tom', 'peter', 'anne', 'john', 'mary', 'sally'].map((name, i) =>
-    [`${name}-carry-worn`, ['front', 'left', 'right', 'back'].flatMap(d => [0, 1, 2].map(f => `villager-worn-carry-${i}-${d}-${f}`)), { rows: 4, head: true }]),
+  ...EIGHT.map((name, i) => [`${name}-empty-hold`, [`villager-receive-${i}`, `villager-worn-receive-${i}`]]),
 ];
 
 /** The file a source name was saved as, or null if it is not made yet. */
 const found = name => ['.png', '.jpg', '.jpeg', '.webp'].map(ext => join(SRC, name + ext)).find(existsSync) ?? null;
+
+/**
+ * Where a sheet's cells are, measured by whoever made it (art pack 0.5.0 came with them): `rows`, the y of each row's
+ * top and then the sheet's height; `cols`, for each row, the x of each cell's left and then the row's right. A sheet
+ * listed here is cut on these lines instead of at its gaps or into equal cells, since its cells are not all one size.
+ */
+const CELLS = existsSync(join(SRC, 'cells.json')) ? JSON.parse(readFileSync(join(SRC, 'cells.json'), 'utf8')) : {};
 
 /** Slice a sheet into `cols` x `rows` equal cells, each less `inset` pixels on every side (`lift`: rows after the first start that much higher; `drop`: rows before the last end that much higher). Cell edges round down, so the cells cover the sheet with no pixel lost. */
 function grid(width, height, [cols, rows], inset = 0, insetX = inset, lift = 0, drop = 0) {
@@ -192,8 +214,8 @@ function bands(data, width, height, n) {
 /** The spike's magenta test, exactly. */
 const isMagenta = (r, g, b) => (r > 170 && b > 170 && g < 120) || (r > 140 && b > 140 && r - g > 70 && b - g > 70);
 
-/** Key out magenta and split one row of sprites into n trimmed RGBA buffers. */
-function cut(data, width, height, n) {
+/** Key out the magenta round the sprites of a band, in place (a sheet already transparent has none to key). */
+function keyMagenta(data, width, height) {
   // The spike keyed every pixel that passed its test, which also punches holes
   // in purple and pink parts of a sprite (the iris petals). Here the test keys
   // the background reached from the sheet's edge; a pocket enclosed by a sprite
@@ -239,7 +261,12 @@ function cut(data, width, height, n) {
     }
     for (const i of peel) data[i + 3] = 0;
   }
+}
 
+/** Key out magenta and split one row of sprites into n trimmed RGBA buffers (at `edges`, n + 1 x's, when they are known). */
+function cut(data, width, height, n, edges = null) {
+  keyMagenta(data, width, height);
+  const opaque = (x, y) => data[(y * width + x) * 4 + 3] !== 0;
   const cols = new Array(width).fill(0);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (opaque(x, y)) cols[x]++;
   let runs = [], start = -1, gap = 0;
@@ -248,6 +275,7 @@ function cut(data, width, height, n) {
     else if (start >= 0 && (++gap > 5 || x === width)) { runs.push([start, x - gap]); start = -1; gap = 0; }
   }
   runs = runs.filter(r => r[1] - r[0] > 12);
+  if (edges) runs = edges.slice(0, -1).map((x, i) => [x, edges[i + 1] - 1]);
   while (runs.length > n) {                        // merge the two runs with the narrowest gap
     let k = 0;
     for (let i = 1; i < runs.length - 1; i++) if (runs[i + 1][0] - runs[i][1] < runs[k + 1][0] - runs[k][1]) k = i;
@@ -309,6 +337,48 @@ async function onPaper(png) {
   return sharp(data, { raw: info }).linear(gains, [0, 0, 0]).png().toBuffer();
 }
 
+/** A plate's cell is cut this much roomier on every side, so a flower painted off-centre or near its cell's edge is whole. */
+const PLATE_ROOM = 40;
+/** Ink: a pixel this far from PAPER (summed over the channels); nearer than PAPER_FLAT it is made PAPER, so no faint rectangle shows. */
+const INK = 30, PAPER_FLAT = 36;
+/** Runs of ink closer than this many empty pixels are one picture; a neighbour's petal reaching into the cell is past a wider gap. */
+const INK_GAP = 10;
+/** The paper left round a plate's flower, as a share of its height, on every side. */
+const PLATE_MARGIN = 0.05;
+
+/** The run of `counts` (ink per column or row) with the most ink, runs being split by INK_GAP or more places with no more
+ *  than `speck` ink pixels (the paper's own grain is not ink). */
+function mainRun(counts, speck) {
+  let best = null, start = -1, end = -1, sum = 0, empty = 0;
+  const close = () => { if (start >= 0 && (!best || sum > best.sum)) best = { start, end, sum }; };
+  counts.forEach((c, i) => {
+    if (c > speck) { if (start < 0 || empty >= INK_GAP) { close(); start = i; sum = 0; } end = i; sum += c; empty = 0; } else empty++;
+  });
+  close();
+  return best ?? { start: 0, end: counts.length - 1 };
+}
+
+/** A plate (on PAPER) cut to its flower, centred, with an even margin of paper, and the paper made flat PAPER. */
+async function centredPlate(png) {
+  const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height } = info, cols = new Array(width).fill(0), rows = new Array(height).fill(0);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 3, d = Math.abs(data[i] - PAPER[0]) + Math.abs(data[i + 1] - PAPER[1]) + Math.abs(data[i + 2] - PAPER[2]);
+    if (d <= PAPER_FLAT) { data[i] = PAPER[0]; data[i + 1] = PAPER[1]; data[i + 2] = PAPER[2]; }
+    if (d > INK) { cols[x]++; rows[y]++; }
+  }
+  const across = mainRun(cols, Math.max(3, height * 0.01)), down = mainRun(rows, Math.max(3, width * 0.01));
+  const w = across.end - across.start + 1, h = down.end - down.start + 1, m = Math.round(h * PLATE_MARGIN);
+  return sharp(data, { raw: info }).extract({ left: across.start, top: down.start, width: w, height: h })
+    .extend({ top: m, bottom: m, left: m, right: m, background: { r: PAPER[0], g: PAPER[1], b: PAPER[2] } }).png().toBuffer();
+}
+
+/** A cell grown by PLATE_ROOM on every side, kept within the sheet. */
+function roomier(c, width, height) {
+  const left = Math.max(0, c.left - PLATE_ROOM), top = Math.max(0, c.top - PLATE_ROOM);
+  return { left, top, width: Math.min(width, c.left + c.width + PLATE_ROOM) - left, height: Math.min(height, c.top + c.height + PLATE_ROOM) - top };
+}
+
 /** A pixel differing by more than this in any channel has changed between two frames of a wave. */
 const MOVED = 60;
 /** Changes thinner than this are the generator redrawing an outline; the arm is thicker. It then grows back by ARM_REACH. */
@@ -359,9 +429,10 @@ function armPatches(mask, width, height) {
  * place in each cell, so the frames are lined up on the feet at one size; and the last two keep the first wave frame's
  * body, taking only the arm from their own, so that nothing but the hand moves.
  */
-function waveRow(data, width, height) {
+function waveRow(data, width, height, n = 4, edges = null) {
+  keyMagenta(data, width, height);                       // a wave sheet on magenta (John's black set) is keyed like any other
   const cells = [0, 1, 2, 3].map(c => {
-    const x0 = Math.floor(c * width / 4), x1 = Math.floor((c + 1) * width / 4);
+    const x0 = edges ? edges[c] : Math.floor(c * width / 4), x1 = edges ? edges[c + 1] : Math.floor((c + 1) * width / 4);
     let left = x1, right = x0, top = height, bottom = 0;
     for (let y = 0; y < height; y++) for (let x = x0; x < x1; x++) if (data[(y * width + x) * 4 + 3]) {
       if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y;
@@ -413,17 +484,21 @@ for (const [file, id, fit] of BACKGROUNDS) {
   console.log(`${file} -> ${id}.jpg`);
 }
 
-for (const [file, ids, options] of SHEETS) {
+for (const [file, sheetIds, options] of SHEETS) {
+  // A figure the manifest does not list is one the game never shows (a worn walk the wrong way, say): cut, then not saved.
+  const ids = sheetIds.map(id => (id !== null && DRAWN_H.has(id) ? id : null));
   const src = found(file);
   if (!src) { console.log(`skip ${file}: not made yet`); continue; }
   if (options?.grid) {
     const [cols, rows] = options.grid;
     if (ids.length !== cols * rows) throw new Error(`${file}: a ${cols} x ${rows} grid has ${cols * rows} cells but ${ids.length} ids are named`);
-    const { width, height } = await sharp(src).metadata();
-    const cells = grid(width, height, options.grid, options.inset, options.insetX, options.lift, options.drop);
+    const { width, height } = await sharp(src).metadata(), known = CELLS[file];
+    const cells = known
+      ? known.cols.flatMap((xs, r) => xs.slice(0, -1).map((x, c) => ({ left: x, top: known.rows[r], width: xs[c + 1] - x, height: known.rows[r + 1] - known.rows[r] })))
+      : grid(width, height, options.grid, options.inset, options.insetX, options.lift, options.drop).map(c => options.paper ? roomier(c, width, height) : c);
     for (let i = 0; i < ids.length; i++) {
       let cell = sharp(src).extract(cells[i]);
-      if (options.paper) cell = sharp(await onPaper(await cell.png().toBuffer()));
+      if (options.paper) cell = sharp(await centredPlate(await onPaper(await cell.png().toBuffer())));
       await save(cell.resize({ height: PLATE_MAX_H, withoutEnlargement: true }).png(PNG), join(ART, `${ids[i]}.png`));
     }
     console.log(`${file} -> ${ids.map((id, i) => `${id} ${cells[i].width}x${cells[i].height}`).join(', ')}`);
@@ -433,13 +508,21 @@ for (const [file, ids, options] of SHEETS) {
   // A sheet that comes back already transparent carries a faint haze of nearly clear pixels and soft rims; pixel
   // art wants neither, so its alpha is made all or nothing before the row is split and trimmed.
   for (let i = 3; i < data.length; i += 4) data[i] = data[i] < ALPHA_CUT ? 0 : 255;
+  // Magenta in deep shadow (as dark as 80,16,80), which the key's test misses: only on a sheet that asks, since the
+  // same test would eat real purples in the flowers.
+  if (options?.darkMagenta) for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    if (Math.abs(r - b) < 24 && g < 40 && r > 3 * g && r > 40) data[i + 3] = 0;
+  }
   let parts;
+  const known = CELLS[file];
   if (options?.rows) {
-    const per = ids.length / options.rows, edges = bands(data, info.width, info.height, options.rows);
+    const per = ids.length / options.rows, edges = known?.rows ?? bands(data, info.width, info.height, options.rows);
     const band = r => Buffer.from(data.subarray(edges[r] * info.width * 4, edges[r + 1] * info.width * 4));
-    parts = edges.slice(0, -1).flatMap((y0, r) => (options.wave ? waveRow : cut)(band(r), info.width, edges[r + 1] - y0, per)).map(p => (options.head ? headCentred(p) : p));
-  } else parts = cut(data, info.width, info.height, ids.length);
-  const k = fitScale(ids, parts);
+    parts = edges.slice(0, -1).flatMap((y0, r) => (options.wave ? waveRow : cut)(band(r), info.width, edges[r + 1] - y0, per, known?.cols[r] ?? null)).map(p => (options.head ? headCentred(p) : p));
+  } else parts = cut(data, info.width, info.height, ids.length, known?.cols[0] ?? null);
+  for (const [to, from] of Object.entries(options?.sameAs ?? {})) parts[Number(to)] = parts[from];
+  const k = Math.min(fitScale(ids, parts), options?.maxH ? options.maxH / Math.max(...parts.map(p => p.height)) : 1);   // `maxH`: no taller than the others in its set
   for (let i = 0; i < ids.length; i++) {
     const p = parts[i];
     if (ids[i] === null) continue;                    // a figure on the sheet the game does not use

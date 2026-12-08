@@ -54,6 +54,7 @@ export function mountAbout(onOpenChange: (open: boolean) => void): void {
   sound.type = 'button';
   sound.className = 'about-sound';
   sound.setAttribute('role', 'switch');
+  sound.setAttribute('aria-label', 'Sound');               // read once as "Sound, switch, on"; the words seen still say which
   const showSound = (muted: boolean) => {
     sound.textContent = muted ? 'Sound off' : 'Sound on';
     sound.setAttribute('aria-checked', String(!muted));

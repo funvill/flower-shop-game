@@ -109,7 +109,8 @@ describe('the story as data', () => {
   it('keeps every line, bubble and reason short enough for where it is shown, without digits, and without blame', () => {
     for (const s of allSpoken()) {
       expect(s, s).not.toMatch(/\d/);
-      expect(s, s).not.toMatch(/because|your fault|flowers are gone|no flowers left in|you caused|if only you|you should(n't| not| have (left|known|stopped))|you failed|this is wrong/i);
+      // "Because she's yellow" (Lucy naming her flower, day four) is the owner's line and names no cause; any other because is held to.
+      expect(s, s).not.toMatch(/because(?! she's yellow)|your fault|flowers are gone|no flowers left in|you caused|if only you|you should(n't| not| have (left|known|stopped))|you failed|this is wrong/i);
     }
     for (const d of SCRIPT) {
       for (const t of d.queue) for (const s of [t.line, t.apology, t.more?.seller ?? null, t.more?.reply ?? null]) if (s !== null) expect(s.length, s).toBeLessThanOrEqual(LINE_MAX);

@@ -21,7 +21,7 @@
  * sound as she comes near enough to hear it well, instead of whenever its
  * rest happens to end: walk up to the frog and it croaks.
  */
-import { availableAudio } from '../art/loader';
+import { availableAudio, FRESH } from '../art/loader';
 import { BELL_MAX, BELL_MIN, FIDDLE_AGAIN, LAYER_FADE, LAYER_LEVEL, SOUND_PROMPT_GAP, SOUND_PROMPT_LEVEL, SOUND_REST, SOUND_TICK, STAND_IN_LEVEL, TOUCH_CROAK, TOUCH_MEOW } from '../config';
 import type { LayerId } from '../story/sound';
 import { onAudioReady } from './sound';
@@ -618,7 +618,7 @@ function croak(context: AudioContext, into: GainNode, t: number): number {
 /** Plays `audio/<file>` into layer `id`'s gain, looped: from `start` for `seconds` when given, else the whole of it. */
 async function loop(context: AudioContext, id: LayerId, file: string, start = 0, seconds = 0): Promise<void> {
   try {
-    const data = await (await fetch(`audio/${file}`)).arrayBuffer();
+    const data = await (await fetch(`audio/${file}${FRESH}`)).arrayBuffer();
     const buffer = await context.decodeAudioData(data);
     const src = context.createBufferSource();
     src.buffer = buffer;

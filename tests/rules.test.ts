@@ -13,7 +13,8 @@ test('disrepair appears the next day, near the pick', () => {
 });
 test('street and villagers by day', () => {
   expect([1, 2, 3, 4, 5, 6].map(streetStage)).toEqual([0, 0, 1, 2, 3, 3]);
-  expect([1, 2, 3, 4, 5].map(d => [0, 1, 2, 3, 4, 5, 6, 7].filter(v => isWorn(v, d)).length)).toEqual([0, 0, 2, 7, 8]);   // day four: five in their turn, and Rose and Tom, their treasures gone
+  // Nobody looks sad until they have given their treasured thing: Mary, Rose and Sally on day three, Anne, John and Tom on day four.
+  expect([1, 2, 3, 4, 5].map(d => [0, 1, 2, 3, 4, 5, 6, 7].filter(v => isWorn(v, d)).length)).toEqual([0, 0, 0, 3, 6]);
 });
 test('life drains', () => {
   expect([1, 2, 3, 4, 5].map(butterflyCount)).toEqual([6, 4, 2, 0, 0]);
@@ -21,7 +22,8 @@ test('life drains', () => {
   expect([1, 2, 3, 4, 5, 6].map(appleTreeStage)).toEqual([0, 0, 1, 1, 2, 2]);   // in leaf, bare, dead: never back
   expect([1, 2, 3, 4, 5, 6].map(treeStage)).toEqual([0, 0, 1, 2, 2, 2]);
   expect([1, 2, 3, 4, 5].map(grassSway)).toEqual([1, 1, 0.8, 0.5, 0]);
-  expect(ambientVolume(5)).toBe(0); expect(liveliness(6, 3)).toBeCloseTo(0.8 * 0.3, 5); expect(liveliness(0, 3)).toBeCloseTo(0.8, 5);
+  expect(ambientVolume(5)).toBe(0); expect(liveliness(6, 4)).toBeCloseTo(liveliness(0, 4) * 0.3, 5);   // Mary, her booties given, against Lucy
+  expect(liveliness(0, 3)).toBeCloseTo(0.8, 5);
 });
 test('Lucy\'s flower is flower 0 and blooms on day 3', () => {
   expect([LUCY_FLOWER, LUCY_BLOOM_DAY]).toEqual([0, 3]);
@@ -58,10 +60,13 @@ test('the frog is on the pond on the first day only', () => {
   for (const day of [0, 2, 3, 4, 5, 6]) expect(frogOut(day), `day ${day}`).toBe(false);
 });
 
-test('whoever has given their treasured thing away looks worn from the next day, whatever their turn', () => {
-  // Rose gives her paint set and Tom his fiddle on day three (src/story/script.ts); in their turn they would wear only on day five.
+test('whoever has given their treasured thing away looks worn from the next day, and only then', () => {
+  // Rose gives her paint set on day three, Tom his fiddle on day four (src/story/script.ts).
   expect(isWorn(1, 3)).toBe(false);
   expect(isWorn(1, 4)).toBe(true);
-  expect(isWorn(2, 4)).toBe(true);
-  expect(isWorn(0, 4)).toBe(false);   // Lucy keeps her kite until the last day
+  expect(isWorn(2, 4)).toBe(false);
+  expect(isWorn(2, 5)).toBe(true);
+  expect(isWorn(5, 3)).toBe(false);   // John, old as he is, looks himself until he gives Sara's watch
+  expect(isWorn(0, 5)).toBe(false);   // Lucy keeps her kite until the last afternoon
+  expect(isWorn(0, 5, true)).toBe(true);   // and waves the cart out of town without it
 });

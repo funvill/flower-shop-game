@@ -1,6 +1,10 @@
 import { assetDef } from '../src/art/manifest';
 import { FLOWER_KINDS } from '../src/config';
-import { ASSETS, resolve } from '../src/art/manifest';
+import { ASSETS, resolve, WORN_AT_CART, WORN_RECEIVING, WORN_WALKS, PHOTO_WAVE } from '../src/art/manifest';
+import available from '../public/available.json';
+import { DAYS, PER_DAY } from '../src/config';
+import { isWorn } from '../src/state/rules';
+import { outToday, passesTo, queueFor, turnFor } from '../src/story/story';
 import { townMap, TOWNS } from '../src/world/towns';
 import { CAST, GIFTS, SCRIPT } from '../src/story/script';
 test('ids are unique', () => { expect(new Set(ASSETS.map(a => a.id)).size).toBe(ASSETS.length); });
@@ -41,4 +45,51 @@ test("props: a grave stone, a window box, Lucy's patch seeded then bare (no spro
 
 test('every kind of flower has its picture, growing and cut, and its plate', () => {
   for (let k = 0; k < FLOWER_KINDS; k++) for (const id of [`flower-${k}`, `flower-cut-${k}`, `plate-${k}`]) expect(assetDef(id).id).toBe(id);
+});
+
+// Which pictures of the eight the game can ever show, worked out from the script, so the manifest holds those and no more.
+describe('the worn pictures are those the script can show', () => {
+  const days = Array.from({ length: DAYS }, (_, i) => i + 1);
+  const sorted = (xs: Iterable<number>) => [...new Set(xs)].sort((a, b) => a - b);
+  test('nobody is out in the meadow worn, so the meadow needs no worn walk, fiddle, knitting or sitting', () => {
+    for (const d of days) for (const v of outToday(d)) expect(isWorn(v, d), `day ${d}, villager ${v}`).toBe(false);
+  });
+  test('nobody brings anything to the cart worn, so nobody holds or carries a gift worn', () => {
+    for (const d of days) for (let place = 0; place < PER_DAY; place++) {
+      const v = queueFor(d)[place];
+      if (turnFor(d, place).gift !== null) expect(isWorn(v, d), `day ${d}, villager ${v}`).toBe(false);
+    }
+  });
+  test('worn at the cart: everyone in the queue on a day after their treasured thing is given', () => {
+    expect(sorted(days.flatMap(d => queueFor(d).filter(v => isWorn(v, d))))).toEqual(WORN_AT_CART);
+  });
+  test('handed a flower worn: served, or passed one, on such a day', () => {
+    const got = days.flatMap(d => [
+      ...queueFor(d).slice(0, PER_DAY),
+      ...Array.from({ length: PER_DAY }, (_, place) => passesTo(d, place)).filter((v): v is NonNullable<typeof v> => v !== null),
+    ].filter(v => isWorn(v, d)));
+    expect(sorted(got)).toEqual(WORN_RECEIVING);
+  });
+  test('walking worn: left out of the queue, and right only to pass a flower to someone further back', () => {
+    const walks = new Map<number, Set<string>>();
+    const add = (v: number, dir: string) => walks.set(v, (walks.get(v) ?? new Set()).add(dir));
+    for (const d of days) {
+      queueFor(d).forEach(v => { if (isWorn(v, d)) add(v, 'left'); });
+      for (let place = 0; place < PER_DAY; place++) {
+        const v = queueFor(d)[place];
+        if (passesTo(d, place) !== null && isWorn(v, d)) add(v, 'right');
+      }
+    }
+    expect(Object.fromEntries([...walks].map(([v, s]) => [v, [...s].sort()]))).toEqual(Object.fromEntries(Object.entries(WORN_WALKS).map(([v, s]) => [v, [...s].sort()])));
+  });
+  test('everyone waves her out of town worn; the healthy wave is only the photo\'s', () => {
+    for (let v = 0; v < 8; v++) expect(isWorn(v, DAYS, true)).toBe(true);
+    expect(PHOTO_WAVE).toEqual([0, 1, 3]);
+  });
+});
+
+test('every picture in public/art is one the manifest lists (available.json: what npm run cut found there)', () => {
+  const ids = new Set(ASSETS.map(a => a.id));
+  const stray = available.art.filter(id => !ids.has(id));
+  expect(stray).toEqual([]);
 });

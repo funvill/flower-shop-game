@@ -1,4 +1,4 @@
-# Builds the game and publishes it to GitHub Pages when a version tag (0.4.0 or v0.4.0) is pushed.
+# Builds the game and publishes it to GitHub Pages when a version tag (0.5.0 or v0.5.0) is pushed.
 # One-time setup by the owner: Settings > Pages > Source: GitHub Actions (see readme.md).
 name: Publish to GitHub Pages
 

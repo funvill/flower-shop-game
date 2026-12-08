@@ -612,7 +612,7 @@ meters, hints or explanations.
    something in return; it floats to the cart after the heart and stays
    there. Each person gives two things in a town. First, on day one or
    two, one small gift with a purpose: an invitation to the wedding, an
-   apple from the tree Margaret planted, a paper flower Beth folded.
+   apple from the tree Sara planted, a paper flower the schoolchildren made.
    Then, from day three, their treasured thing: the fiddle, the kite,
    the book. Other times they are served they give nothing. Nobody
    remarks on it.
@@ -750,10 +750,10 @@ Revision 5 or from any earlier section, this revision wins.
   town: first one small gift with a purpose, on day one or two, then
   their treasured thing. The eight small gifts (`GIFTS` in
   `src/story/script.ts`): Tom's hand-written invitation to the
-  wedding; a sugar rose off the wedding cake Sally is practicing; an
-  apple from the tree Margaret planted, from John; mittens Mary
-  knitted, with nobody to wear them; Rose's small painting of the
-  cart; a paper flower Anne's sister Beth folded in bed; a beeswax
+  wedding; a sugar rose off one of Sally's practice cakes; an
+  apple from the tree Sara planted, from John; mittens Mary
+  knitted before she started on the booties; Rose's small painting of the
+  cart; a paper flower Anne's schoolchildren made; a beeswax
   candle from Peter's hives; a twist of Lucy's flower seeds.
 - **The dialogue.** Every line is in a North American voice, and each
   carries why the flower matters to that person or why they give up
@@ -1066,3 +1066,24 @@ None of the sound has been listened to by the agent, which cannot hear.
 - Revision 8: the washing line.
 - Revision 5: six kinds of flower, with butterflies for each kind.
 - Revision 5: the cottage windows lighting at dusk, and the cart leaving heaped with gifts.
+
+### Changed since (2026-12-07)
+
+Tom gives his dad's fiddle on day four; on day three he comes with
+nothing, because he cannot part with it yet. Sally gives her mother's
+ribbon on day three, and on day four, behind him in the queue, asks
+whether that is Tom's fiddle on the cart. John stands at Sara's grave
+most mornings. A villager looks worn only from the moment they give
+their treasured thing, not from the next day. At the cart a served
+villager's thanks are a few pink petals rising from their hands, and
+over someone who goes without a large blue tear drop shows and slides
+down as it fades, in place of the small sad face (owner's call). The
+seller stands in front of her cart, between it and the head of the
+queue. The book's last page is a photo of the eight gathered before
+the cottage by the pond, waving, in the town as it was before she
+came (`src/render/photo.ts`). Names show beside the pointer for the
+two cats (Marmalade and Pepper) and for the things of the meadow: the
+frog, Sara's grave, Peter's hives and Sara's apple tree
+(`src/content/names.ts`). While the pictures load a single flower
+shows, with no words (`#loading` in `index.html`). John is drawn from a
+Black John set (`john-black*.png`; see `readme.md`).

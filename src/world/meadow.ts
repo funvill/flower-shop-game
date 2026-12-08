@@ -2,6 +2,7 @@
 import { W, H } from '../config';
 import type { TownMap } from './towns';
 import type { PersonId } from '../story/script';
+import type { RoofKind } from '../art/manifest';
 
 export type Rect = [x0: number, y0: number, x1: number, y1: number];
 /** 'fence' is where the washing line stands (it was a fence in the first painting): once run down, the line hangs bare. */
@@ -14,7 +15,8 @@ export type DecayKind = 'window' | 'door' | 'roof' | 'fence' | 'pond' | 'path' |
  * (window, door, roof) it is the foot of that cottage's front wall below the feature; for every
  * other kind it equals `x, y`. The meadow calls `isRunDown({ x: s.ax, y: s.ay }, state)`.
  */
-export interface DecaySpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; ax: number; ay: number; }
+/** `roof`: on a roof spot, what the roof is made of, which decides the patches it takes. */
+export interface DecaySpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; ax: number; ay: number; roof?: RoofKind; }
 
 /** A flower whose place belongs to someone: Lucy's patch, Sara's grave (John's), the window box at Mary's. */
 export interface OwnedSpot { kind: 'patch' | 'grave' | 'box'; x: number; y: number; person: PersonId; }
@@ -38,10 +40,10 @@ const CART_SOLID: Rect = [765, 410, 895, 446];
 const START = { x: 940, y: 446 };
 
 /** Peter's bee hive (base centre), right of where he stands, between two flowers and clear of both in every town. */
-const HIVE = { x: 1322, y: 376 };
-const HIVE_SOLID: Rect = [1304, 360, 1340, 376];
-/** His other two hives, in a row with the first: he stands among them. */
-const MORE_HIVES = [{ x: 1214, y: 366 }, { x: 1158, y: 366 }];
+const HIVE = { x: 1322, y: 390 };
+const HIVE_SOLID: Rect = [1304, 374, 1340, 390];
+/** His other two hives, in a row with the first, on the grass just above the big rock: he stands among them. */
+const MORE_HIVES = [{ x: 1214, y: 382 }, { x: 1158, y: 382 }];
 const MORE_HIVE_SOLIDS: Rect[] = MORE_HIVES.map(h => [h.x - 18, h.y - 16, h.x + 18, h.y]);
 
 /** Rose's easel, a step in front of her and to her right, well clear of the pond's water, and Mary's bench just behind her (base centres); the easel 46 by 65, the bench 70 by 48. */
@@ -130,11 +132,11 @@ const SPECS: Spec[] = [
   ['roof', 1052, 48, 80, 50, 1205, 236],    // yellow, left slope (well inside it: clear of the eave and the gable)
   // the washing line (over the painted fence), pond
   ['fence', 494, 398, 170, 50],
-  ['pond', 212, 470, 240, 170],
+  ['pond', 212, 470, 272, 192],
   // path
   ['path', 420, 262, 80, 50],
   ['path', 960, 262, 80, 50],
-  ['path', 700, 380, 80, 50],
+  ['path', 700, 380, 56, 50],   // narrower: the path is narrow here, and a wider crack runs onto the grass
   ['path', 590, 500, 80, 50],
   ['path', 497, 610, 80, 50],
   ['path', 497, 720, 80, 50],
@@ -159,7 +161,9 @@ const SPECS: Spec[] = [
   ['grass', 1010, 740, 70, 50],
 ];
 
-const DECAY_SPOTS: DecaySpot[] = SPECS.map(([kind, x, y, w, h, ax = x, ay = y], id) => ({ id, kind, x, y, w, h, ax, ay }));
+/** What each cottage's roof is made of, by its roof spot's x. */
+const ROOF_OF: Record<number, RoofKind> = { 215: 'red', 645: 'slate', 1052: 'gold' };
+const DECAY_SPOTS: DecaySpot[] = SPECS.map(([kind, x, y, w, h, ax = x, ay = y], id) => ({ id, kind, x, y, w, h, ax, ay, ...(kind === 'roof' ? { roof: ROOF_OF[x] } : {}) }));
 
 /** From off the bottom edge, up the path, then right onto the grass to the cart. */
 const ARRIVAL_PATH: [number, number][] = [
@@ -204,12 +208,12 @@ const DOOR = { red: { x: 334, y: 240 }, blue: { x: 709, y: 240 }, yellow: { x: 1
  * Tom and Sally, John and Mary (in the gap between the red and blue cottages), Rose and Anne.
  */
 const POSTS: Post[] = [
-  { person: 0, x: 1220, y: 256, door: DOOR.yellow },   // Lucy, kneeling at her patch
+  { person: 0, x: 1252, y: 256, door: DOOR.yellow },   // Lucy, beside her patch, clear of her flower so both are seen
   { person: 1, x: 368, y: 478, door: DOOR.blue },      // Rose, at her easel, facing the pond
   { person: 2, x: 300, y: 250, door: DOOR.red },       // Tom, on the red doorstep with his fiddle
-  { person: 3, x: 1265, y: 370, door: DOOR.blue },     // Peter, among the top-right flowers, beside his hive
-  { person: 4, x: 356, y: 566, door: DOOR.yellow },    // Anne, just below Rose, by the pond (clear of the cart's road in)
-  { person: 5, x: 470, y: 250, door: DOOR.red },       // John, at the red cottage's far side, winding his watch
+  { person: 3, x: 1266, y: 386, door: DOOR.blue },     // Peter, in the gap between his hives, in front of them, clear of the big rock
+  { person: 4, x: 436, y: 376, door: DOOR.yellow },    // Anne, up and right of Rose's easel, away from the pond and well clear of John (and of the cart's road in)
+  { person: 5, x: 384, y: 668, door: DOOR.red },       // John, beside Sara's grave, winding his watch
   { person: 6, x: 625, y: 254, door: DOOR.blue },      // Mary, on the bench by the blue door, knitting booties (well apart from John)
   { person: 7, x: 368, y: 262, door: DOOR.yellow },    // Sally, beside Tom
 ];

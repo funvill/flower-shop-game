@@ -26,6 +26,7 @@ import { toGame, type Scene } from '../render/loop';
 import {
   WALK_FPS, arrivalPose, createGround, drawCart as drawMeadowCart, drawPerson as drawFigure, drawSeller as drawHer,
   drawTreasureAt, facing, handOf, ownedProps, shelfPlace, townLife, patchesOf, personSize, scaledTo, type Dir, type Item, type Point,
+  appleTreeBox, GRAVE_STONE,
 } from '../render/meadow';
 import { createButterflies, BUTTERFLY_TINTS, type Wildlife } from '../life/wildlife';
 import { createAmbient } from '../life/ambient';
@@ -33,7 +34,8 @@ import { createPeople, type Villager } from '../life/people';
 import { greyCores } from '../world/posts';
 import { drawBubble, type Rect as Box } from '../ui/bubble';
 import { drawNameTag } from '../ui/nametag';
-import { hoverFlowerName } from '../content/names';
+import { assetDef } from '../art/manifest';
+import { CAT_NAMES, THING_NAMES, hoverFlowerName } from '../content/names';
 import { pluck } from '../audio/sound';
 import { tickLayers, touchCat, touchFrog } from '../audio/layers';
 import { levelsFor, beeFlowers } from '../story/sound';
@@ -61,23 +63,22 @@ type Mode =
 
 const SWAY_RADIANS = 3 * Math.PI / 180;
 const FROG_HIT = 24;                                          // px round the frog that a press counts as on it
+const HIVE_HIT = { w: 44, h: 50 };                             // a hive, on its base
 const HIT_HALF_WIDTH = 30, HIT_ABOVE = 62, HIT_BELOW = 12;   // a flower's clickable box around its base
 const STUCK_SECONDS = 0.4, STUCK_SHARE = 0.3;
-const KITE_PX = 52;                          // her kite in the air: a little bigger than her head
-const JAR_PX = 20, JAR_DX = 40;              // Peter's honey jar on the grass by his hive, on his side of it
+const KITE_PX = 52;                          // her kite, in the air and in her hand alike: a little bigger than her head
 const AMBIENT_SEED = 977;                    // plus the day and the town
 const BUTTERFLY_SEED = 301;                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, clear of the screen's edges
 const PERSON_BOB = 3;
 const KITE_OWNER = CAST.find(c => c.treasure === 'kite')!.id;
-const JAR_OWNER = CAST.find(c => c.treasure === 'honey')!.id;
+const HONEY_OWNER = CAST.find(c => c.treasure === 'honey')!.id;
 const EASEL_OWNER = CAST.find(c => c.treasure === 'paintbox')!.id;
 const BOOK_OWNER = CAST.find(c => c.treasure === 'book')!.id;
 const FIDDLE_OWNER = CAST.find(c => c.treasure === 'fiddle')!.id;
 const KNITTER = CAST.find(c => c.treasure === 'booties')!.id;
 /** How near her bench Mary must stand to be sitting on it. */
 const ON_BENCH = 24;
-const SITTING = `villager-worn-sit-${KNITTER}`;
 const KITE_STRING = 'rgba(70, 55, 40, 0.75)';
 
 export function createMeadow(game: Game, events: { onReturned(): void }): Scene & {
@@ -230,7 +231,21 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
     const s = game.state;
     const flower = s.flowers.filter(f => f.pickedDay === null && (f.id !== LUCY_FLOWER || bloomed(s.day)) && Math.abs(f.x - x) < HIT_HALF_WIDTH && y > f.y - HIT_ABOVE && y < f.y + HIT_BELOW)
       .sort((a, b) => Math.hypot(a.x - x, a.y - HIT_ABOVE / 2 - y) - Math.hypot(b.x - x, b.y - HIT_ABOVE / 2 - y))[0];
-    return flower ? hoverFlowerName(flower.type, s.day) : null;
+    if (flower) return hoverFlowerName(flower.type, s.day);
+    return thingAt(x, y);
+  };
+  /** The frog, the cat, Sara's grave stone, Peter's hives or Sara's apple tree at (x, y): its name, or null. */
+  const thingAt = (x: number, y: number): string | null => {
+    const m = map(), s = game.state;
+    if (frogOut(s.day) && Math.abs(x - m.frog.x) <= FROG_HIT && Math.abs(y - m.frog.y) <= FROG_HIT) return THING_NAMES.frog;
+    if (ambient.catHit(x, y)) return CAT_NAMES['cat-b'];
+    const on = (bx: number, base: number, w: number, h: number) => Math.abs(x - bx) <= w / 2 && y <= base && y >= base - h;
+    const grave = m.owned.find(o => o.kind === 'grave'), stone = assetDef('prop-grave');
+    if (grave && on(grave.x + GRAVE_STONE.dx, grave.y + GRAVE_STONE.dy, stone.w, stone.h)) return THING_NAMES.grave;
+    if ([m.hive, ...m.hives].some(h => on(h.x, h.y, HIVE_HIT.w, HIVE_HIT.h))) return THING_NAMES.hives;
+    const tree = appleTreeBox(m, s.day);
+    if (on(tree.x, tree.y, tree.w, tree.h)) return THING_NAMES.appleTree;
+    return null;
   };
   /** A press on someone says what they have to say today; on the frog, a croak; on the cat, a meow. Whether it landed on any of them. */
   const touch = (x: number, y: number): boolean => {
@@ -262,24 +277,24 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   /** One of the eight, faded and worn as the villagers fade, with their treasured thing beside them in full colour; then whatever they are behind. */
   const drawPerson = (ctx: CanvasRenderingContext2D, p: Villager, i: number, t: number, amount: number) => {
     const bob = p.walking ? (Math.floor(t * WALK_FPS + i * 0.5) % 2) * PERSON_BOB : 0;
-    // Her kite is in the air, his jar by the hive; Anne's book is not shown in the meadow at all.
-    let inHand = (p.person === KITE_OWNER && kite.pose().aloft) || p.person === JAR_OWNER || p.person === BOOK_OWNER ? null : p.treasure;
-    const worn = isWorn(p.person, game.state.day), set = worn ? 'worn-' : '';
+    // Her kite is in the air; Peter's honey and Anne's book are not shown in the meadow at all.
+    let inHand = (p.person === KITE_OWNER && kite.pose().aloft) || p.person === HONEY_OWNER || p.person === BOOK_OWNER ? null : p.treasure;
+    const worn = isWorn(p.person, game.state.day);   // never, with today's script (tests/manifest.test.ts)
     let figure = facingKite(p), pose: { pose: string; poseStand?: string; poseH?: number } | undefined;
-    // Tom plays his fiddle at his post while he has it; Mary knits on her bench. Each only once the pictures exist.
-    const fiddle = `villager-${set}fiddle-${FIDDLE_OWNER}-${Math.floor(t * FIDDLE_FPS) % 4}`;
+    // Tom plays his fiddle at his post while he has it; Mary knits on her bench while she has her booties. Each only once the pictures exist.
+    const fiddle = `villager-fiddle-${FIDDLE_OWNER}-${Math.floor(t * FIDDLE_FPS) % 4}`;
     if (p.person === FIDDLE_OWNER && p.treasure && !p.walking && !game.art.isPlaceholder(fiddle)) {
-      pose = { pose: fiddle, poseStand: `villager-${set}fiddle-${FIDDLE_OWNER}-0` }; inHand = null;
+      pose = { pose: fiddle, poseStand: `villager-fiddle-${FIDDLE_OWNER}-0` }; inHand = null;
     }
     if (onBench(p)) {
       const m = map();
-      pose = { pose: p.treasure ? `villager-${set}knit-${KNITTER}-${Math.floor(t * KNIT_FPS) % 2}` : SITTING, poseH: personSize(KNITTER).h * KNIT_SCALE };
+      pose = { pose: `villager-knit-${KNITTER}-${Math.floor(t * KNIT_FPS) % 2}`, poseH: personSize(KNITTER).h * KNIT_SCALE };
       figure = { ...figure, x: m.bench.x, y: m.bench.y, flip: false }; inHand = null;
     }
-    drawFigure(ctx, game.art, ground.canvas, map(), figure, { worn, amount, bob, treasure: inHand, walk: p.walking ? { dir: p.dir, seconds: t + i * 0.5 } : undefined, ...pose });
+    drawFigure(ctx, game.art, ground.canvas, map(), figure, { worn, amount, bob, treasure: inHand, treasurePx: inHand === 'kite' ? KITE_PX : undefined, walk: p.walking ? { dir: p.dir, seconds: t + i * 0.5 } : undefined, ...pose });
   };
-  /** Mary at her post, on her bench: knitting while she has her booties, then sitting with empty hands; once those pictures are made. */
-  const onBench = (p: Villager) => p.person === KNITTER && !p.walking && !game.art.isPlaceholder(p.treasure ? `villager-knit-${KNITTER}-0` : SITTING)
+  /** Mary at her post, on her bench, knitting while she has her booties (she is never out without them); once those pictures are made. */
+  const onBench = (p: Villager) => p.person === KNITTER && !p.walking && p.treasure !== null && !game.art.isPlaceholder(`villager-knit-${KNITTER}-0`)
     && Math.hypot(p.x - map().bench.x, p.y - map().bench.y) < ON_BENCH;
 
   /** Lucy's kite in the air or on the grass, on its string from her hand. */
@@ -455,10 +470,6 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       const s = game.state, amount = 1 - colourLevel(s), ps = patches(s);
       const pondSpot = map().decaySpots.find(d => d.kind === 'pond');
       ambient.drawUnder(ctx, !pondSpot || !isRunDown({ x: pondSpot.ax, y: pondSpot.ay }, s));
-      if (s.day <= DAYS && hasTreasure(JAR_OWNER, s.day, s.served)) {
-        const m = map(), post = m.posts.find(p => p.person === JAR_OWNER)!, jar = { x: m.hive.x + (post.x < m.hive.x ? -JAR_DX : JAR_DX), y: m.hive.y + 2 };
-        items.push({ y: jar.y, draw: () => drawTreasureAt(ctx, game.art, CAST[JAR_OWNER].treasure, { x: jar.x, y: jar.y - JAR_PX / 2 }, 0, 1, JAR_PX) });
-      }
       const cat = ambient.cat();
       if (cat) items.push({ y: cat.y, draw: () => cat.draw(ctx, game.art) });
       for (const f of s.flowers) {
@@ -471,11 +482,12 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
       items.push({ y: pos.y, draw: () => drawSeller(ctx) });
       const faded = amount * PEOPLE_FADE;
       folk.forEach((p, i) => items.push({ y: p.y, draw: () => drawPerson(ctx, p, i, t, faded) }));
+      const flier = folk.find(p => p.person === KITE_OWNER);
+      if (flier) items.push({ y: flier.y + 0.5, draw: () => drawKite(ctx, folk) });   // at her depth: whoever stands nearer is in front of it
       items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
       butterflies.draw(ctx, game.art);
       ambient.drawOver(ctx);
       drawBees(ctx, map().hive, beeFlowers(s, map()), t);
-      drawKite(ctx, folk);
       if (mode.kind !== 'arrival') drawBubbles(ctx, folk);
       drawGathered(ctx, true);
       const named = hoverName(folk);

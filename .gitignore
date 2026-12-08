@@ -11,3 +11,8 @@ release/
 # Dev review pictures (the dev panel's capture)
 /review/shots/
 /flower-shop-art-request-*.zip
+
+# Review notes written while preparing a release
+/review/*
+!/review/meadow-review.md
+!/review/street-review.md

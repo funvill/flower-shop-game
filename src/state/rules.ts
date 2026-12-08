@@ -1,6 +1,6 @@
-import { FROG_DAYS, TOTAL, FADE_CURVE, PATCH_RADIUS, WORN_COUNT, STREET_STAGE, BUTTERFLIES, CATS, APPLE_TREE, TREE_STAGE, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
+import { FROG_DAYS, TOTAL, FADE_CURVE, PATCH_RADIUS, STREET_STAGE, BUTTERFLIES, CATS, APPLE_TREE, TREE_STAGE, LIVELINESS, AMBIENT_VOLUME, DAYS, LUCY_FLOWER, LUCY_BLOOM_DAY } from '../config';
 import type { GameState } from './game';
-import { BEARING, CAST, SCRIPT } from '../story/script';
+import { CAST, SCRIPT } from '../story/script';
 import { FLOWER_COLOUR } from '../content/names';
 
 /** Whether Lucy's flower is in bloom on `day`. */
@@ -25,8 +25,6 @@ export function colourLeft(s: GameState, colour: number): boolean {
   return s.flowers.some(f => FLOWER_COLOUR[f.type] === colour && f.pickedDay === null);
 }
 
-/** Villager ids in the order they look worn (BEARING's wornRank): the elderly first, the child last. */
-export const WORN_ORDER: number[] = CAST.map(p => p.id).sort((a, b) => BEARING[a].wornRank - BEARING[b].wornRank);
 
 const dayIndex = (day: number): number => Math.min(Math.max(Math.round(day), 1), DAYS) - 1;
 
@@ -36,7 +34,13 @@ export function colourLevel(s: GameState): number {
 }
 
 export function isRunDown(spot: { x: number; y: number }, s: GameState): boolean {
-  return s.flowers.some(f => f.pickedDay !== null && f.pickedDay < s.day && Math.hypot(f.x - spot.x, f.y - spot.y) <= PATCH_RADIUS);
+  return runDownNights(spot, s) > 0;
+}
+
+/** How many nights `spot` has been run down: since the first flower picked near it (0 if none was before today). */
+export function runDownNights(spot: { x: number; y: number }, s: GameState): number {
+  const days = s.flowers.filter(f => f.pickedDay !== null && f.pickedDay < s.day && Math.hypot(f.x - spot.x, f.y - spot.y) <= PATCH_RADIUS).map(f => f.pickedDay!);
+  return days.length ? s.day - Math.min(...days) : 0;
 }
 
 export function streetStage(day: number): 0 | 1 | 2 | 3 {
@@ -49,9 +53,13 @@ const TREASURE_GIVEN: number[] = CAST.map(p => {
   return d < 0 ? Infinity : d + 1;
 });
 
-/** Worn in their turn (WORN_ORDER, WORN_COUNT), and from the day after they give their treasured thing away, whatever their turn. */
-export function isWorn(villager: number, day: number): boolean {
-  return WORN_ORDER.indexOf(villager) < WORN_COUNT[dayIndex(day)] || day > TREASURE_GIVEN[villager];
+/**
+ * Whether they look worn and sad: only once they have given their treasured thing away, from the morning after
+ * (`afterCart`: from the end of the afternoon they gave it, as when they wave her out of town). Until then they look
+ * as they did on the first day, however grey the town has gone.
+ */
+export function isWorn(villager: number, day: number, afterCart = false): boolean {
+  return afterCart ? day >= TREASURE_GIVEN[villager] : day > TREASURE_GIVEN[villager];
 }
 
 export function butterflyCount(day: number): number {

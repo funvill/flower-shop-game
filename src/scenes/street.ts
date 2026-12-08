@@ -41,7 +41,7 @@ import { WALK_FPS, drawDecay, facing, kindCounter, walkFrame, type Dir } from '.
 import { DEBUG } from '../debug';
 
 const { w: CART_W, h: CART_H } = assetDef('cart-open');
-const SELLER_H = 250, FLOWER_H = SHELF_FLOWER_H;
+const SELLER_H = 232, FLOWER_H = SHELF_FLOWER_H;   // she stands with the queue, a little shorter than the tallest of them
 const PLACEHOLDER_CART_ALPHA = 0.55;
 const ENTER_X = 1460;                                        // where a fresh queue walks in from
 const EXIT = { x: -160, y: 700 };
@@ -55,6 +55,7 @@ const HELD_DX = 5, HELD_ABOVE_FEET = 48, PASS_FRONT = 10;   // a gift in hand: i
 // foot (from pack v8's grip guide). A stem's end sits STEM_IN_HAND px below that, so the hands are round the stem.
 const GRIP: [number, number][] = [[-0.01, 0.38], [0, 0.48], [0, 0.41], [0, 0.4], [0, 0.44], [0.03, 0.42], [0, 0.37], [0, 0.41]];
 const STEM_IN_HAND = 14;
+const GIFT_ON_HANDS = 0.3;                                   // a gift laid in cupped hands sits this share of its size above them
 const HAND_ARC = 30;                                         // px a flower rises on its way from the shelf to their hands
 
 // Gifts: drawn giftPx(gift) across (GIFT_PX times its GIFT_SIZE), in the hand (a treasured thing) and on the cart; held HAND_SHARE of the way up the giver.
@@ -79,10 +80,13 @@ const streetTreeShadow = (amount: number) => {
   const k = Math.min(1, Math.max(0, amount)), y = 0.3 * 20 + 0.59 * 70 + 0.11 * 30, c = (v: number) => Math.round(v + (y - v) * k);
   return `rgba(${c(20)}, ${c(70)}, ${c(30)}, 0.32)`;
 };
-const HEART_ROWS = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'], HEART_CELL = 8, HEART_COLOUR = '#f0607a';
-// The heart's mirror for those who go without: a round face, eyes, a frown and one tear, about the heart's size.
-const SAD_ROWS = ['..kkkkk..', '.kxxxxxk.', 'kxxxxxxxk', 'kxoxxxoxk', 'kxoxxxoxk', 'kxxxxxtxk', 'kxxoooxxk', '.koxxxok.', '..kkkkk..'];
-const SAD_CELL = 6, SAD_COLOUR = '#8fb4e8', SAD_EDGE = '#3d5a94', SAD_FEATURES = '#22304f', SAD_TEAR = '#e6f3ff';
+// What they feel: thanks are a few pink petals rising from their hands and drifting off (the shop's own picture);
+// going without, one large tear drop over their head, sliding slowly down as it fades. Each: a darker edge, a light fleck.
+const PETAL_ROWS = ['..kk..', '.kxhk.', 'kxxhxk', 'kxxxxk', '.kxxk.', '..kk..'], PETAL_CELL = 4;
+const TEAR_ROWS = ['...k...', '...k...', '..kxk..', '..kxk..', '.kxxxk.', '.kxhxk.', 'kxxhxxk', 'kxxhxxk', 'kxxxxxk', 'kxxxxxk', '.kxxxk.', '..kkk..'];
+const TEAR_CELL = 6, TEAR_SLIDE = 24, TEAR_ABOVE = 34;   // px it slides down while it shows; its foot this far above their head
+const THANKS = { x: '#f6a3b8', h: '#ffe1e8', k: '#c9617f' }, TEAR = { x: '#8fc3f0', h: '#e8f5ff', k: '#3f6fa8' };
+const THANKS_PETALS = 3, THANKS_STAGGER = 0.18, THANKS_SPREAD = 20, THANKS_SWAY = 8;
 
 // The seller: a lean towards the villager while she speaks; once the cart is empty, lower and stiller.
 const SPEAK_LEAN_PX = 6, SPEAK_EASE = 6;
@@ -101,14 +105,29 @@ interface Person {
 
 const widthAt = (img: CanvasImageSource, h: number): number => { const s = imageSize(img); return s.w * h / s.h; };
 
-function drawCells(ctx: CanvasRenderingContext2D, rows: string[], colours: Record<string, string>, x: number, y: number, cell = HEART_CELL): void {
+/** Cells of `rows` centred on (x, y), whole pixels, `flip` mirrored. */
+function drawCells(ctx: CanvasRenderingContext2D, rows: string[], cell: number, colours: Record<string, string>, x: number, y: number, flip = false): void {
+  const x0 = Math.round(x - rows[0].length * cell / 2), y0 = Math.round(y - rows.length * cell / 2);
   rows.forEach((row, r) => [...row].forEach((ch, c) => {
     const colour = colours[ch];
-    if (colour) { ctx.fillStyle = colour; ctx.fillRect(x + c * cell, y + r * cell, cell, cell); }
+    if (colour) { ctx.fillStyle = colour; ctx.fillRect(x0 + (flip ? row.length - 1 - c : c) * cell, y0 + r * cell, cell, cell); }
   }));
 }
-const drawHeart = (ctx: CanvasRenderingContext2D, x: number, y: number) => drawCells(ctx, HEART_ROWS, { x: HEART_COLOUR }, x, y);
-const drawSadFace = (ctx: CanvasRenderingContext2D, x: number, y: number) => drawCells(ctx, SAD_ROWS, { x: SAD_COLOUR, k: SAD_EDGE, o: SAD_FEATURES, t: SAD_TEAR }, x, y, SAD_CELL);
+const drawPetal = (ctx: CanvasRenderingContext2D, colours: Record<string, string>, x: number, y: number, flip: boolean) => drawCells(ctx, PETAL_ROWS, PETAL_CELL, colours, x, y, flip);
+/** Thanks, `u` (0 to 1) of the way through: petals rising from their hands at (x, hand) up past their head, `tall` px tall. */
+function drawThanks(ctx: CanvasRenderingContext2D, x: number, hand: number, tall: number, u: number, alpha: number): void {
+  for (let i = 0; i < THANKS_PETALS; i++) {
+    const v = Math.min(1, Math.max(0, (u - i * THANKS_STAGGER) / (1 - (THANKS_PETALS - 1) * THANKS_STAGGER)));
+    if (v <= 0 || v >= 1) continue;
+    ctx.globalAlpha = alpha * Math.min(1, (1 - v) * 2.5);
+    drawPetal(ctx, THANKS, x + (i - 1) * THANKS_SPREAD + Math.sin(v * Math.PI * 2 + i) * THANKS_SWAY, hand - v * tall * 0.75, i % 2 === 1);
+  }
+}
+/** Going without, `u` of the way through: a large tear drop over their head, sliding a little down as it fades. */
+function drawSorry(ctx: CanvasRenderingContext2D, x: number, head: number, u: number, alpha: number): void {
+  ctx.globalAlpha = alpha * Math.min(1, u * 5, (1 - u) * 2.5);
+  drawCells(ctx, TEAR_ROWS, TEAR_CELL, TEAR, x, head - TEAR_ABOVE - TEAR_ROWS.length * TEAR_CELL / 2 + u * TEAR_SLIDE);
+}
 
 export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   let people: Person[] = [];
@@ -157,11 +176,15 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     if (gift === null) return null;
     return place >= s.served || (pending?.person === p.v && flight === null) ? gift : null;
   };
-  /** The picture of them holding it, if it is made. */
+  /** The picture of them holding it, if it is made. Never worn: the treasured thing is the last thing anyone gives. */
   const holdingId = (p: Person, gift: string): string | null => {
-    const id = `villager-${isWorn(p.v, game.state.day) ? 'worn-' : ''}hold-${p.v}-${gift === CAST[p.v].treasure ? 'treasure' : 'gift'}`;
+    const id = `villager-hold-${p.v}-${gift === CAST[p.v].treasure ? 'treasure' : 'gift'}`;
     return game.art.isPlaceholder(id) ? null : id;
   };
+  /** With no picture of them holding it, their cupped hands with the gift laid in them (drawn over): that picture, if it is made. */
+  const cuppingId = (p: Person, gift: string | null): string | null => gift !== null && !holdingId(p, gift) ? receivingId(p) : null;
+  /** Where the middle of a gift laid in cupped hands goes, from the middle of their feet. */
+  const inHands = (p: Person, gift: string, tall: number) => ({ dx: GRIP[p.v][0] * tall, dy: 6 - GRIP[p.v][1] * tall - giftPx(gift) * GIFT_ON_HANDS });
 
   /** The picture of them with empty hands held out before them, for the flower they are given, if it is made. */
   const receivingId = (p: Person): string | null => {
@@ -231,7 +254,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
           // Their gift first: the flower waits on the shelf while it is held up and laid on the heap.
           kept = { type: sale.flowerType, place };
           const hold = holdingId(p, pending.gift), to = giftPlace(pending.index);
-          const from = hold ? { x: p.x, y: handOf(p).y } : handOf(p);   // held before them in the picture, else beside them
+          const cup = hold ? null : cuppingId(p, pending.gift), tall = assetDef(`villager-${p.v}`).h;
+          const from = hold ? { x: p.x, y: handOf(p).y } : cup ? { x: p.x + inHands(p, pending.gift, tall).dx, y: p.y + inHands(p, pending.gift, tall).dy } : handOf(p);
           flight = { gift: pending.gift, x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0 };
           await until(() => flight === null);
           if (!alive()) return;
@@ -348,7 +372,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     const key = `${stage}|${amount}|${treeStage(s.day)}`;
     if (key === backdropKey) return;
     backdropKey = key;
-    drawFaded(bctx, game.art.get('street'), game.art.faded('street'), amount, []);
+    drawFaded(bctx, game.art.get('street'), () => game.art.faded('street'), amount, []);
     const nth = kindCounter();
     STREET_SPOTS.forEach(spot => {
       const k = nth(spot.kind);
@@ -366,7 +390,7 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       const k = STREET_TREE_H / imageSize(game.art.get(`street-tree-${n}`)).h, size = imageSize(game.art.get(id)), w = size.w * k, h = size.h * k;
       bctx.fillStyle = streetTreeShadow(amount);
       bctx.beginPath(); bctx.ellipse(root.x, root.y - 6, STREET_TREE_SHADOW_RX, STREET_TREE_SHADOW_RY, 0, 0, Math.PI * 2); bctx.fill();
-      drawSpriteFaded(bctx, game.art.get(id), game.art.faded(id), amount, root.x - w / 2, root.y - h, w, h);
+      drawSpriteFaded(bctx, game.art.get(id), () => game.art.faded(id), amount, root.x - w / 2, root.y - h, w, h);
     });
   };
 
@@ -380,6 +404,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     const img = game.art.get(concerned ? 'seller-concerned-front' : 'seller-empty-front'), w = widthAt(img, SELLER_H);
     const feet = SELLER.y + (concerned ? CONCERN_DROP : 0);
     const bob = Math.sin(t * BREATH_RATE * (concerned ? CONCERN_BREATH : 1)) * BREATH_PX;
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';                // her shadow, as each villager has
+    ctx.beginPath(); ctx.ellipse(SELLER.x, SELLER.y, w * 0.4, 12, 0, 0, Math.PI * 2); ctx.fill();
     // The lean shears her about her feet, so her head moves towards the villager and her feet stay put.
     ctx.save();
     ctx.translate(SELLER.x, feet);
@@ -414,7 +440,9 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
   const drawShown = (ctx: CanvasRenderingContext2D, gift: string, a: number) => {
     ctx.save();
     ctx.font = CAPTION_FONT;
-    const rows = wrapText(giftCaption(gift), CAPTION_WRAP);
+    // A last row of a word or two is wrapped again, shorter, so the rows come out about even.
+    const text = giftCaption(gift), first = wrapText(text, CAPTION_WRAP);
+    const rows = first.length > 1 && first[first.length - 1].length < CAPTION_WRAP / 3 ? wrapText(text, Math.ceil(text.length / first.length) + 2) : first;
     const w = Math.max(GIFT_SHOW_PX, ...rows.map(r => ctx.measureText(r).width)) + 2 * SHOW_PAD;
     const h = GIFT_SHOW_PX + CAPTION_GAP + rows.length * CAPTION_LINE + 2 * SHOW_PAD;
     const x = SHOW.x - w / 2, y = SHOW.y - GIFT_SHOW_PX / 2 - SHOW_PAD;
@@ -470,11 +498,9 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     const { w, h } = assetDef(`villager-${p.v}`);
     const { breath, shift, lift: idleLift, lean: idleLean } = idle(p, t);
     // Walking, they stride the way they go; the bob is only for while those pictures are missing.
-    const gift = carrying(p), hold = gift === null ? null : holdingId(p, gift);
+    const gift = carrying(p), hold = gift === null ? null : holdingId(p, gift), cup = cuppingId(p, gift);
     // Someone carrying a gift keeps hold of it as they shuffle up the queue, so they bob instead of striding.
-    // Worn, with their treasured thing, they have a walk of their own; anyone else carrying a gift holds it and bobs.
-    const carried = gift !== null && gift === CAST[p.v].treasure && isWorn(p.v, day);
-    const stride = p.walking && p.happy <= 0 && (!hold || carried) ? walkFrame(game.art, p.v, isWorn(p.v, day), p.dir, p.walkT, h, carried) : null;
+    const stride = p.walking && p.happy <= 0 && !hold && !cup ? walkFrame(game.art, p.v, isWorn(p.v, day), p.dir, p.walkT, h) : null;
     const lift = p.happy > 0 ? Math.abs(Math.sin(p.happy * 7)) * HOP_HAPPY : stride ? 0 : p.walking ? (Math.floor(p.walkT * WALK_FPS) % 2) * WALK_BOB : idleLift;
     // A nod dips the head (a little shorter, tipped towards her); empty hands lean towards her with a small step.
     const nod = p.nod > 0 ? Math.sin(Math.PI * (1 - p.nod / NOD_SECONDS)) * NOD_PX : 0;
@@ -490,22 +516,17 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
     ctx.transform(1, 0, -lean / tall, 1, 0, 0);
     // Hands cupped before them while a flower is on its way to them, and with it in them.
     const got = (p.held !== null || handing?.to === p || passing?.to === p) && !stride ? receivingId(p) : null;
-    if (got) { const gw = widthAt(game.art.get(got), h); drawSpriteFaded(ctx, game.art.get(got), game.art.faded(got), amount, -gw / 2, -tall + 6, gw, tall); }
-    else if (stride) drawSpriteFaded(ctx, game.art.get(stride.id), game.art.faded(stride.id), amount, -stride.w / 2, -stride.h + 6, stride.w, stride.h);
-    else if (hold) { const hw = widthAt(game.art.get(hold), h); drawSpriteFaded(ctx, game.art.get(hold), game.art.faded(hold), amount, -hw / 2, -tall + 6, hw, tall); }
-    else drawSpriteFaded(ctx, game.art.get(id), game.art.faded(id), amount, -w / 2, -tall + 6, w, tall);
+    if (got) { const gw = widthAt(game.art.get(got), h); drawSpriteFaded(ctx, game.art.get(got), () => game.art.faded(got), amount, -gw / 2, -tall + 6, gw, tall); }
+    else if (stride) drawSpriteFaded(ctx, game.art.get(stride.id), () => game.art.faded(stride.id), amount, -stride.w / 2, -stride.h + 6, stride.w, stride.h);
+    else if (hold ?? cup) { const pic = (hold ?? cup)!, hw = widthAt(game.art.get(pic), h); drawSpriteFaded(ctx, game.art.get(pic), () => game.art.faded(pic), amount, -hw / 2, -tall + 6, hw, tall); }
+    else drawSpriteFaded(ctx, game.art.get(id), () => game.art.faded(id), amount, -w / 2, -tall + 6, w, tall);
     ctx.restore();
     if (p.held !== null) { const g = grip(p, stride !== null); drawFlowerAt(ctx, p.held, x + g.dx, feet + g.dy, HELD_FLOWER_H); }   // over their hands
     // What they have brought to give, in their hand, in full colour however faded they are (when there is no picture of them holding it).
-    if (gift !== null && !hold) drawGift(ctx, gift, x - w / 2 + HELD_DX, feet - h * HAND_SHARE);
-    if (p.happy > 0) {
-      ctx.globalAlpha = Math.min(1, p.happy) * p.alpha;
-      drawHeart(ctx, x - 28, feet - h - 60 - (TURN_HEART_SECONDS - p.happy) * 34);
-    }
-    if (p.sad > 0) {
-      ctx.globalAlpha = Math.min(1, p.sad) * p.alpha;
-      drawSadFace(ctx, x - 28, feet - h - 60 - (TURN_HEART_SECONDS - p.sad) * 34);
-    }
+    if (gift !== null && cup && !stride && !got) { const at = inHands(p, gift, tall); drawGift(ctx, gift, x + at.dx, feet + at.dy); }
+    else if (gift !== null && !hold) drawGift(ctx, gift, x - w / 2 + HELD_DX, feet - h * HAND_SHARE);
+    if (p.happy > 0) drawThanks(ctx, x, feet - h * HAND_SHARE, h, 1 - p.happy / TURN_HEART_SECONDS, p.alpha);
+    if (p.sad > 0) drawSorry(ctx, x, feet - h, 1 - p.sad / TURN_HEART_SECONDS, p.alpha);
     ctx.globalAlpha = 1;
   };
 
@@ -601,10 +622,10 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       ctx.drawImage(backdrop, 0, 0);
       grass.draw(ctx, backdrop);                               // part of the picture: under everyone who walks through it
       cats.draw(ctx, game.art);                                // behind the cart and the queue
-      drawSeller(ctx, t);
       drawCart(ctx);
       drawShelf(ctx);
-      drawGifts(ctx);                                          // the heap beside the cart: whoever walks past it walks in front
+      drawGifts(ctx);                                          // the heap against the cart's wheels
+      drawSeller(ctx, t);                                      // in front of her cart
       butterflies.draw(ctx, game.art);                         // over the road, under the villagers
       // Front to back by where they stand; the one a flower is being passed to stands in front of whoever brings it.
       const depth = (p: Person) => (passPair && p === passPair.to ? Math.max(p.y, passPair.from.y + 1) : p.y);
@@ -612,7 +633,8 @@ export function createStreet(game: Game, events: { onClosed(): void }): Scene {
       drawInAir(ctx);
       // The name of whoever in the queue the pointer rests on, the one nearest the front of the picture.
       const at = hover, over = at && people.filter(p => { const { w, h } = assetDef(`villager-${p.v}`); return p.alpha > 0.5 && Math.abs(at.x - p.x) <= w / 2 && at.y <= p.y && at.y >= p.y - h; }).sort((a, b) => b.y - a.y || a.x - b.x)[0];
-      if (at && over) drawNameTag(ctx, CAST[over.v].name, at.x, at.y);
+      const named = over ? CAST[over.v].name : at ? cats.name?.(at.x, at.y) ?? null : null;   // a villager, else a cat
+      if (at && named) drawNameTag(ctx, named, at.x, at.y);
       if (DEBUG) drawDebug(ctx);
     },
 

@@ -8,7 +8,7 @@ for (let t = 0; t < TOWNS; t++) describe(`town ${t}`, () => {
   const m = townMap(t), f = placeFlowers(FLOWER_SEED + t, m);
   // The owned three are placed by hand on their own points, which may lie on the coarse no-plant ground; never on blocked ground.
   test('thirty flowers, none blocked, none but the owned three on no-plant ground', () => { expect(f).toHaveLength(30); for (const x of f) { expect(blocked(x.x, x.y, m)).toBe(false); if (x.id >= 3) expect(m.noPlant.some(r => x.x > r[0] && x.x < r[2] && x.y > r[1] && x.y < r[3])).toBe(false); } });
-  test('three owned places: Lucy\'s patch, John\'s grave for Margaret, Peter\'s window box', () => {
+  test('three owned places: Lucy\'s patch, John\'s grave for Sara, Peter\'s window box', () => {
     expect(m.owned.map(o => [o.kind, o.person])).toEqual([['patch', 0], ['grave', 5], ['box', 6]]);
   });
   test('the owned three are flowers 0, 1 and 2, on their points', () => { expect(f.slice(0, 3).map(x => [x.id, x.x, x.y])).toEqual(m.owned.map((o, i) => [i, o.x, o.y])); });

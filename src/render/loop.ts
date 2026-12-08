@@ -20,7 +20,7 @@ let timeScale = 1;
 export function setTimeScale(k: number): void { timeScale = k; }
 
 /** Runs `current()` every animation frame; calls its `enter()` whenever the scene changes. */
-export function startLoop(canvas: HTMLCanvasElement, current: () => Scene): void {
+export function startLoop(canvas: HTMLCanvasElement, current: () => Scene, paused: () => boolean = () => false): void {
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d')!;
 
@@ -39,7 +39,7 @@ export function startLoop(canvas: HTMLCanvasElement, current: () => Scene): void
     try {
       const s = current();
       if (s !== scene) { scene = s; s.enter(); }
-      s.update(dt);
+      if (!paused()) s.update(dt);            // held (the about panel is open): drawn, but nothing moves on
       s.draw(ctx);
     } catch (err) {
       if (!reported) { reported = true; console.error(err); }   // once, not sixty times a second

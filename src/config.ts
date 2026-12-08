@@ -17,10 +17,15 @@ export const LUCY_BLOOM_DAY = 3;   // the day it is in bloom from
 
 // ---- The town fading, day by day ----
 export const FADE_CURVE = 0.7;
-export const PATCH_RADIUS = 200, PATCH_FADE_SECONDS = 2.5;
+// The grey round a picked flower: its full reach, and how long it takes to spread there from the flower, starting
+// PATCH_SPREAD_FROM of the way out and greying its middle in the first half of that time.
+export const PATCH_RADIUS = 200, PATCH_FADE_SECONDS = 6, PATCH_SPREAD_FROM = 0.05;
+// A flower still in the ground defends weakly against the grey (src/render/fade.ts greyAt): fully at its foot, out to
+// KEEP_NEAR's radius, so the grey never creeps up on the flower itself; and a little further out, to KEEP_FAR's, which
+// slows the grey but never stops it. A picked flower's own defence fades as its grey spreads, so nothing snaps.
+export const KEEP_NEAR = { radius: 36, strength: 1 }, KEEP_FAR = { radius: 130, strength: 0.35 };
 export const FADED = { contrast: 0.82, brightness: 0.8 };
 export const PEOPLE_FADE = 0.6;          // villagers fade at 60% of the land's rate
-export const WORN_COUNT = [0, 0, 2, 5, 8];
 export const STREET_STAGE = [0, 0, 1, 2, 3];
 export const BUTTERFLIES = [6, 4, 2, 0, 0];
 export const CATS = [2, 1, 1, 0, 0];
@@ -71,7 +76,7 @@ export const KITE_HEIGHT = 80, KITE_DRIFT = 64;   // px above her hand and away 
 // Speech bubbles (src/ui/bubble.ts, src/life/people.ts).
 export const BUBBLE_READ = 2, BUBBLE_READ_PER_CHAR = 0.06, BUBBLE_BEAT = 0.6;   // a bubble shows for 2 s + 0.06 s a letter; a beat before the reply
 export const NEAR_BUBBLE = 150;       // a bubble said only when the seller is this close
-export const BUBBLE_WRAP = 28;        // characters a row in a speech bubble
+export const BUBBLE_WRAP = 26;        // characters a row in a speech bubble
 
 // ---- The cart in the afternoon: one turn in the queue (src/scenes/street.ts) ----
 export const VILLAGER_SPEED = 330;    // px a second: the queue walking in, shuffling up and leaving
@@ -79,9 +84,9 @@ export const TURN_FIRST_BEAT = 0.4;   // the one at the front stands this long b
 export const TURN_SAD_BEAT = 0.7;     // after her apology, before the one going without answers
 export const TURN_MORE_BEAT = 0.5;    // after their answer, before she says a little more to them
 export const TURN_GONE_BEAT = 0.7;    // a sale: the flower's way from the shelf to their hands
-export const TURN_HEART_SECONDS = 1.5;   // the heart (or, for one going without, the sad face) rises for this long
-export const TURN_HEART_BEAT = 0.6;   // after the heart appears, before the turn goes on
-export const TURN_AFTER_SALE = 1.6;   // a sale with no gift: from the heart to the turn going on
+export const TURN_HEART_SECONDS = 1.5;   // their thanks (petals rising from their hands) or, for one going without, a tear drop, last this long
+export const TURN_HEART_BEAT = 0.6;   // after the petals appear, before the turn goes on
+export const TURN_AFTER_SALE = 1.6;   // a sale with no gift: from the petals to the turn going on
 export const TURN_AFTER_NONE = 0.3;   // no flower left for them: after their words, before they go
 export const TURN_AFTER_GIFT = 0.3;   // after a gift lands on the heap, before the flower is handed over
 export const TURN_LEAVE_BEAT = 1.0;   // after one turns to go, before the next at the front begins
@@ -93,7 +98,7 @@ export const GIFT_SHOW_IN = 0.4, GIFT_SHOW_HOLD = 3, GIFT_SHOW_PX = 256;
 // A treasured thing stays big enough to be someone's treasure; a gift not named here is 1.
 export const GIFT_SIZE: Record<string, number> = {
   watch: 0.75, seeds: 0.8, 'sugar-rose': 0.85, booties: 0.85, invitation: 0.95, candle: 1, honey: 1, 'paper-flower': 1,
-  mittens: 1.1, ribbon: 1.1, paintbox: 1.3, book: 1.3, painting: 1.5, fiddle: 1.75, kite: 1.9,
+  mittens: 1.1, ribbon: 1.1, paintbox: 1.3, book: 1.3, painting: 1.5, fiddle: 1.4, kite: 1.4,
 };
 export const GIFT_SHOW_FADE = 0.25;   // seconds its card and line take to appear and to go
 export const NOD_SECONDS = 0.7;       // a nod instead of words
@@ -135,17 +140,30 @@ export const PRESSED_TILT = 24;       // degrees: a treasured thing pressed in t
 
 // ---- The leaving shot (src/scenes/leaving.ts, src/world/farewell.ts) ----
 export const LEAVE_WAIT = 1.5, LEAVE_TRAVEL = 9, LEAVE_AFTER = 2;   // seconds: the eight wave, the cart rolls out, the road stays empty before the dusk
+// Their goodbyes (FAREWELLS in src/story/script.ts): the first this long into the shot, the next this long after, each shown this long.
+export const FAREWELL_FROM = 0.6, FAREWELL_EVERY = 1.15, FAREWELL_SECONDS = 2.8;
 // Tom fiddling and Mary knitting at their posts in the meadow, once their pictures are made (assets/pack 01, 02):
 // pictures a second, and how tall Mary on her bench is drawn against her standing height.
 export const FIDDLE_FPS = 3, KNIT_FPS = 2, KNIT_SCALE = 0.86;
 /** How big the street's cats are drawn against their pictures' size: about a fifth of a grown-up's height. */
 export const STREET_CAT_SCALE = 0.62;
+// While they wave their body moves a little with it: a lift of up to WAVE_BOB_PX with each swing of the hand, and a
+// slow sway from side to side of WAVE_SWAY_PX, once every WAVE_SWAY_SECONDS (each in their own time).
+export const WAVE_BOB_PX = 2, WAVE_SWAY_PX = 2, WAVE_SWAY_SECONDS = 1.8;
 export const WAVE_FPS = 4;    // a wave: its pictures a second (raised, out, in, out); were they missing, a rise on the toes of this many px
+// The photo on the book's last page (src/render/photo.ts), of everyone before the cottage with the pond in front: the
+// side of the square of meadow it shows, how far above the door its top is, how wide it is made, how far apart the
+// eight stand, and how far before the door each of the two rows stands.
+export const PHOTO_SIDE = 380, PHOTO_ABOVE_DOOR = 140, PHOTO_WIDTH = 3 * PHOTO_SIDE, PHOTO_SPACING = 52, PHOTO_ROWS = [44, 88];
+// The ground the group stands on in the photo, kept clear of flowers: this far beyond the outer places, either side and above.
+export const PHOTO_CLEAR = { x: 52, y: 20 };
+export const PHOTO_CAT = { dx: -24, dy: 132, scale: 0.72 };   // the cat sitting in front of them in the photo: from the door, and its size
 export const CART_WHEEL_PX = 12, CART_BUMP_EVERY = 34, CART_BUMP_PX = 3, CART_ROCK = 0.014;   // the cart rolling out: a jolt every so many px of road, how high, and radians it rocks either way
 export const DUST_EVERY = 0.14, DUST_SECONDS = 1.1, DUST_GROW = 16;       // dust behind its wheels: seconds between puffs, how long one hangs, px it spreads
 export const WAVE_SIDE_MIN = 20, WAVE_SIDE_MAX = 240, WAVE_SIDE_STEP = 8;   // px out from the road's middle tried for a waving place
 export const WAVE_FIRST = 70, WAVE_STEP = 75;   // px back along the road from the cart's spot to the first place tried, then between places
 export const WAVE_GAP = 40;           // no two of the eight wave from closer than this
+export const WAVE_APART_X = 56, WAVE_APART_Y = 84;   // nor from so close one hides the other: this far across, or this far up or down
 
 // ---- Sound: the voices and the small sounds (src/audio/sound.ts) ----
 export const MUMBLE_VOLUME = 0.035;   // a villager's blip as their line types

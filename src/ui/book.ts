@@ -13,6 +13,9 @@
  * the plate's corner. Until the plates are drawn the illustration is the
  * pixel flower, shown unsmoothed at a whole-number scale so it still looks
  * deliberate.
+ *
+ * The last page holds a photo of the town as it was (src/render/photo.ts), the whole page: the book is padded so
+ * that page is always free of plates.
  */
 import {
   BOOK_FIRST_SPREAD_MS, BOOK_FLIP_MS, BOOK_FLIP_SETTLE_MS, BOOK_READ_MS, BOOK_TILT, BOOK_LOOK_SEED, PRESSED_SEED, PRESSED_TILT,
@@ -73,8 +76,15 @@ const plate = (art: string, caption: string, reason: string, after = '') =>
   `<div class="plate"><div class="plate-art">${art}</div>` +
   `<div class="plate-tape"><div class="plate-caption">${caption}</div><div class="plate-reason">${reason}</div></div>${after}</div>`;
 
-/** The pages as HTML, a page per entry: the plates, padded to a whole spread. */
-function pagesOf(entries: Plate[], art: Art, box: { w: number; h: number }): string[] {
+/** How many slots the plates take: a whole number of spreads, with the last page left free for the photo. */
+export function slotCount(plates: number): number {
+  let n = Math.max(plates, 1);
+  while (n % PER_SPREAD || n - plates < PER_PAGE) n++;
+  return n;
+}
+
+/** The pages as HTML, a page per entry: the plates, padded to a whole spread; the photo, if any, filling the last page. */
+function pagesOf(entries: Plate[], art: Art, box: { w: number; h: number }, photo: string | null): string[] {
   const random = rng(BOOK_LOOK_SEED), turn = rng(PRESSED_SEED);
   const types = [...new Set(entries.map(e => e.type))];
   const isInterim = (type: number) => art.get(`plate-${type}`) === art.get(`flower-${type}`);   // the plate is not drawn yet
@@ -105,18 +115,34 @@ function pagesOf(entries: Plate[], art: Art, box: { w: number; h: number }): str
     const caption = `<span class="common">${FLOWER_NAMES[type] ?? ''}</span><span class="botanical">${BOTANICAL_NAMES[type] ?? ''}</span>`;
     // The treasured thing lies pressed in the corner.
     const gift = entry.pressed === null ? ''
-      : `<img alt="" class="pressed" src="${srcOf(art.get(`gift-${entry.pressed}`))}" style="transform:rotate(${((turn() - 0.5) * PRESSED_TILT).toFixed(0)}deg)">`;
+      : `<img alt="" class="pressed" src="${srcOf(art.get(`pressed-${entry.pressed}`))}" style="transform:rotate(${((turn() - 0.5) * PRESSED_TILT).toFixed(0)}deg)">`;
     return plate(`<img alt="" class="${className}" src="${src}" style="${look}">`, caption, escape(entry.reason), gift);
   };
   const slots: (Plate | null)[] = entries.slice();
-  while (slots.length % PER_SPREAD || !slots.length) slots.push(null);
+  while (slots.length < slotCount(entries.length)) slots.push(null);
   const pages: string[] = [];
-  for (let i = 0; i < slots.length; i += PER_PAGE) pages.push(slots.slice(i, i + PER_PAGE).map(pressed).join(''));
+  for (let i = 0; i < slots.length; i += PER_PAGE) {
+    const last = i + PER_PAGE >= slots.length, page = slots.slice(i, i + PER_PAGE);
+    pages.push(last && photo
+      ? `<div class="photo"><img alt="" src="${photo}"></div>`
+      : page.map(pressed).join(''));
+  }
   return pages;
 }
 
-/** Opens the book, turns every page to the last, and closes it into the dark. */
-export async function playBook(entries: Plate[], art: Art): Promise<void> {
+/** Waits `ms`, or until the book is pressed (or Space, Enter or the right arrow): a reader may turn the page sooner. */
+function readOrTurn(book: HTMLElement, ms: number): Promise<void> {
+  return new Promise(done => {
+    const keys = (e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') go(); };
+    const go = () => { book.removeEventListener('pointerup', go); removeEventListener('keydown', keys); done(); };
+    book.addEventListener('pointerup', go);
+    addEventListener('keydown', keys);
+    void sleep(ms).then(go);
+  });
+}
+
+/** Opens the book, turns every page to the last, and closes it into the dark. Pressing it turns a page sooner. */
+export async function playBook(entries: Plate[], art: Art, photo: string | null = null): Promise<void> {
   const book = document.getElementById('book');
   if (!book) return;
   book.innerHTML = '<div class="book"><div class="pg l"></div><div class="pg r"></div>' +
@@ -128,12 +154,12 @@ export async function playBook(entries: Plate[], art: Art): Promise<void> {
   // Measure a plate's picture window on the laid-out (still invisible) page, to size the pixel flowers.
   left.innerHTML = plate('', '<span class="common">&nbsp;</span><span class="botanical">&nbsp;</span>', '&nbsp;');
   const picture = left.querySelector<HTMLElement>('.plate-art')!.getBoundingClientRect();
-  const pages = pagesOf(entries, art, { w: picture.width, h: picture.height });
+  const pages = pagesOf(entries, art, { w: picture.width, h: picture.height }, photo);
 
   left.innerHTML = pages[0];
   right.innerHTML = pages[1];
   book.classList.add('on');
-  await sleep(BOOK_FIRST_SPREAD_MS);
+  await readOrTurn(book, BOOK_FIRST_SPREAD_MS);
   for (let p = 2; p < pages.length; p += 2) {
     front.innerHTML = right.innerHTML;
     back.innerHTML = pages[p];
@@ -148,7 +174,7 @@ export async function playBook(entries: Plate[], art: Art): Promise<void> {
     await sleep(BOOK_FLIP_MS + BOOK_FLIP_SETTLE_MS);
     left.innerHTML = pages[p];
     leaf.style.display = 'none';
-    await sleep(BOOK_READ_MS);
+    await readOrTurn(book, BOOK_READ_MS);
   }
   book.classList.remove('on');
 }

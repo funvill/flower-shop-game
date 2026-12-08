@@ -4,7 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Flower Shop</title>
-<link rel="icon" href="data:,">
+<meta name="description" content="A small, short game about a flower seller who comes to town.">
+<meta name="theme-color" content="#14121c">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Flower Shop">
+<meta property="og:description" content="A small, short game about a flower seller who comes to town.">
+<meta property="og:url" content="https://blog.abluestar.com/flower-shop-game/">
+<meta property="og:image" content="https://blog.abluestar.com/flower-shop-game/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   html, body { margin: 0; height: 100%; background: #14121c; overflow: hidden;
                touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
@@ -26,7 +34,7 @@
   #say-face[hidden] { display: none; }
   /* The words: a villager's name in small capitals above their line, in the same ink, no box. */
   #say-words { flex: 1; display: flex; flex-direction: column; }
-  #say-name { font-size: .72em; line-height: 1; font-variant: small-caps; letter-spacing: .08em; margin-bottom: .1em; }
+  #say-name { font-size: .8em; line-height: 1; font-variant: small-caps; letter-spacing: .08em; margin-bottom: .1em; }
   #say-name[hidden] { display: none; }
 
   /* The three fades' durations (--dusk-fade, --ask-fade, --book-fade) come from src/config.ts: ui/overlays.ts setFades(). */
@@ -49,10 +57,12 @@
 
   /* The faint "i" (about 4% of the stage's height: 1em is 1/60 of its width) and the about panel (ui/about.ts). */
   #about-i { position: absolute; top: .7em; right: .7em; z-index: 10; width: 1.6em; height: 1.6em; padding: 0;
-             display: grid; place-items: center; border: .08em solid #fff6e0; border-radius: 50%; background: #0003;
-             color: #fff6e0; font: italic bold .85em/1 Georgia, serif; opacity: .28;
+             display: grid; place-items: center; border: .08em solid #fff6e0; border-radius: 50%; background: #0006;
+             color: #fff6e0; font: italic bold .85em/1 Georgia, serif; opacity: .45; box-shadow: 0 0 .3em #0006;
              cursor: pointer; transition: opacity .3s; }   /* 1.6em of its .85em type is 1.35 stage em */
   #about-i:hover, #about-i:focus-visible { opacity: .8; }
+  /* A finger-sized place to press round the small "i" and the panel's ×, with nothing more to see. */
+  #about-i::before, .about-close::before { content: ''; position: absolute; inset: -.8em; }
   #about-i:focus { outline: none; }
   #about-i:focus-visible { outline: .1em solid #fff6e0; outline-offset: .15em; }
   #about { position: absolute; inset: 0; z-index: 11; display: none; place-items: center; background: #0009; }
@@ -84,7 +94,8 @@
   #book { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity var(--book-fade);
           pointer-events: none; perspective: 2400px; }
   #book.on { opacity: 1; }
-  .book { position: relative; width: 70%; aspect-ratio: 1.55; transform-style: preserve-3d; filter: drop-shadow(0 1em 2em #000a); }
+  #book.on .book { pointer-events: auto; cursor: pointer; }   /* pressing the open book turns the page sooner */
+  .book { position: relative; width: 70%; aspect-ratio: 1.55; container-type: inline-size; transform-style: preserve-3d; filter: drop-shadow(0 1em 2em #000a); }
   /* Cream paper, slightly foxed: a few faint brown spots and a darker edge, different on each side of the spread. */
   .pg { position: absolute; top: 0; width: 50%; height: 100%; box-sizing: border-box; background-color: #fde3bf;
         display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
@@ -107,36 +118,76 @@
   /* A plate (ui/book.ts): a thin double rule, even on every side, round the picture and its caption. An empty slot is bare paper. */
   .plate { position: relative; display: flex; flex-direction: column; min-height: 0; }
   .plate:not(:empty) { border: max(3px, .2em) double #8a7258; padding: .45em .4em .35em; }
-  .plate-art { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+  .plate-art { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
   .plate-art img { grid-area: 1 / 1; }
   .plate-art img.pixel { image-rendering: pixelated; }
-  .plate-art img.drawn { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: darken; }
+  /* Laid over the whole box, so a tall engraving is scaled to fit it, roots and all, rather than run out of its bottom. */
+  .plate-art img.drawn { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: darken; }
   /* The label, on a strip of white tape with torn ends, laid a little askew. */
-  .plate-tape { margin: .25em -.15em 0; padding: .22em .7em .3em; background: #fffdf7;
+  /* Every tape the same height, sized with the book (cqw: a hundredth of its width), so every plate's picture is the same size. */
+  .plate-tape { flex: none; box-sizing: border-box; height: 6.2cqw; display: flex; flex-direction: column; justify-content: center;
+                margin: .25em -.15em 0; padding: .2cqw .7em; background: #fffdf7;
                 clip-path: polygon(0 4%, 100% 0, 97% 22%, 100% 41%, 97% 63%, 99% 82%, 97% 100%, 1% 96%, 3% 76%, 0 58%, 3% 37%, 1% 19%); }
   .plate:nth-child(odd) .plate-tape { transform: rotate(-.8deg); }
   .plate:nth-child(even) .plate-tape { transform: rotate(.8deg); }
   .plate-caption { display: flex; flex-direction: column; align-items: center; gap: .1em;
                    text-align: center; line-height: 1.15; }
-  .plate-caption .common { font-variant: small-caps; letter-spacing: .08em; font-size: .62em; }
-  .plate-caption .botanical { font-style: italic; font-size: .56em; color: #6b5a44; }
+  .plate-caption .common { font-variant: small-caps; letter-spacing: .08em; font-size: 1.05cqw; white-space: nowrap; }
+  .plate-caption .botanical { font-style: italic; font-size: .95cqw; color: #6b5a44; white-space: nowrap; }
   /* The reason, in a small hand under the names; legible, not faded with them. */
-  .plate-reason { margin-top: .15em; text-align: center; line-height: 1.1; font-size: .62em; color: #5a4634; opacity: .85;
+  .plate-reason { margin-top: .15em; text-align: center; line-height: 1.1; font-size: 1.1cqw; color: #5a4634; opacity: .85;
                   font-family: 'Segoe Script', 'Bradley Hand', 'Snell Roundhand', 'Brush Script MT', cursive; }
-  /* A treasured thing pressed flat in the plate's top corner. */
-  .plate .pressed { position: absolute; top: .3em; right: .3em; width: 26%; height: auto; pointer-events: none; }
+  /* A treasured thing pressed flat low in the plate's corner, tucked a little over the tape's top edge, beside the flower rather than on it. */
+  /* The photo of the town as it was, filling the last page: a print with a white border, a little askew. */
+  .photo { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; place-items: center; min-height: 0; }
+  .photo img { max-width: 100%; max-height: 100%; box-sizing: border-box; border: .45em solid #fffdf7; border-bottom-width: 1.2em;
+               transform: rotate(-1.5deg); box-shadow: 0 .2em .6em #4a3a2655; }
+  .plate .pressed { position: absolute; bottom: 24%; right: .2em; width: 24%; height: auto; pointer-events: none; mix-blend-mode: multiply; opacity: .9; }
   /* The one line in the dark before the book opens. */
   .end-line { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; pointer-events: none;
               font-size: 1.5em; letter-spacing: .04em; color: #fff6e0; opacity: 0; transition: opacity var(--end-line-fade); }
   .end-line.on { opacity: 1; }
+
+  /* While the pictures load (main.ts takes it away): a page of the book with the poppy's plate on it, as the book lays
+     a plate out (the paper, the double rule, the name on its tape), swaying a little in the dusk, and "Loading..." under
+     it; no meter. It only shows after a moment, so a quick load never flashes it. Sized in cqw: hundredths of the card. */
+  #loading { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: #17152a;
+             transition: opacity .6s; }
+  #loading .loading-card { display: flex; flex-direction: column; align-items: center; width: 17%; container-type: inline-size;
+                           opacity: 0; animation: loading-in .8s .5s forwards; }
+  #loading .loading-page { box-sizing: border-box; width: 100%; aspect-ratio: .775; display: grid; padding: 9cqw 9cqw 10cqw;
+                           background-color: #fde3bf; border-radius: 0 2cqw 2cqw 0;
+                           background-image: radial-gradient(circle at 80% 85%, #b0885020 0 3cqw, transparent 5cqw),
+                             radial-gradient(circle at 22% 38%, #b0885016 0 4cqw, transparent 7cqw),
+                             radial-gradient(circle at 64% 7%, #b088501a 0 1.5cqw, transparent 3cqw);
+                           box-shadow: inset 7cqw 0 8cqw -5cqw #6b5a3855, inset 0 0 12cqw #a0784022, 0 3cqw 10cqw #000a;
+                           transform-origin: 50% 100%; animation: loading-sway 3.2s ease-in-out infinite alternate;
+                           font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; color: #5a4634; }
+  #loading .plate { border-width: max(3px, 1.4cqw); padding: 3cqw 2.5cqw 2.5cqw; }
+  #loading .plate-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: darken; }
+  #loading .plate-tape { height: auto; padding: 1.6cqw 4cqw; margin-top: 2cqw; transform: rotate(-.8deg); }
+  #loading .plate-caption .common { font-size: 6.4cqw; }
+  #loading .plate-caption .botanical { font-size: 5.6cqw; }
+  #loading p { margin: 1em 0 0; font-family: Georgia, serif; font-size: 1em; letter-spacing: .08em; color: #d8cbb4; white-space: nowrap; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  @keyframes loading-in { to { opacity: 1; } }
+  @keyframes loading-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+  @media (prefers-reduced-motion: reduce) { #loading .loading-page { animation: none; } }
 </style>
 </head>
 <body>
 <div id="stage">
-  <canvas id="cv" width="1376" height="768"></canvas>
+  <canvas id="cv" width="1376" height="768" role="img" aria-label="The Flower Shop"></canvas>
   <div id="say"><canvas id="say-face" width="96" height="96" hidden></canvas><div id="say-words"><span id="say-name" hidden></span><span id="say-text"></span></div></div>
   <div id="dusk"></div>
   <div id="book"></div>
+  <div id="loading" role="status">
+    <div class="loading-card">
+      <div class="loading-page"><div class="plate"><div class="plate-art"><img src="art/plate-1.png" alt=""></div>
+        <div class="plate-tape"><div class="plate-caption"><span class="common">red poppy</span><span class="botanical">Papaver rhoeas</span></div></div></div></div>
+      <p>Loading...</p>
+    </div>
+  </div>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>

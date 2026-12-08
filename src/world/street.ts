@@ -4,11 +4,12 @@
  * were authored against the first background `stall.jpg`; `street` is cut to line up with it (scripts/cut-sprites.mjs).
  */
 import type { DecayKind } from './meadow';
+import type { RoofKind } from '../art/manifest';
 
 /** The cart sprite's base centre: the left third, over the painted stall. */
 export const CART = { x: 252, y: 545 };
-/** Her feet, behind the right end of the cart's counter, clear of every flower on the shelf. */
-export const SELLER = { x: 430, y: 470 };
+/** Her feet: in front of her cart, by the ends of its shafts, between it and the head of the queue. */
+export const SELLER = { x: 515, y: 585 };   // her feet on the queue's line (QUEUE_Y)
 /**
  * The six flower places on the counter, left to right: where each unsold flower's feet stand.
  * Packed close on the left of the counter so that, even drawn 110 wide, none reaches her
@@ -25,7 +26,8 @@ export function slot(i: number): number {
   return 640 + i * 132;
 }
 
-export interface StreetSpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; stage: 1 | 2 | 3; }
+/** `roof`: as DecaySpot's. */
+export interface StreetSpot { id: number; kind: DecayKind; x: number; y: number; w: number; h: number; stage: 1 | 2 | 3; roof?: RoofKind; }
 
 type Spec = [kind: DecayKind, x: number, y: number, w: number, h: number, stage: 1 | 2 | 3];
 
@@ -52,16 +54,18 @@ const SPECS: Spec[] = [
   ['grass', 1180, 318, 70, 50, 3],
 ];
 
+/** What each cottage's roof is made of, by its roof spot's x: red tile on the left, slate on the right. */
+const ROOF_OF: Record<number, RoofKind> = { 852: 'street-red', 1108: 'street-slate' };
 /** Shown when `streetStage(day) >= stage`. */
-export const STREET_SPOTS: StreetSpot[] = SPECS.map(([kind, x, y, w, h, stage], id) => ({ id, kind, x, y, w, h, stage }));
+export const STREET_SPOTS: StreetSpot[] = SPECS.map(([kind, x, y, w, h, stage], id) => ({ id, kind, x, y, w, h, stage, ...(kind === 'roof' ? { roof: ROOF_OF[x] } : {}) }));
 
 /**
- * Where each gift she is given comes to rest, in the order they are given in a town: one heap on the road beside
- * the cart, between its wheel and the head of the queue. The first six lie along the ground and each row after is
+ * Where each gift she is given comes to rest, in the order they are given in a town: one heap on the road in front
+ * of the cart, against its wheels, beside where she stands, all of it on the road above the grass. The first six lie along the ground and each row after is
  * shorter and rests on the one below, so the heap grows upwards. A town gives sixteen. A gift is drawn about 44 px
- * across, centred on its place; the heap stays below her feet and clear of the shelf.
+ * across (its GIFT_SIZE times that), centred on its place; the heap stays clear of her and of the shelf.
  */
-const PILE = { x: 488, y: 572, dx: 32, dy: 24, rows: [6, 5, 3, 2] };
+const PILE = { x: 236, y: 544, dx: 30, dy: 20, rows: [7, 6, 3] };   // low and wide, so it stays below the wheel's hub
 export const GIFT_SPOTS: { x: number; y: number }[] = PILE.rows.flatMap((n, r) =>
   Array.from({ length: n }, (_, i) => ({ x: PILE.x + (i - (n - 1) / 2) * PILE.dx, y: PILE.y - r * PILE.dy })));
 

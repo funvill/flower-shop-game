@@ -1,4 +1,4 @@
-import { plates } from '../src/ui/book';
+import { plates, slotCount } from '../src/ui/book';
 import { playedUntil } from '../src/state/dev';
 import { placeFlowers } from '../src/world/placement';
 import { townMap } from '../src/world/towns';
@@ -50,4 +50,12 @@ test("Lucy's own flower is picked on the last day, is sold to Lucy, and its plat
 test('unpicked flowers have no plate', () => {
   const morning = playedUntil(placeFlowers(FLOWER_SEED, townMap(0)), 3, 0);
   expect(plates(morning.flowers)).toHaveLength(2 * PER_DAY);
+});
+
+test('the last page is always free for the photo', () => {
+  expect(slotCount(30)).toBe(40);   // a whole town: the last two plates, a page of bare paper, then the photo
+  expect(slotCount(28)).toBe(32);
+  expect(slotCount(29)).toBe(40);
+  expect(slotCount(0)).toBe(8);
+  for (let n = 0; n <= 40; n++) { expect(slotCount(n) % 8).toBe(0); expect(slotCount(n) - n).toBeGreaterThanOrEqual(4); }
 });

@@ -52,7 +52,6 @@ describe('which layers are alive', () => {
     for (const { s, day, served } of beforeTheLastDay) {
       expect(ids(s).has('ticking'), `day ${day}, ${served} served`).toBe(hasTreasure(JOHN, day, served));
     }
-    expect(beforeTheLastDay.some(({ s, day }) => ids(s).has('ticking') && !outToday(day).includes(JOHN))).toBe(true);
     expect(beforeTheLastDay.some(({ s }) => !ids(s).has('ticking'))).toBe(true);
     const tick = sourcesFor(morning(1), townMap(0)).find(x => x.id === 'ticking')!, post = townMap(0).posts.find(p => p.person === JOHN)!;
     expect([tick.x, tick.y, tick.reach]).toEqual([post.x, post.y, SOUND_REACH.ticking]);

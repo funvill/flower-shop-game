@@ -20,7 +20,7 @@ export function bindInput(canvas: HTMLCanvasElement, current: () => Scene): { he
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;           // leave browser shortcuts alone
     const k = e.key.toLowerCase();
-    if (BUTTON_KEYS.has(k) && e.target instanceof HTMLButtonElement) return;   // a focused button takes its own Space and Enter; E still picks
+    if (BUTTON_KEYS.has(k) && (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)) return;   // a focused button or link takes its own Space and Enter; E still picks
     if (MOVE.has(k) || ACT.has(k)) e.preventDefault();       // no page scrolling
     if (e.repeat) return;
     if (ACT.has(k)) current().act();

@@ -9,6 +9,7 @@
  */
 import { W, STREET_CAT_SCALE } from '../config';
 import { rng } from '../rng';
+import { CAT_NAMES } from '../content/names';
 import { assetDef, BUTTERFLY_COLOURS } from '../art/manifest';
 import type { Art } from '../art/loader';
 
@@ -16,6 +17,8 @@ export interface Wildlife {
   update(dt: number): void; draw(ctx: CanvasRenderingContext2D, art: Art): void;
   /** Whether a press at (x, y) lands on one of them (the cats only). */
   hit?(x: number, y: number): boolean;
+  /** The name of the one at (x, y), shown beside the pointer (the cats only). */
+  name?(x: number, y: number): string | null;
 }
 
 /** Where butterflies may wander, in game pixels. Kept below the dialogue box. */
@@ -245,6 +248,7 @@ function createStrollingCat(): Wildlife {
       drawCat(ctx, art, state.kind === 'sit' ? 'cat-sit' : `cat-walk-${Math.floor(walkT * CAT_FPS) % 2}`, x, -1);
     },
     hit(px, py) { return state.kind !== 'away' && onCat(x, px, py); },
+    name(px, py) { return state.kind !== 'away' && onCat(x, px, py) ? CAT_NAMES.cat : null; },
   };
 }
 
@@ -313,5 +317,6 @@ function createPlayingCats(): Wildlife {
       });
     },
     hit(px, py) { return cats.some(cat => onCat(cat.x, px, py)); },
+    name(px, py) { const i = cats.findIndex(cat => onCat(cat.x, px, py)); return i < 0 ? null : CAT_NAMES[i ? 'cat-b' : 'cat']; },
   };
 }

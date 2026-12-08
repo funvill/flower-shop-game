@@ -14,12 +14,12 @@ export const FLOWER_NAMES: string[] = [
 
 /** The botanical name of each type, written in italics beneath its common name on the book's plates. */
 export const BOTANICAL_NAMES: string[] = [
-  'Bellis perennis', 'Papaver rhoeas', 'Centaurea cyanus', 'Ranunculus acris', 'Tulipa gesneriana', 'Iris germanica',
+  'Leucanthemum vulgare', 'Papaver rhoeas', 'Centaurea cyanus', 'Ranunculus acris', 'Tulipa gesneriana', 'Iris germanica',
   'Helianthus annuus',
   'Rosa gallica', 'Lavandula angustifolia', 'Narcissus pseudonarcissus', 'Lilium candidum', 'Hydrangea macrophylla', 'Tagetes erecta',
   'Cosmos bipinnatus', 'Myosotis sylvatica', 'Trifolium pratense', 'Achillea millefolium', 'Lupinus polyphyllus', 'Cichorium intybus',
   'Paeonia lactiflora', 'Antirrhinum majus', 'Digitalis purpurea', 'Alcea rosea', 'Delphinium elatum', 'Lathyrus odoratus',
-  'Galanthus nivalis', 'Crocus tommasinianus', 'Hyacinthus orientalis', 'Muscari armeniacum', 'Primula vulgaris', 'Convallaria majalis',
+  'Galanthus nivalis', 'Crocus vernus', 'Hyacinthus orientalis', 'Muscari armeniacum', 'Primula vulgaris', 'Convallaria majalis',
   'Zinnia elegans', 'Dahlia pinnata', 'Echinacea purpurea', 'Rudbeckia hirta', 'Aster amellus', 'Chrysanthemum morifolium',
 ];
 
@@ -45,3 +45,9 @@ export function hoverFlowerName(type: number, day: number): string {
   const name = FLOWER_NAMES[type] ?? '';
   return type === LUCY_TYPE && day > SUNNY_TOLD_DAY ? `${name} "Sunny"` : name;
 }
+
+/** The two cats' names, by coat (their sprite ids): shown beside the pointer while it rests on one. */
+export const CAT_NAMES: Record<'cat' | 'cat-b', string> = { cat: 'Marmalade', 'cat-b': 'Pepper' };
+
+/** The names shown beside the pointer while it rests on the frog, Sara's grave stone, Peter's hives or Sara's apple tree. */
+export const THING_NAMES = { frog: 'Frog', grave: "Sara's grave", hives: "Peter's hives", appleTree: "Sara's apple tree" };

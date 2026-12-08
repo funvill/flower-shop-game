@@ -1,7 +1,8 @@
 /**
  * Loads the art named in `available.json` (written by `npm run cut`) and gives
  * every manifest id an image: its own file, else its interim, else a labelled
- * placeholder built here. Each image also gets a faded (grey) copy. An asset
+ * placeholder built here. Each image also has a faded (grey) copy, made the
+ * first time it is asked for, so the start is not held up making every one. An asset
  * marked `mirrorOf` is that asset flipped left to right, its faded copy too.
  * Browser only; the choice of image is `resolve` in manifest.ts.
  */
@@ -14,7 +15,16 @@ export interface Art {
   mirrored(id: string): CanvasImageSource;
   /** `get(id)` washed with `colour` (a tint made with `source-in` laid over the sprite), made once per colour. */
   tinted(id: string, colour: string): CanvasImageSource;
+  /** Settles once every picture is in, the ones the first morning does without included (see FIRST). */
+  complete: Promise<void>;
 }
+
+/**
+ * The pictures the first morning shows (the meadow, its people standing and walking, its flowers, the cart and her,
+ * the trees, the creatures and the treasured things they hold): fetched first, so the game can start on them, a quarter of the bytes of the whole.
+ * The rest (the street, the worn, the gifts, the decay, the book) follow while the welcome is read.
+ */
+const FIRST = /^(meadow|villager-\d+$|villager-walk-|villager-fiddle-|villager-knit-|flower-\d+$|cart-|seller-|butterfly-|cat-|tree-|prop-|frog|hole-|gift-(kite|paintbox|fiddle|honey|book|watch|booties|ribbon)$)/;
 
 type Img = HTMLImageElement | HTMLCanvasElement;
 
@@ -28,7 +38,9 @@ export function imageSize(img: CanvasImageSource): { w: number; h: number } {
 /** How far a worn villager's interim (the ordinary sprite) is drawn towards its faded copy. */
 const WORN_INTERIM_FADE = 0.35;
 
-const fileOf = (def: AssetDef) => `art/${def.id}.${def.kind === 'background' ? 'jpg' : 'png'}`;
+/** The version on every file's address, so after an update a browser never mixes in a picture it kept from before. */
+export const FRESH = `?v=${__APP_VERSION__}`;
+const fileOf = (def: AssetDef) => `art/${def.id}.${def.kind === 'background' ? 'jpg' : 'png'}${FRESH}`;
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -45,7 +57,7 @@ const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is
 function availableList(): Promise<Available> {
   available ??= (async () => {
     try {
-      const res = await fetch('available.json', { cache: 'no-cache' });
+      const res = await fetch(`available.json${FRESH}`, { cache: 'no-cache' });
       if (!res.ok) return { art: [], audio: [] };
       const list = (await res.json()) as { art?: unknown; audio?: unknown };
       return { art: strings(list.art), audio: strings(list.audio) };
@@ -163,7 +175,7 @@ function tintedCopy(src: Img, colour: string): HTMLCanvasElement {
 }
 
 /** `src` drawn `amount` of the way towards its faded copy. */
-function towardsFaded(src: Img, faded: HTMLCanvasElement, amount: number): HTMLCanvasElement {
+function towardsFaded(src: Img, faded: Img, amount: number): HTMLCanvasElement {
   const [c, g] = canvas(src.width, src.height);
   g.drawImage(src, 0, 0);
   g.globalAlpha = amount;
@@ -171,19 +183,25 @@ function towardsFaded(src: Img, faded: HTMLCanvasElement, amount: number): HTMLC
   return c;
 }
 
+/**
+ * The art, once the pictures the first morning needs are in (FIRST); the rest go on loading, and as soon as they are
+ * all in, every id is looked up again among them and `complete` settles. Until then an id from the rest draws as its
+ * interim or its placeholder (nothing, in the released game).
+ */
 export async function loadArt(): Promise<Art> {
   const listed = await availableIds();
   const files = new Map<string, HTMLImageElement>();
-  await Promise.all(ASSETS.filter(a => listed.has(a.id)).map(async a => {
+  const fetchAll = (defs: AssetDef[]) => Promise.all(defs.filter(a => listed.has(a.id)).map(async a => {
     const img = await loadImage(fileOf(a));
     if (img) files.set(a.id, img);               // a listed file that fails to load counts as not made
   }));
-  const loaded = new Set(files.keys());
+  await fetchAll(ASSETS.filter(a => FIRST.test(a.id)));
 
-  const fadedOf = new Map<Img, HTMLCanvasElement>();
-  const fade = (img: Img) => {
+  // A faded copy that cannot be made (a phone out of canvas memory) is the colour picture: the game draws on in colour.
+  const fadedOf = new Map<Img, Img>();
+  const fade = (img: Img): Img => {
     let f = fadedOf.get(img);
-    if (!f) { f = fadedCopy(img); fadedOf.set(img, f); }
+    if (!f) { try { f = fadedCopy(img); } catch { f = img; } fadedOf.set(img, f); }
     return f;
   };
 
@@ -194,29 +212,40 @@ export async function loadArt(): Promise<Art> {
     return f;
   };
 
-  const images = new Map<string, { img: Img; faded: HTMLCanvasElement; placeholder: boolean }>();
+  /** An image, and its faded copy made on first use (`lazy`). */
+  const lazy = (make: () => Img) => { let f: Img | null = null; return () => (f ??= make()); };
+  type Entry = { img: Img; faded: () => Img; placeholder: boolean };
+  /** Every id's picture from the files in so far. */
+  const build = (): Map<string, Entry> => {
+  const loaded = new Set(files.keys());
+  const images = new Map<string, Entry>();
   const mirrors: AssetDef[] = [];
   for (const def of ASSETS) {
     if (def.mirrorOf && !loaded.has(def.id)) { mirrors.push(def); continue; }   // made below, once its source exists
     const daisy = def.sunflowerOf && !loaded.has(def.id) ? images.get(def.sunflowerOf) : undefined;
-    if (daisy && !daisy.placeholder) { const img = sunflowerCopy(daisy.img); images.set(def.id, { img, faded: fade(img), placeholder: false }); continue; }
+    if (daisy && !daisy.placeholder) { const img = sunflowerCopy(daisy.img); images.set(def.id, { img, faded: lazy(() => fade(img)), placeholder: false }); continue; }
     const made = def.interim && !loaded.has(def.id) ? images.get(def.interim) : undefined;   // an interim made at load (the sunflower), not a file
     if (made && !made.placeholder && !loaded.has(def.interim!) && assetDef(def.interim!).sunflowerOf) { images.set(def.id, made); continue; }
     const { use, placeholder: isPh } = resolve(def.id, loaded);
     let img: Img = isPh ? placeholder(def) : files.get(use)!;
     if (!isPh && use !== def.id && def.id.startsWith('villager-worn-')) img = towardsFaded(img, fade(img), WORN_INTERIM_FADE);
-    images.set(def.id, { img, faded: fade(img), placeholder: isPh });
+    const own = img;
+    images.set(def.id, { img, faded: lazy(() => fade(own)), placeholder: isPh });
   }
   for (const def of mirrors) {
     const src = images.get(def.mirrorOf!)!;
-    if (src.placeholder) { const img = placeholder(def); images.set(def.id, { img, faded: fade(img), placeholder: true }); }   // no backwards label
-    else images.set(def.id, { img: flip(src.img), faded: flip(src.faded), placeholder: false });
+    if (src.placeholder) { const img = placeholder(def); images.set(def.id, { img, faded: lazy(() => fade(img)), placeholder: true }); }   // no backwards label
+    else images.set(def.id, { img: flip(src.img), faded: lazy(() => flip(src.faded())), placeholder: false });
   }
+  return images;
+  };
+  let images = build();
+  const tints = new Map<string, HTMLCanvasElement>();
+  const complete = fetchAll(ASSETS.filter(a => !FIRST.test(a.id))).then(() => { images = build(); tints.clear(); });
 
   // In development, every picture asked for is noted (`__artUsed`), so the dev capture can list the pictures never drawn.
   const used = import.meta.env.DEV ? ((globalThis as { __artUsed?: Set<string> }).__artUsed = new Set<string>()) : null;
   const entry = (id: string, draw = true) => { assetDef(id); if (draw) used?.add(id); return images.get(id)!; };   // throws on an unknown id
-  const tints = new Map<string, HTMLCanvasElement>();
   const tint = (id: string, colour: string) => {
     const key = `${id}|${colour}`;
     let t = tints.get(key);
@@ -225,9 +254,10 @@ export async function loadArt(): Promise<Art> {
   };
   return {
     get: id => entry(id).img,
-    faded: id => entry(id).faded,
+    faded: id => entry(id).faded(),
     isPlaceholder: id => entry(id, false).placeholder,
     mirrored: id => flip(entry(id).img),
     tinted: tint,
+    complete,
   };
 }

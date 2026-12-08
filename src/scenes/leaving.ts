@@ -5,17 +5,19 @@
  * road it came in by, her walking beside it, and is gone.
  *
  * The grey keeps nobody indoors here: this is the one time all eight are out
- * in a grey town. No words, and nothing to do.
+ * in a grey town. As she goes they call out their goodbyes, one after another,
+ * in speech bubbles (FAREWELLS). Nothing to do.
  */
-import { PEOPLE_FADE, LEAVE_WAIT, LEAVE_TRAVEL, LEAVE_AFTER, WAVE_FPS, CART_BUMP_EVERY, CART_BUMP_PX, CART_ROCK, DUST_EVERY, DUST_SECONDS, DUST_GROW } from '../config';
+import { FAREWELL_FROM, FAREWELL_EVERY, FAREWELL_SECONDS, PEOPLE_FADE, LEAVE_WAIT, LEAVE_TRAVEL, LEAVE_AFTER, WAVE_FPS, WAVE_BOB_PX, WAVE_SWAY_PX, WAVE_SWAY_SECONDS, CART_BUMP_EVERY, CART_BUMP_PX, CART_ROCK, DUST_EVERY, DUST_SECONDS, DUST_GROW } from '../config';
 import { colourLevel, isWorn } from '../state/rules';
-import type { PersonId } from '../story/script';
+import { FAREWELLS, type PersonId } from '../story/script';
+import { drawBubble } from '../ui/bubble';
 import { townMap } from '../world/towns';
 import { wavingPlaces, cartRolling, pusherAt } from '../world/farewell';
 import type { Patch } from '../render/fade';
 import type { Scene } from '../render/loop';
 import {
-  along, arrivalRoute, createGround, drawCart, drawPerson, drawSeller, facing, ownedProps, townLife, patchesOf, type Dir, type Item, type Point,
+  along, arrivalRoute, createGround, drawCart, drawPerson, drawSeller, facing, ownedProps, townLife, patchesOf, personSize, type Dir, type Item, type Point,
 } from '../render/meadow';
 import type { Game } from './meadow';
 import { tickLayers } from '../audio/layers';
@@ -78,10 +80,15 @@ export function createLeaving(game: Game): Scene & {
     if (m.t >= LEAVE_WAIT + LEAVE_TRAVEL + LEAVE_AFTER) { const done = m.done; mode = { kind: 'still' }; done(); }
   };
 
-  /** Which waving picture someone shows now (only the hand differs between them). Each keeps their own time. */
+  /**
+   * Which waving picture someone shows now (only the hand differs between them), and how their body moves with it:
+   * a small lift with each swing of the hand and a slow sway. Each keeps their own time.
+   */
   const wave = (w: Waver) => {
-    const at = clock + w.person * 0.37, frame = WAVE_LOOP[Math.floor(at * WAVE_FPS) % WAVE_LOOP.length], set = isWorn(w.person, game.state.day) ? 'worn-' : '';
-    return { bob: 0, pose: `villager-${set}wave-${w.person}-${frame}`, stand: `villager-${set}wave-${w.person}-0` };
+    const at = clock + w.person * 0.37, frame = WAVE_LOOP[Math.floor(at * WAVE_FPS) % WAVE_LOOP.length], set = isWorn(w.person, game.state.day, true) ? 'worn-' : '';
+    const bob = Math.round(Math.abs(Math.sin(at * WAVE_FPS * Math.PI / 2)) * WAVE_BOB_PX);
+    const sway = Math.round(Math.sin(at * 2 * Math.PI / WAVE_SWAY_SECONDS + w.person) * WAVE_SWAY_PX);
+    return { bob, sway, pose: `villager-${set}wave-${w.person}-${frame}`, stand: `villager-${set}wave-${w.person}-0` };
   };
 
   /** The cart as it rolls: a small jolt every little way and a slight rock, both from the road gone by, so they slow and quicken with it. */
@@ -91,6 +98,15 @@ export function createLeaving(game: Game): Scene & {
     ctx.translate(cart.x, cart.y - jolt); ctx.rotate(rock); ctx.translate(-cart.x, -cart.y);
     drawCart(ctx, game.art, cart, gifts);
     ctx.restore();
+  };
+  /** Each one's goodbye over their head in turn (FAREWELLS), fading in and out, `t` seconds into the shot. */
+  const drawFarewells = (ctx: CanvasRenderingContext2D, t: number) => {
+    FAREWELLS.forEach((f, i) => {
+      const age = t - FAREWELL_FROM - i * FAREWELL_EVERY, w = wavers.find(v => v.person === f.person);
+      if (!w || age < 0 || age > FAREWELL_SECONDS) return;
+      const alpha = Math.min(1, age / 0.3, (FAREWELL_SECONDS - age) / 0.4);
+      drawBubble(ctx, f.line, w.x + wave(w).sway, w.y - personSize(f.person).h + 4, alpha);
+    });
   };
   const drawDust = (ctx: CanvasRenderingContext2D) => {
     for (const d of dust) {
@@ -123,11 +139,12 @@ export function createLeaving(game: Game): Scene & {
       items.push({ y: cart.y, draw: () => drawRolling(ctx, gifts) });
       items.push({ y: her.y, draw: () => drawSeller(ctx, game.art, ground.canvas, m, her, dir, moving, walking) });
       for (const w of wavers) {
-        const { bob, pose, stand } = wave(w);
-        const figure = { person: w.person, x: w.x, y: w.y, flip: false, alpha: 1 };   // facing us, as the waving pictures do
-        items.push({ y: w.y, draw: () => drawPerson(ctx, game.art, ground.canvas, m, figure, { worn: isWorn(w.person, s.day), amount: amount * PEOPLE_FADE, bob, pose, poseStand: stand }) });
+        const { bob, sway, pose, stand } = wave(w);
+        const figure = { person: w.person, x: w.x + sway, y: w.y, flip: false, alpha: 1 };   // facing us, as the waving pictures do
+        items.push({ y: w.y, draw: () => drawPerson(ctx, game.art, ground.canvas, m, figure, { worn: isWorn(w.person, s.day, true), amount: amount * PEOPLE_FADE, bob, pose, poseStand: stand }) });
       }
       items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
+      if (mode.kind === 'leave') drawFarewells(ctx, mode.t);
     },
 
     act() {},

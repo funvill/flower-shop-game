@@ -6,7 +6,7 @@
  * run it with its built-in type stripping.
  */
 import { DAYS, PER_DAY } from '../config';
-import { CAST, DOC, GIFTS, SCRIPT, type Bubble, type PersonId, type Turn } from './script';
+import { CAST, DOC, FAREWELLS, GIFTS, SCRIPT, type Bubble, type PersonId, type Turn } from './script';
 
 export const SCRIPT_START = '<!-- script:start (generated from src/story/script.ts by npm run script; do not edit by hand) -->';
 export const SCRIPT_END = '<!-- script:end -->';
@@ -109,9 +109,15 @@ function bookSection(): string[] {
   return ['## The book', '', DOC.book, '', ...order.map((p) => `- "${CAST[p].reason}"`)];
 }
 
+/** What the eight call out as she leaves the town, in the order they say it. */
+function farewellSection(): string[] {
+  return ['## Leaving the town', '', 'As she pulls her cart out of the grey town the eight wave from beside the road and call out, one after another (speech bubbles):', '',
+    ...FAREWELLS.map(f => `- **${CAST[f.person].name}:** "${f.line}"`)];
+}
+
 /** The generated part of docs/01.script.md: exactly the text between the two markers. */
 export function renderScript(): string {
-  const parts = [queueSection(), ...SCRIPT.map((_, i) => daySection(i)), bookSection()];
+  const parts = [queueSection(), ...SCRIPT.map((_, i) => daySection(i)), bookSection(), farewellSection()];
   return `\n\n${parts.map((p) => p.join('\n')).join('\n\n')}\n\n`;
 }
 

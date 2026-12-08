@@ -144,6 +144,26 @@ describe('talk on day one', () => {
   });
 });
 
+test('one whose partner has gone indoors still says their own line, alone', () => {
+  for (const [a, b] of pairsOn(3)) {
+    for (const [stays, goes] of [[a, b], [b, a]]) {
+      const own = bubblesFor(3).filter(x => x.person === stays && !x.near);
+      if (!own.length) continue;
+      const m = townMap(0), post = m.posts.find(q => q.person === goes)!;
+      const cores = [{ x: post.x, y: post.y, r: GREY_AVOID_RADIUS }];
+      if (standFor(post, cores, m)) continue;                      // they could stand elsewhere: not this case
+      const people = createPeople(3, 0, m, 3), said = new Set<string>();
+      people.update(0.1, [], FAR);
+      for (let i = 0; i < 1200; i++) {
+        people.update(0.1, i < 5 ? [] : cores, FAR);
+        for (const v of people.list()) if (v.person === stays && v.bubble) said.add(v.bubble);
+      }
+      expect(people.list().some(v => v.person === goes), `${goes} went in`).toBe(false);
+      for (const x of own) expect(said.has(x.line), x.line).toBe(true);
+    }
+  }
+});
+
 test('someone in two conversations is only ever in one at a time, and every line still gets said', () => {
   const days = [1, 2, 3, 4].filter(d => bubblesFor(d).some(b => b.to !== null && bubblesFor(d).some(c => c !== b && c.to !== null && [c.person, c.to].includes(b.person) && !(c.person === b.to || c.to === b.to))));
   expect(days.length).toBeGreaterThan(0);                  // the script has such a day

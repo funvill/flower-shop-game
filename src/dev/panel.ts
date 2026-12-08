@@ -1,13 +1,12 @@
 /**
  * DEVELOPMENT ONLY (imported from main.ts behind import.meta.env.DEV, so none of it is in the build).
  *
- * The dev panel: press ` (backquote) or the small "dev" tab at the bottom left. It jumps to any town, day and scene
+ * The dev panel: press ` (backquote) or the small "dev" tab at the bottom left. It jumps to any day and scene of the first town
  * (each link reloads the page with the dev URL parameters in readme.md), resets the game, sets the speed, turns the
  * debug overlay on and off, and opens the gallery of every picture and animation and the capture of every scene for
  * review (`review/shots/`).
  */
 import { DAYS, QUEUE } from '../config';
-import { TOWNS } from '../world/towns';
 import type { GameState } from '../state/game';
 
 /** The parameters that stay in the address from page to page: the speed and the debug overlay. */
@@ -52,7 +51,8 @@ export function mountDevPanel(current: () => GameState): void {
 
   const render = () => {
     const s = current();
-    const rows = Array.from({ length: TOWNS }, (_, town) => {
+    // Only the first town: the others are the same days in another layout (reach them with ?town=N, readme.md).
+    const rows = [0].map(town => {
       const days = Array.from({ length: DAYS }, (_, i) => {
         const day = i + 1;
         return `<td>${a(`d${day}`, devUrl({ reset: true, town, day }))}${a('pm', devUrl({ reset: true, town, day, phase: 'afternoon', served: 0 }))}${a('pm6', devUrl({ reset: true, town, day, phase: 'afternoon', served: 6 }))}</td>`;

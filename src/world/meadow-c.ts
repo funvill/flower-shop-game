@@ -2,6 +2,7 @@
 // The yellow cottage is on the left, the red on the right, the pond on the right, and the path runs straight down.
 import { W, H } from '../config';
 import type { TownMap } from './towns';
+import type { RoofKind } from '../art/manifest';
 import type { DecayKind, DecaySpot, Occluder, OwnedSpot, Post, Rect, Tree } from './meadow';
 
 const WALK_BOUNDS: Rect = [30, 160, 1346, 756];
@@ -13,10 +14,10 @@ const CART_SOLID: Rect = [795, 420, 925, 456];
 const START = { x: 970, y: 456 };
 
 /** Peter's bee hive (base centre), left of where he stands, in the open grass on the left. */
-const HIVE = { x: 54, y: 336 };
-const HIVE_SOLID: Rect = [36, 320, 72, 336];
+const HIVE = { x: 54, y: 372 };
+const HIVE_SOLID: Rect = [36, 356, 72, 372];
 /** His other two hives, in a row with the first: he stands among them. */
-const MORE_HIVES = [{ x: 164, y: 334 }, { x: 220, y: 334 }];
+const MORE_HIVES = [{ x: 164, y: 370 }, { x: 220, y: 370 }];
 const MORE_HIVE_SOLIDS: Rect[] = MORE_HIVES.map(h => [h.x - 18, h.y - 16, h.x + 18, h.y]);
 
 /** Rose's easel and Mary's bench (base centres), each just behind where she stands; the easel 46 by 65, the bench 70 by 48. */
@@ -97,7 +98,7 @@ const SPECS: Spec[] = [
   ['roof', 1030, 92, 90, 60, 1030, 232],    // red, side wing
   // the washing line, pond
   ['fence', 430, 420, 170, 50],
-  ['pond', 1172, 468, 240, 170],
+  ['pond', 1172, 468, 272, 192],
   // path
   ['path', 420, 272, 80, 50],
   ['path', 900, 272, 80, 50],
@@ -126,7 +127,9 @@ const SPECS: Spec[] = [
   ['grass', 1090, 735, 70, 50],
 ];
 
-const DECAY_SPOTS: DecaySpot[] = SPECS.map(([kind, x, y, w, h, ax = x, ay = y], id) => ({ id, kind, x, y, w, h, ax, ay }));
+/** What each cottage's roof is made of, by its roof spot's x. */
+const ROOF_OF: Record<number, RoofKind> = { 256: 'gold', 660: 'slate', 1030: 'red' };
+const DECAY_SPOTS: DecaySpot[] = SPECS.map(([kind, x, y, w, h, ax = x, ay = y], id) => ({ id, kind, x, y, w, h, ax, ay, ...(kind === 'roof' ? { roof: ROOF_OF[x] } : {}) }));
 
 /** From off the bottom edge, straight up the path, then right onto the grass to the cart. */
 const ARRIVAL_PATH: [number, number][] = [
@@ -160,12 +163,12 @@ const DOOR = { red: { x: 1148, y: 240 }, blue: { x: 690, y: 238 }, yellow: { x: 
 
 /** Where each of the eight spends the morning (feet): the first town's arrangement, laid out round this picture. */
 const POSTS: Post[] = [
-  { person: 0, x: 168, y: 256, door: DOOR.yellow },    // Lucy, kneeling at her patch
+  { person: 0, x: 150, y: 256, door: DOOR.yellow },    // Lucy, beside her patch, clear of her flower so both are seen
   { person: 1, x: 1150, y: 338, door: DOOR.blue },     // Rose, at her easel above the pond, clear of where the seller starts
   { person: 2, x: 1184, y: 250, door: DOOR.red },      // Tom, on the red doorstep with his fiddle
-  { person: 3, x: 112, y: 330, door: DOOR.blue },      // Peter, in the grass on the left, beside his hive
+  { person: 3, x: 112, y: 366, door: DOOR.blue },      // Peter, in the grass on the left, beside his hive
   { person: 4, x: 1236, y: 348, door: DOOR.yellow },   // Anne, beside Rose, by the pond
-  { person: 5, x: 1012, y: 250, door: DOOR.red },      // John, at the red cottage's far side, winding his watch
+  { person: 5, x: 1144, y: 668, door: DOOR.red },      // John, beside Sara's grave, winding his watch
   { person: 6, x: 858, y: 254, door: DOOR.blue },      // Mary, on the bench by the blue door, knitting booties (well apart from John)
   { person: 7, x: 1114, y: 262, door: DOOR.yellow },   // Sally, beside Tom
 ];

@@ -20,7 +20,7 @@ import { askNextTown, createDark, playEnding } from './scenes/ending';
 import { clearBook } from './ui/book';
 import { createLeaving } from './scenes/leaving';
 import { dusk, darkNow, liftDusk, setFades } from './ui/overlays';
-import { sleep } from './ui/sleep';
+import { sleep, holdGame } from './ui/sleep';
 import { showWelcome } from './ui/welcome';
 import { mountAbout } from './ui/about';
 import { unlock } from './audio/sound';
@@ -30,7 +30,7 @@ import { levelsFor } from './story/sound';
 const DEV_PARAMS = ['reset', 'town', 'day', 'phase', 'served'];
 
 const cv = document.querySelector<HTMLCanvasElement>('#cv');
-if (cv) start(cv).catch(console.error);
+if (cv) start(cv).catch(e => { console.error(e); doneLoading(); });   // never left on the loading flower
 
 /** The thirty flowers of a town, the same every time. */
 const flowersFor = (town: number) => placeFlowers(FLOWER_SEED + town, townMap(town));
@@ -60,12 +60,21 @@ function devGame(params: URLSearchParams): GameState | null {
   return afternoonOf(s, served);
 }
 
+/** The pictures are in: the loading flower (index.html) fades away, and is gone once it has. */
+function doneLoading() {
+  const loading = document.getElementById('loading');
+  if (!loading) return;
+  loading.classList.add('done');
+  setTimeout(() => loading.remove(), 1000);
+}
+
 async function start(canvas: HTMLCanvasElement) {
   setFades();                                // before anything can fade
   const art = await loadArt();
   if (import.meta.env.DEV) {
     // The dev panel's review pages, instead of the game.
     const params = new URLSearchParams(location.search);
+    if (params.has('gallery') || params.has('capture')) { await art.complete; doneLoading(); }
     if (params.has('gallery')) { const { showGallery } = await import('./dev/gallery'); await showGallery(art); return; }
     if (params.has('capture')) { const { runCapture } = await import('./dev/capture'); await runCapture(); return; }
   }
@@ -92,6 +101,8 @@ async function start(canvas: HTMLCanvasElement) {
     }
   }
   const fresh = restored === null;
+  if (!fresh) await art.complete;              // a game picked up later may open anywhere: every picture first
+  doneLoading();                               // a fresh one opens on the first morning, whose pictures are in
   let state: GameState = restored ?? newGame(flowersFor(freshTown), freshTown);
 
   let scene: Scene;
@@ -100,7 +111,7 @@ async function start(canvas: HTMLCanvasElement) {
   const ignore: Scene = { enter() {}, update() {}, draw() {}, act() {}, walkTo() {} };
   const noInput = () => locked || aboutOpen;
   const input = bindInput(canvas, () => (noInput() ? ignore : scene));
-  mountAbout(open => { aboutOpen = open; });          // while it is open the game draws on but hears nothing
+  mountAbout(open => { aboutOpen = open; holdGame(open); });   // while it is open the game draws on, still, and hears nothing
 
   const game: Game = {
     get state() { return state; },
@@ -148,6 +159,7 @@ async function start(canvas: HTMLCanvasElement) {
   const toStreet = () => script(async () => {
     if (state.phase !== 'return') return;
     await dusk(true);
+    await art.complete;                      // long since, unless the morning was very quick
     scene = street;                          // its enter() opens the shop
     await dusk(false);
   });
@@ -156,6 +168,7 @@ async function start(canvas: HTMLCanvasElement) {
   const toNextDay = () => script(async () => {
     if (state.phase !== 'evening') return;
     await dusk(true);
+    await art.complete;
     game.set(nextMorning(state));
     scene = meadow;
     await sleep(DARK_PAUSE_MS);
@@ -238,5 +251,5 @@ async function start(canvas: HTMLCanvasElement) {
       void script(leavingShot);
       break;
   }
-  startLoop(canvas, () => scene);
+  startLoop(canvas, () => scene, () => aboutOpen);
 }

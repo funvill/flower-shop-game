@@ -4,7 +4,7 @@
  * could stand on, never under the cart or in the way of her walking beside it.
  * Pure.
  */
-import { H, WAVE_FIRST, WAVE_STEP, WAVE_GAP, WAVE_SIDE_MIN, WAVE_SIDE_MAX, WAVE_SIDE_STEP, CART_WHEEL_PX } from '../config';
+import { H, WAVE_APART_X, WAVE_APART_Y, WAVE_FIRST, WAVE_STEP, WAVE_GAP, WAVE_SIDE_MIN, WAVE_SIDE_MAX, WAVE_SIDE_STEP, CART_WHEEL_PX } from '../config';
 import type { TownMap } from './towns';
 import { blocked } from './movement';
 import { CART_W, CART_H, SELLER_H, SELLER_W } from './placement';
@@ -78,13 +78,16 @@ const EVERYONE = CAST.length;
 /**
  * Eight places, one per person (index = person id), along both edges of the
  * cart's road: back from the cart's spot every WAVE_STEP px, on each side the
- * nearest standable ground clear of the road, no two within WAVE_GAP. Each
+ * nearest standable ground clear of the road, no two within WAVE_GAP or close
+ * enough that one hides the other. Each
  * person is given the free place nearest their own door.
  */
 export function wavingPlaces(m: TownMap): Point[] {
   const road = cartRoad(m);
   const places: Point[] = [];
-  const free = (p: Point) => !blocked(p.x, p.y, m) && places.every(q => Math.hypot(p.x - q.x, p.y - q.y) >= WAVE_GAP) && offRoad(p, road);
+  // Apart enough that neither hides the other: a body's width across, or most of a height up or down the meadow.
+  const apart = (p: Point, q: Point) => Math.abs(p.x - q.x) >= WAVE_APART_X || Math.abs(p.y - q.y) >= WAVE_APART_Y;
+  const free = (p: Point) => !blocked(p.x, p.y, m) && places.every(q => Math.hypot(p.x - q.x, p.y - q.y) >= WAVE_GAP && apart(p, q)) && offRoad(p, road);
   let back = WAVE_FIRST;
   for (let i = road.length - 1; i > 0 && places.length < EVERYONE; i--) {
     const a = road[i], b = road[i - 1], len = Math.hypot(b.x - a.x, b.y - a.y);

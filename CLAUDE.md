@@ -8,13 +8,15 @@ Read `docs/00.design_pillars.md` and `docs/00.forbidden_features.md` before chan
 
 ## Rules
 
-- Never add an on-screen number, score, counter, meter, hint, instruction or explanation. The only words in the game are the title, the welcome button "Open a flower shop", villagers' lines, a villager's name beside their head in the dialogue box, the name of a villager or a flower beside the pointer while a mouse rests on them, the line under a gift while it is held up at the cart (its `note` in `GIFTS`), the name carved on Sara's grave stone, villagers' speech bubbles in the meadow, the seller's apology lines and the little more she says to someone who goes without (their `more` in `src/story/script.ts`), flower names and botanical names in the book with the reason written under each plate, "There are no more flowers." alone in the dark before the book opens (Revision 9), the end button "Go to the next town", and the about panel's text (name, short description, a link to the project page on abluestar.com, the sound switch "Sound on" / "Sound off", version, credits); the version there is the only number on screen. The line before the book is not a card: it has no button and passes by itself. Placeholder art may carry a short label in development; in the released game a picture not made yet, with no interim, draws nothing.
+- Never add an on-screen number, score, counter, meter, hint, instruction or explanation. The only words in the game are the title, "Loading..." under the swaying book page while the game must wait to start (the page carries the poppy's plate with its names, as in the book), the welcome button "Open a flower shop", villagers' lines, a villager's name beside their head in the dialogue box, the name of a villager, a flower, a cat or a thing of the meadow (the frog, Sara's grave, Peter's hives, Sara's apple tree) beside the pointer while a mouse rests on them, the line under a gift while it is held up at the cart (its `note` in `GIFTS`), the name carved on Sara's grave stone, villagers' speech bubbles in the meadow and their goodbyes as she leaves (`FAREWELLS` in `src/story/script.ts`), the seller's apology lines and the little more she says to someone who goes without (their `more` in `src/story/script.ts`), flower names and botanical names in the book with the reason written under each plate, "There are no more flowers." alone in the dark before the book opens (Revision 9), the end button "Go to the next town", and the about panel's text (name, short description, a link to the project page on abluestar.com, the sound switch "Sound on" / "Sound off", version, credits); the version there is the only number on screen. The line before the book is not a card: it has no button and passes by itself. Placeholder art may carry a short label in development; in the released game a picture not made yet, with no interim, draws nothing.
 - Villagers' words are edited only in `src/story/script.ts`; then run `npm run script`.
 - Every number an owner would retune by feel (pacing, distances, speeds, volumes, counts) lives in `src/config.ts`; drawing geometry, colours, the motion of the code-drawn creatures and the recipes of synthesised sounds stay beside their code. Pure rules live in `src/state`, `src/world` and `src/story`, tested in `tests/`.
 - Development-only URL parameters (`?reset`, `?town=N`, `?day=N`, `&phase=afternoon`, `&served=N`, `?debug`; see `readme.md`) must stay behind `import.meta.env.DEV`.
 - Never use canvas `ctx.filter`. Never give a UI element a coloured bar down one side.
 - Characters are people, never animals.
 - Bump `SAVE_VERSION` in `src/config.ts` whenever the saved game's shape changes.
+- Every push to the website raises the minor version in `package.json` (0.5.0, then 0.6.0) and adds a section to the top of `CHANGELOG.md`.
+- The game is CC BY-NC 4.0 (`LICENSE`); the recorded sounds keep their own licences.
 
 ## Commands
 
@@ -26,7 +28,7 @@ Read `docs/00.design_pillars.md` and `docs/00.forbidden_features.md` before chan
 
 ## Art
 
-Art is generated with the Antigravity (Gemini) CLI. `assets/generated/prompts.md` records how every image was made and holds the ready-to-run prompts for the images still to make, in a list the owner ranks; `readme.md` "Waiting on art" says what each one stands in for until then. The owner approves the look of anything new before it is built on.
+Art is generated with the Antigravity (Gemini) CLI. `assets/generated/prompts.md` records how every image was made and holds the ready-to-run prompts for the images still to make, in a list the owner ranks; `readme.md` "Art" says what came back and what still stands in. The owner approves the look of anything new before it is built on.
 
 ## Commits
 

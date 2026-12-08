@@ -30,7 +30,7 @@
 - **R5-1 Lucy's flower is the thirtieth.** It blooms on day three and can only be picked when it is the last flower left in the town. On days three and four Lucy stands beside it. This keeps the script fixed (she is delighted on day five, the day it is taken) and makes her flower the peak.
 - **R5-2 "The grey" that people avoid is its solid core.** People and cats keep out of a circle of radius 110 around each picked flower (the part of a patch that is fully grey). The measured open ground at the full 200 radius is 3 to 9 % by day five and often 6 % by day three, which would leave nowhere to stand; at 110 it is 20 to 28 %, and every cottage door stays clear. Butterflies keep their 200.
 - **R5-3 Who is which sprite.** Lucy 0, Rose 1, Tom 2, Peter 3, Anne 4, John 5, Mary 6, Sally 7.
-- **R5-4 Where they live.** Red cottage: Tom, and John. Blue cottage: Mary, Peter (his mother's window box is on it), Rose. Yellow cottage: Anne, Lucy (her patch is by this door), Sally. Margaret's grave is a small stone in the grass.
+- **R5-4 Where they live.** Red cottage: Tom, and John. Blue cottage: Mary, Peter (his mother's window box is on it), Rose. Yellow cottage: Anne, Lucy (her patch is by this door), Sally. Sara's grave is a small stone in the grass.
 - **R5-5 Who is out in the meadow by day.** Day one all eight; day two all eight; day three six (not John, not Mary); day four three (Lucy, Anne, Peter); day five nobody.
 - **R5-6 Earlier towns' gifts are a covered heap.** The cart shows this town's gifts one by one, and gifts from towns already left as a growing bundle under a cloth, so town two's Tom can still hold a fiddle.
 - **R5-7 The held last morning stays.** After the fifth evening she still stands a moment in the bare meadow before the book, as today.
@@ -59,7 +59,7 @@
 - Produces (`src/story/script.ts`):
   - `type PersonId = 0|1|2|3|4|5|6|7`
   - `interface Person { id: PersonId; name: string; reason: string; treasure: string /* gift id */; home: 'red'|'blue'|'yellow' }`
-  - `const CAST: Person[]` in id order, names per R5-3, `reason` exactly the eight strings under "The book" in the script (Lucy "for my mum", Tom "for my girl", John "for Margaret", Mary "for the kitchen table", Anne "for Beth, who can't get out", Peter "for Mother's window", Rose "so I can keep them", Sally "for my hair, to try it"); `treasure` ids `kite`, `fiddle`, `watch`, `knitting`, `book`, `honey`, `paintbox`, `ribbon`.
+  - `const CAST: Person[]` in id order, names per R5-3, `reason` exactly the eight strings under "The book" in the script (Lucy "for my mum", Tom "for my girl", John "for Sara", Mary "for the kitchen table", Anne "for the schoolroom", Peter "for Mother's window", Rose "so I can keep them", Sally "for my hair, to try it"); `treasure` ids `kite`, `fiddle`, `watch`, `knitting`, `book`, `honey`, `paintbox`, `ribbon`.
   - `interface Turn { person: PersonId; line: string | null /* null = a nod */; gift: string | null; apology: string | null /* set only for the two who go without */; note?: 'gives-flower-to-sally' }`
   - `interface Bubble { person: PersonId; to: PersonId | null; line: string; near: boolean /* said only when the seller comes close */ }`
   - `interface DayScript { queue: Turn[] /* length 8, in order; first 6 are served */; bubbles: Bubble[]; out: PersonId[] }`
@@ -124,7 +124,7 @@
 
 **Interfaces:**
 - Produces:
-  - `TownMap.owned: { kind: 'patch'|'grave'|'box'; x: number; y: number; person: PersonId }[]` — exactly three, mirrored by `mirrorMap`. Town A: Lucy's patch on the grass in front of the yellow cottage beside its door; Margaret's grave in open grass on the left half, away from the path; the window box at the foot of the blue cottage wall under a window (standable ground in front of it).
+  - `TownMap.owned: { kind: 'patch'|'grave'|'box'; x: number; y: number; person: PersonId }[]` — exactly three, mirrored by `mirrorMap`. Town A: Lucy's patch on the grass in front of the yellow cottage beside its door; Sara's grave in open grass on the left half, away from the path; the window box at the foot of the blue cottage wall under a window (standable ground in front of it).
   - `placeFlowers` places the three owned flowers first, as ids 0 (patch), 1 (grave), 2 (box), at exactly those points, then continues as today. All existing validity rules apply to the other 27; the owned three are exempt from `noPlant` padding against their own cottage but must have a reachable standing point.
   - `config.ts`: `LUCY_FLOWER = 0`, `LUCY_BLOOM_DAY = 3`.
   - `rules.ts`: `bloomed(day: number): boolean` (day ≥ `LUCY_BLOOM_DAY`); `canPick(s: GameState, flowerId: number): boolean` — false for an already picked flower; for `LUCY_FLOWER`, true only when every other flower is picked; otherwise true.

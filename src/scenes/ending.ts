@@ -7,6 +7,7 @@
 import type { Scene } from '../render/loop';
 import { darkNow, ask, dismiss } from '../ui/overlays';
 import { clearBook, playBook, plates } from '../ui/book';
+import { beforePhoto } from '../render/photo';
 import { sleep } from '../ui/sleep';
 import type { Game } from './meadow';
 import { BOOK_BEFORE_MS, BOOK_FADE_MS, END_LINE_FADE_MS, END_LINE_MS } from '../config';
@@ -56,7 +57,7 @@ export async function playEnding(game: Game): Promise<void> {
   await sleep(BOOK_BEFORE_MS);
   await showLine(NO_MORE);
   await sleep(BOOK_BEFORE_MS);
-  await playBook(plates(game.state.flowers), game.art);
+  await playBook(plates(game.state.flowers), game.art, beforePhoto(game.art, game.state));
   await sleep(BOOK_FADE_MS);               // #book's fade, so the button comes once the book has gone
   clearBook();                              // faded out: its plates need not stay in the page through the next town
 }

@@ -35,8 +35,14 @@ export const clear = (p: Point, cores: Core[], map: TownMap): boolean => !blocke
  * has stepped back keeps `apart` from all of them, and from them anyone keeps apart, but two
  * at their own posts may stand as near as the posts were placed (a pair placed to talk).
  */
+/** A hive this tall (and this wide either side of its middle) hides the body of anyone standing just behind it. */
+const HIVE_HIDES = { up: 70, side: 34 };
+/** Whether someone at `p` would stand just behind one of the hives, their head showing over its roof. */
+export const behindHive = (p: Point, map: TownMap): boolean =>
+  [map.hive, ...map.hives].some(h => Math.abs(p.x - h.x) < HIVE_HIDES.side && p.y < h.y && p.y > h.y - HIVE_HIDES.up);
+
 export function standFor(post: Post, cores: Core[], map: TownMap, taken: readonly Stand[] = []): Point | null {
-  const free = (p: Point, atPost: boolean) => clear(p, cores, map) && taken.every(q => (atPost && q.atPost) || apart(p, q));
+  const free = (p: Point, atPost: boolean) => clear(p, cores, map) && (atPost || !behindHive(p, map)) && taken.every(q => (atPost && q.atPost) || apart(p, q));
   if (free(post, true)) return { x: post.x, y: post.y };
   const dx = post.door.x - post.x, dy = post.door.y - post.y, len = Math.hypot(dx, dy);
   const reach = Math.min(STAND_SEARCH, len);

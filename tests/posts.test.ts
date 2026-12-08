@@ -1,4 +1,4 @@
-import { apart, greyCores, standAll, standFor } from '../src/world/posts';
+import { apart, behindHive, greyCores, standAll, standFor } from '../src/world/posts';
 import { townMap, TOWNS } from '../src/world/towns';
 import { placeFlowers } from '../src/world/placement';
 import { blocked } from '../src/world/movement';
@@ -104,4 +104,14 @@ describe('standing apart', () => {
         if (!(stands[i]!.atPost && stands[j]!.atPost)) expect(apart(stands[i]!, stands[j]!)).toBe(true);
     }
   });
+});
+
+test('someone who steps back from the grey never stands just behind a hive, head over its roof', () => {
+  for (let town = 0; town < TOWNS; town++) {
+    const map = townMap(town);
+    for (const post of map.posts) {
+      const at = standFor(post, [{ x: post.x, y: post.y, r: 10 }], map);   // their own post gone grey
+      if (at) expect(behindHive(at, map)).toBe(false);
+    }
+  }
 });

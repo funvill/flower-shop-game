@@ -104,6 +104,13 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
    * A line said only near her is the exception: it is said the moment she comes close, and cuts short whatever was showing.
    */
   const updateTalks = (dt: number, seller: Point) => {
+    // One whose other half has gone indoors says their own part alone, so nobody left out is without a bubble.
+    for (const t of talks) {
+      if (t.who.length < 2) continue;
+      const stays = t.who.filter(id => { const w = byId(id); return !!w && !w.gone && !w.goingIn; });
+      if (stays.length !== 1) continue;
+      t.who = stays; t.lines = t.lines.filter(b => b.person === stays[0]); t.at = -1; t.beat = false;
+    }
     for (const t of talks) {
       if (t.at >= 0 && !ready(t)) { t.at = -1; t.beat = false; }      // someone walked off: it is said again later
       if (t.at < 0) t.wait -= dt;
@@ -124,14 +131,14 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
       return;
     }
     if ((pause -= dt) > 0) return;
-    const next = talks.filter(t => !t.near && t.wait <= 0 && ready(t)).sort((a, b) => a.wait - b.wait)[0];
+    const next = talks.filter(t => !t.near && t.lines.length && t.wait <= 0 && ready(t)).sort((a, b) => a.wait - b.wait)[0];
     if (next) start(next);
   };
 
-  /** Whether everyone in a talk is still out (walking or not): one whose other half has gone indoors is never said again. */
+  /** Whether everyone in a talk is still out (walking or not). */
   const possible = (t: Talk) => t.who.every(id => { const w = byId(id); return !!w && !w.gone && !w.goingIn; });
   /** Whether `w` is in an exchange that is showing or due, so stays put for it. */
-  const wanted = (w: Walker) => talks.some(t => t.who.includes(w.person) && (t.at >= 0 || (!t.near && t.wait <= 0 && possible(t))));
+  const wanted = (w: Walker) => talks.some(t => t.who.includes(w.person) && (t.at >= 0 || (!t.near && t.lines.length > 0 && t.wait <= 0 && possible(t))));
 
   /** A stroller's next spot: back to their place if they are away from it, else somewhere clear a short, direct walk off. */
   const stroll = (w: Walker, home: Point, cores: Core[]): Point | null => {
@@ -205,7 +212,7 @@ export function createPeople(day: number, served: number, map: TownMap, seed: nu
       const w = byId(person);
       if (!w || w.gone || w.goingIn) return false;
       const t = talks.find(k => k.lines.some(b => b.person === person)) ?? talks.find(k => k.who.includes(person));
-      if (!t || !possible(t)) return false;
+      if (!t || !t.lines.length || !possible(t)) return false;
       if (t.at >= 0) return true;                                      // already being said
       for (const k of talks) if (k.at >= 0) { k.at = -1; k.beat = false; k.wait = 0; }
       pause = 0;
