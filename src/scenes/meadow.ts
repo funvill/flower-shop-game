@@ -72,9 +72,9 @@ const BUTTERFLY_SEED = 301;                  // plus the day
 const BUTTERFLY_AREA = { x0: 40, y0: 180, x1: W - 40, y1: 720 };   // the meadow, clear of the screen's edges
 const PERSON_BOB = 3;
 const KITE_OWNER = CAST.find(c => c.treasure === 'kite')!.id;
-const HONEY_OWNER = CAST.find(c => c.treasure === 'honey')!.id;
 const EASEL_OWNER = CAST.find(c => c.treasure === 'paintbox')!.id;
-const BOOK_OWNER = CAST.find(c => c.treasure === 'book')!.id;
+/** Whose treasured thing is not shown in the meadow at all: Peter's honey, Anne's book, John's watch and Sally's ribbon. */
+const UNSHOWN = ['honey', 'book', 'watch', 'ribbon'].map(g => CAST.find(c => c.treasure === g)!.id);
 const FIDDLE_OWNER = CAST.find(c => c.treasure === 'fiddle')!.id;
 const KNITTER = CAST.find(c => c.treasure === 'booties')!.id;
 /** How near her bench Mary must stand to be sitting on it. */
@@ -277,8 +277,8 @@ export function createMeadow(game: Game, events: { onReturned(): void }): Scene 
   /** One of the eight, faded and worn as the villagers fade, with their treasured thing beside them in full colour; then whatever they are behind. */
   const drawPerson = (ctx: CanvasRenderingContext2D, p: Villager, i: number, t: number, amount: number) => {
     const bob = p.walking ? (Math.floor(t * WALK_FPS + i * 0.5) % 2) * PERSON_BOB : 0;
-    // Her kite is in the air; Peter's honey and Anne's book are not shown in the meadow at all.
-    let inHand = (p.person === KITE_OWNER && kite.pose().aloft) || p.person === HONEY_OWNER || p.person === BOOK_OWNER ? null : p.treasure;
+    // Her kite is in the air; the honey, the book, the watch and the ribbon are not shown in the meadow at all (UNSHOWN).
+    let inHand = (p.person === KITE_OWNER && kite.pose().aloft) || UNSHOWN.includes(p.person) ? null : p.treasure;
     const worn = isWorn(p.person, game.state.day);   // never, with today's script (tests/manifest.test.ts)
     let figure = facingKite(p), pose: { pose: string; poseStand?: string; poseH?: number } | undefined;
     // Tom plays his fiddle at his post while he has it; Mary knits on her bench while she has her booties. Each only once the pictures exist.

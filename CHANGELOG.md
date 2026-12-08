@@ -2,6 +2,10 @@
 
 What changed in each version of The Flower Shop that went to the website. Every push to the website raises the minor version (0.5.0, then 0.6.0, and so on) and adds a section here; see `readme.md` "Publish".
 
+## 0.5.1 (2026-12-07)
+
+- John's pocket watch and Sally's ribbon are no longer shown in the meadow, as Peter's honey and Anne's book are not.
+
 ## 0.5.0 (2026-12-07)
 
 The first public release.
